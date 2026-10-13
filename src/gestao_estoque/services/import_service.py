@@ -1,4 +1,13 @@
-"""Serviço de importação de planilhas Excel para o banco local.
+"""Serviço de importação para o banco local.
+
+Formatos aceitos:
+
+* **Planilha padrão Excel** (.xlsx/.xlsm com as abas Entrada de Produtos,
+  Controle de Reposição, Norma para Transferência, Giro, Carteira e Plan1).
+* **Estoque virtual Sankhya** (.xls/.xlsx/.xlsm/.csv com as colunas CODPROD,
+  DESCRPROD, CODEMP, quantidades, RESERVADO e CODVOL). As linhas do mesmo
+  produto são somadas; linhas cujo estoque não pertence à empresa
+  (SITUACAO) são ignoradas.
 
 Estratégias de conflito (para produtos já existentes, possivelmente editados
 manualmente no aplicativo):
@@ -19,7 +28,8 @@ from datetime import datetime
 
 from gestao_estoque.database.connection import transacao
 from gestao_estoque.domain.models import GiroProduto, NormaTransferencia, PosicaoEstoque, Produto
-from gestao_estoque.importers import excel_reader
+from gestao_estoque.importers import excel_reader, sankhya_reader
+from gestao_estoque.services import backup_service
 from gestao_estoque.repositories import (
     carteira_repo, config_repo, giro_repo, historico_repo, norma_repo,
     posicao_repo, produto_repo,
@@ -27,10 +37,15 @@ from gestao_estoque.repositories import (
 
 ESTRATEGIAS = ("preservar_manual", "atualizar", "manter")
 
+# Tabelas esvaziadas pela limpeza total (filhas antes das pais por causa das FKs).
+TABELAS_IMPORTACAO = ("posicoes", "normas", "giro", "carteira", "produtos",
+                      "historico_importacoes")
+
 
 @dataclass
 class PreviaImportacao:
     arquivo: str = ""
+    origem: str = "Excel"  # "Excel" (planilha padrão) ou "Sankhya" (estoque virtual)
     abas: list[str] = field(default_factory=list)
     problemas: list[str] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
@@ -50,35 +65,64 @@ class PreviaImportacao:
         return not self.problemas and bool(self.novos or self.existentes)
 
 
-def analisar(caminho: str, conn: sqlite3.Connection) -> PreviaImportacao:
-    """Lê o arquivo e monta uma prévia (não altera o banco)."""
-    previa = PreviaImportacao(arquivo=os.path.basename(caminho))
-    if not os.path.exists(caminho):
-        previa.problemas.append(f"Arquivo não encontrado: {caminho}")
-        return previa
-    ext = os.path.splitext(caminho)[1].lower()
-    if ext not in (".xlsx", ".xlsm"):
-        previa.problemas.append("Formato não suportado. Use arquivos .xlsx ou .xlsm.")
-        return previa
+def _e_sankhya(caminho: str, ext: str) -> bool:
+    """Detecta o padrão Sankhya (a planilha padrão tem prioridade)."""
+    if ext in (".csv", ".xls"):
+        return True  # só existem no fluxo Sankhya; as âncoras são validadas depois
     try:
         wb = excel_reader.abrir(caminho)
+    except Exception:
+        return False
+    try:
+        if "Entrada de Produtos" in wb.sheetnames:
+            return False
+        for nome in wb.sheetnames:
+            ws = wb[nome]
+            for i, linha in enumerate(ws.iter_rows(values_only=True)):
+                if i >= sankhya_reader.MAX_LINHAS_CABECALHO:
+                    break
+                if sankhya_reader._e_linha_cabecalho(list(linha)):
+                    return True
+        return False
+    finally:
+        wb.close()
+
+
+def _carregar_sankhya(caminho: str, ext: str, previa: PreviaImportacao) -> bool:
+    """Carrega o estoque virtual Sankhya na prévia. Retorna False se falhar."""
+    previa.origem = "Sankhya"
+    try:
+        if ext == ".csv":
+            previa.abas = ["csv"]
+            produtos, avisos, aba = sankhya_reader.ler_csv(caminho)
+        elif ext == ".xls":
+            previa.abas = ["xls"]
+            produtos, avisos, aba = sankhya_reader.ler_xls(caminho)
+        else:
+            wb = excel_reader.abrir(caminho)
+            previa.abas = list(wb.sheetnames)
+            try:
+                produtos, avisos, aba = sankhya_reader.ler_workbook(wb)
+            finally:
+                wb.close()
     except Exception as e:  # arquivo corrompido etc.
         previa.problemas.append(f"Não foi possível abrir o arquivo: {e}")
-        return previa
+        return False
+    if not aba:
+        previa.problemas.append(
+            "Padrão Sankhya não reconhecido: cabeçalho com as colunas "
+            "CODPROD e DESCRPROD não foi localizado no arquivo.")
+        return False
+    previa._leitura = excel_reader.ResultadoLeitura(
+        produtos=produtos, avisos=avisos, abas_encontradas=previa.abas)
+    previa.avisos = list(avisos)
+    return True
 
-    previa.abas = list(wb.sheetnames)
-    previa.problemas.extend(excel_reader.validar_estrutura(wb))
-    # Segunda leitura em modo-fórmula: usada apenas para detectar células
-    # digitadas manualmente (ex.: estoque de segurança com valor fixo).
-    wb_formulas = excel_reader.abrir_formulas(caminho)
-    try:
-        leitura = excel_reader.ler(wb, wb_formulas)
-    except Exception as e:
-        previa.problemas.append(f"Erro ao ler os dados: {e}")
-        return previa
-    previa._leitura = leitura
-    previa.avisos = list(leitura.avisos)
 
+def _classificar(conn: sqlite3.Connection, previa: PreviaImportacao) -> None:
+    """Separa os produtos lidos em novos/existentes/duplicados/inválidos."""
+    leitura = previa._leitura
+    assert leitura is not None
     vistos = set()
     for p in leitura.produtos:
         cod = p["codigo"]
@@ -99,6 +143,47 @@ def analisar(caminho: str, conn: sqlite3.Connection) -> PreviaImportacao:
     previa.total_normas = len(leitura.normas)
     previa.total_giros = len(leitura.giros)
     previa.total_carteira = len(leitura.carteira)
+
+
+def analisar(caminho: str, conn: sqlite3.Connection) -> PreviaImportacao:
+    """Lê o arquivo e monta uma prévia (não altera o banco)."""
+    previa = PreviaImportacao(arquivo=os.path.basename(caminho))
+    if not os.path.exists(caminho):
+        previa.problemas.append(f"Arquivo não encontrado: {caminho}")
+        return previa
+    ext = os.path.splitext(caminho)[1].lower()
+    if ext not in (".xlsx", ".xlsm", ".xls", ".csv"):
+        previa.problemas.append("Formato não suportado. Use arquivos .xlsx, .xlsm, .xls ou .csv.")
+        return previa
+
+    if _e_sankhya(caminho, ext):
+        if not _carregar_sankhya(caminho, ext, previa):
+            return previa
+        _classificar(conn, previa)
+        return previa
+
+    try:
+        wb = excel_reader.abrir(caminho)
+    except Exception as e:  # arquivo corrompido etc.
+        previa.problemas.append(f"Não foi possível abrir o arquivo: {e}")
+        return previa
+
+    previa.abas = list(wb.sheetnames)
+    previa.problemas.extend(excel_reader.validar_estrutura(wb))
+    # Segunda leitura em modo-fórmula: usada apenas para detectar células
+    # digitadas manualmente (ex.: estoque de segurança com valor fixo).
+    wb_formulas = excel_reader.abrir_formulas(caminho)
+    try:
+        leitura = excel_reader.ler(wb, wb_formulas)
+    except Exception as e:
+        previa.problemas.append(f"Erro ao ler os dados: {e}")
+        return previa
+    finally:
+        wb.close()
+    previa._leitura = leitura
+    previa.avisos = list(leitura.avisos)
+
+    _classificar(conn, previa)
     return previa
 
 
@@ -148,7 +233,7 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
             codigos_extra[cod] = d
 
     def _novo_ou_atualizar(base: Produto, existente) -> None:
-        base.origem = "Excel"
+        base.origem = previa.origem
         base.atualizado_em = agora
         produto_repo.upsert(conn, base)
         if existente:
@@ -167,7 +252,7 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
                 base = existente or Produto(codigo=cod)
                 novos_valores = dict(
                     descricao=dado.get("descricao") or base.descricao,
-                    unidade=base.unidade,
+                    unidade=dado.get("unidade") or base.unidade,
                     empresa=dado.get("empresa") or base.empresa,
                     estoque=dado.get("estoque", base.estoque),
                     reservado_oc=dado.get("reservado_oc", base.reservado_oc),
@@ -271,3 +356,25 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
                                   f"{previa.arquivo} :: {resumo}")
 
     return resumo
+
+
+def apagar_todas_importacoes(conn: sqlite3.Connection, usuario: str = "") -> dict:
+    """Apaga todos os dados vindos de importações (produtos, posições, normas,
+    giro, carteira e histórico de importações).
+
+    Por segurança, cria um **backup automático** do banco antes de apagar.
+    A exclusão é transacional; o histórico de reposições e o log de operações
+    são preservados (o log registra a limpeza e o caminho do backup).
+    """
+    backup = backup_service.criar_backup(conn)
+    contagens: dict = {}
+    with transacao(conn):
+        for tabela in TABELAS_IMPORTACAO:
+            contagens[tabela] = conn.execute(f"SELECT COUNT(*) FROM {tabela}").fetchone()[0]
+            conn.execute(f"DELETE FROM {tabela}")
+        config_repo.registrar_log(
+            conn, "ALERTA", "Todas as importações foram apagadas",
+            f"usuario={usuario or '-'} backup={backup} removidos={contagens}")
+    conn.execute("VACUUM")
+    contagens["backup"] = str(backup)
+    return contagens

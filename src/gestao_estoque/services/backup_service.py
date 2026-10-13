@@ -12,7 +12,16 @@ from gestao_estoque import config
 
 
 def criar_backup(conn: sqlite3.Connection, destino_dir: Optional[Path] = None) -> Path:
-    """Cria um backup consistente do banco (usando a API de backup do SQLite)."""
+    """Cria um backup consistente do banco (usando a API de backup do SQLite).
+
+    Efetua commit de eventual transação pendente antes de copiar: a API de
+    backup bloquearia indefinidamente sobre o lock de uma escrita não
+    confirmada na conexão de origem.
+    """
+    try:
+        conn.commit()
+    except Exception:
+        pass
     destino_dir = Path(destino_dir or config.BACKUP_DIR)
     destino_dir.mkdir(parents=True, exist_ok=True)
     nome = f"estoque_backup_{datetime.now():%Y%m%d_%H%M%S}.db"

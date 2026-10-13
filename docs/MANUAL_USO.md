@@ -40,6 +40,16 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
   - *Manter existentes*: só importa novos produtos
 - É transacional: se ocorrer erro, nada é gravado.
 
+## Importação do estoque virtual Sankhya
+- Na tela **Importação**, escolha o arquivo exportado do Sankhya (`.xls`, `.xlsx` ou `.csv`).
+  O formato é detectado automaticamente (cabeçalho com `CODPROD` + `DESCRPROD`).
+- Mapeamento: `CODPROD`→código, `DESCRPROD`→descrição, `CODEMP`→empresa,
+  coluna de quantidade→estoque, `RESERVADO`→reservado, `CODVOL`→unidade.
+- Linhas do mesmo produto (várias empresas/locais) são **somadas**.
+- Linhas cuja `SITUACAO` indica que o estoque não pertence à empresa são ignoradas
+  (aparecem nos avisos da prévia).
+- Vale a mesma prévia + estratégias de conflito da planilha padrão.
+
 ## Regras aplicadas
 - Estão refletidas em `src/gestao_estoque/domain/rules.py` e validadas por testes com 2.932 comparações contra a planilha.
 - Quando a coluna **T (Estoque de segurança)** foi digitada manualmente na planilha (sem fórmula), o valor fixo é respeitado.
@@ -48,6 +58,10 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
 ## Backup
 - Use **Relatórios/Backup > Criar backup do banco** ou copie `estoque.db` manualmente.
 - Restauração: copie um `.db` de backup para substituir o atual (faça um backup prévio).
+- **Apagar todas as importações**: na tela **Importação**, seção “Zona de perigo”.
+  Remove produtos, posições, normas, giro, carteira e histórico de importações
+  (mantém reposições registradas e logs), sempre com **backup automático** prévio
+  e confirmação dupla.
 
 ## Geração de executável (PyInstaller)
 ```cmd

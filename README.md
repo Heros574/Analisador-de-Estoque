@@ -4,12 +4,12 @@ Aplicativo desktop completo para gestão de estoque, derivado da planilha Excel 
 
 ## Características
 - **Interface gráfica completa** (PySide6) com dashboard, CRUD, importação, reposição, normas, posições, giro/ABC, relatórios e backup
-- **Importação segura** (.xlsx/.xlsm) sem execução de macros VBA; prévia + estratégias de conflito + transacional
+- **Importação segura** (planilha padrão .xlsx/.xlsm **ou estoque virtual Sankhya** .xls/.xlsx/.csv) sem execução de macros VBA; prévia + estratégias de conflito + transacional
 - **Regras validadas**: todas as fórmulas reproduzidas e testadas contra valores cacheados (2.932 comparações)
 - **Persistência local**: SQLite em `%LOCALAPPDATA%\EstoqueDesktop\` (não perde dados ao atualizar executável)
 - **Relatórios**: exportação .XLSX/.CSV
 - **Backup automático/manual** via API SQLite
-- **Testes automatizados** (25 testes passando)
+- **Testes automatizados** (30 testes passando)
 
 ## Início rápido (Windows)
 ```cmd

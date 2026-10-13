@@ -49,6 +49,23 @@ Funções puras extraídas e validadas contra a planilha:
 - Estratégias: `preservar_manual` (padrão), `atualizar`, `manter`. Campos marcados manualmente em `produtos.manual_fields` são preservados na primeira estratégia.
 - Banco: `user_version=2`. Migração adiciona `estoque_seguranca_manual` em `posicoes`.
 
+## 4b) Importação do estoque virtual Sankhya
+- Detecção em `import_service.analisar`: a planilha padrão tem prioridade
+  (aba `Entrada de Produtos`); se ausente, procura as âncoras `CODPROD` +
+  `DESCRPROD` nas primeiras linhas de alguma aba (`.xls`/`.xlsx`/`.xlsm`) ou no CSV.
+  Sem âncoras, a prévia retorna problema e nada é importado.
+- Leitor em `importers/sankhya_reader.py` (`.xls` via `xlrd`, resto via
+  `openpyxl`/csv): cabeçalho tolerante a variações
+  (normaliza caixa/acentos/espaços; tabela de apelidos por campo), números em
+  padrão BR (`1.234,56`, `2,00000`, `0,00 UN`), agregação por produto (soma de
+  empresas/locais/parceiros) e descarte de linhas com `SITUACAO` de estoque de
+  outra empresa (contabilizadas nos avisos).
+- Mapeamento: `CODPROD`→codigo, `DESCRPROD`→descricao, `CODEMP`→empresa,
+  quantidade→estoque, `RESERVADO`→reservado, virtual→disponivel, `CODVOL`→unidade.
+  Coluna ausente no relatório = campo preservado (não zerado). `origem` do
+  produto passa a `Sankhya` e o histórico registra a importação normalmente.
+- Testes em `tests/test_sankhya.py` (xls BIFF + xlsx + csv + rejeição de arquivo fora do padrão).
+
 ## 5) Persistência
 Diretório persistente: `%LOCALAPPDATA%\EstoqueDesktop\` (Windows). Sobrescrito por `ESTOQUE_DATA_DIR` e `ESTOQUE_DB_PATH` (testes).
 Tabelas: `config`, `produtos`, `posicoes`, `normas`, `giro`, `carteira`, `historico_importacoes`, `historico_reposicoes`, `log_operacoes`. FKs com `ON DELETE CASCADE`. WAL + `synchronous=NORMAL`.

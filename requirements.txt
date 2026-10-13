@@ -4,5 +4,6 @@ PySide6>=6.6
 openpyxl>=3.1
 pandas>=2.0
 matplotlib>=3.8
+xlrd>=2.0  # leitura do estoque virtual Sankhya em .xls
 # Empacotamento (opcional, para gerar o .exe)
 pyinstaller>=6.0

@@ -29,7 +29,7 @@ ESTRATEGIAS_ROTULO = [
 
 class PaginaImportacao(PaginaBase):
     titulo_pagina = "Importação"
-    subtitulo_pagina = "Carga da planilha Excel com prévia e controle de conflitos"
+    subtitulo_pagina = "Carga da planilha Excel ou do estoque virtual Sankhya, com prévia e controle de conflitos"
 
     def __init__(self, ctx: Contexto, parent=None):
         super().__init__(ctx, parent)
@@ -37,7 +37,7 @@ class PaginaImportacao(PaginaBase):
 
         # --- seleção de arquivo ---
         cartao_arq = Cartao("Arquivo de origem",
-                            "Selecione a planilha .xlsx ou .xlsm (macros não são executadas)")
+                            "Planilha padrão (.xlsx/.xlsm) ou estoque virtual Sankhya (.xls/.xlsx/.csv) — macros não são executadas")
         linha = QHBoxLayout()
         self.caminho = QLabel("Nenhum arquivo selecionado.")
         self.caminho.setObjectName("SubtituloCartao")
@@ -84,10 +84,20 @@ class PaginaImportacao(PaginaBase):
         cartao_hist.adicionar(self.tabela)
         self.root.addWidget(cartao_hist, 1)
 
+        # --- zona de perigo ---
+        cartao_perigo = Cartao(
+            "Zona de perigo",
+            "Apaga todos os produtos, posições, normas, giro, carteira e histórico de importações")
+        self.btn_apagar = QPushButton("Apagar todas as importações…")
+        self.btn_apagar.clicked.connect(self._apagar_tudo)
+        cartao_perigo.adicionar(self.btn_apagar)
+        self.root.addWidget(cartao_perigo)
+
     # ------------------------------------------------------------------
     def _escolher(self) -> None:
         caminho, _ = QFileDialog.getOpenFileName(
-            self, "Selecionar planilha", "", "Planilhas Excel (*.xlsx *.xlsm)")
+            self, "Selecionar arquivo", "",
+            "Arquivos suportados (*.xlsx *.xlsm *.xls *.csv);;Planilhas Excel (*.xlsx *.xlsm);;Sankhya (*.xls *.csv)")
         if caminho:
             self.caminho.setText(caminho)
             self._previa = None
@@ -118,6 +128,7 @@ class PaginaImportacao(PaginaBase):
 
         self.rotulo_resumo.setText(
             f"<b>Arquivo:</b> {previa.arquivo}<br>"
+            f"<b>Origem:</b> {previa.origem}<br>"
             f"<b>Abas:</b> {', '.join(previa.abas)}<br>"
             f"<b>Produtos:</b> {previa.total_produtos} na planilha "
             f"({len(previa.novos)} novos, {len(previa.existentes)} já existentes, "
@@ -169,6 +180,41 @@ class PaginaImportacao(PaginaBase):
         self.btn_importar.setEnabled(False)
         self._previa = None
         self._analisar()
+        self.atualizar()
+
+    def _apagar_tudo(self) -> None:
+        continua = QMessageBox.warning(
+            self, "Apagar todas as importações",
+            "Isso vai APAGAR todos os produtos, posições, normas, giro, carteira "
+            "e o histórico de importações.\n\n"
+            "Um backup automático do banco será criado antes da exclusão.\n\n"
+            "Deseja continuar?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if continua != QMessageBox.Yes:
+            return
+        confirma = QMessageBox.question(
+            self, "Confirmar exclusão total",
+            "Última confirmação: apagar TODOS os dados importados agora?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if confirma != QMessageBox.Yes:
+            return
+        QGuiApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            contagens = import_service.apagar_todas_importacoes(
+                self.ctx.conn, usuario=self.ctx.usuario)
+        except Exception as e:
+            QGuiApplication.restoreOverrideCursor()
+            QMessageBox.critical(self, "Erro ao apagar", str(e))
+            return
+        QGuiApplication.restoreOverrideCursor()
+        removidos = sum(v for k, v in contagens.items() if k != "backup")
+        self.ctx.alteracoes += 1
+        QMessageBox.information(
+            self, "Limpeza concluída",
+            f"Registros apagados: {removidos}\n\n"
+            f"Backup de segurança em:\n{contagens['backup']}")
+        self._previa = None
+        self.btn_importar.setEnabled(False)
         self.atualizar()
 
     # ------------------------------------------------------------------
