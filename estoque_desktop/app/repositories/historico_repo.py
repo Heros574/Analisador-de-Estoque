@@ -1,0 +1,44 @@
+"""Repositório de histórico (importações e reposições confirmadas)."""
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime
+
+
+def registrar_importacao(conn: sqlite3.Connection, arquivo: str, novos: int,
+                         atualizados: int, ignorados: int, invalidos: int,
+                         resumo: str) -> int:
+    cur = conn.execute(
+        """INSERT INTO historico_importacoes
+           (data, arquivo, novos, atualizados, ignorados, invalidos, resumo)
+           VALUES (?,?,?,?,?,?,?)""",
+        (datetime.now().isoformat(timespec="seconds"), arquivo, novos, atualizados,
+         ignorados, invalidos, resumo),
+    )
+    return cur.lastrowid
+
+
+def listar_importacoes(conn: sqlite3.Connection, limite: int = 50) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM historico_importacoes ORDER BY id DESC LIMIT ?", (limite,)
+    ).fetchall()
+
+
+def registrar_reposicao(conn: sqlite3.Connection, codigo: str, descricao: str,
+                        quantidade_pallet: float, quantidade_volumes: float,
+                        cubagem_m3: float, valor: float, usuario: str = "") -> int:
+    cur = conn.execute(
+        """INSERT INTO historico_reposicoes
+           (data, codigo, descricao, quantidade_pallet, quantidade_volumes,
+            cubagem_m3, valor, usuario)
+           VALUES (?,?,?,?,?,?,?,?)""",
+        (datetime.now().isoformat(timespec="seconds"), codigo, descricao,
+         quantidade_pallet, quantidade_volumes, cubagem_m3, valor, usuario),
+    )
+    return cur.lastrowid
+
+
+def listar_reposicoes(conn: sqlite3.Connection, limite: int = 200) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM historico_reposicoes ORDER BY id DESC LIMIT ?", (limite,)
+    ).fetchall()

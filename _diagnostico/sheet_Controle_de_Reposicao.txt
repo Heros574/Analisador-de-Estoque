@@ -1,0 +1,1841 @@
+====================================================================================================
+SHEET: Controle de Reposição  state=visible dims=A1:AO337
+====================================================================================================
+MERGED: AG21:AI21, AE21:AF21, AE20:AF20, AG23:AI23, AE25:AI25, AD26:AF26, AL1:AM1, AE19:AI19, AE1:AI1, AE24:AI24, AE22:AF22, AG26:AI26, AG22:AI22, AE23:AF23, AG20:AI20
+
+--- COLUMN WIDTHS ---
+A=25.0 | B=42.88671875 | C=12.109375 | D=11.6640625 | E=13.0 | F=15.44140625 | G=19.109375 | H=12.44140625 | I=14.0 | J=23.44140625 | K=15.88671875 | L=20.5546875 | M=19.33203125 | N=28.88671875 | O=14.5546875 | P=32.5546875 | Q=41.0 | R=19.5546875 | S=50.5546875 | T=28.88671875 | U=34.0 | V=43.0 | W=12.88671875 | X=12.88671875 | Y=12.44140625 | Z=12.44140625 | AA=10.33203125 | AB=12.33203125 | AC=12.5546875 | AD=6.44140625 | AE=14.33203125 | AF=13.0 | AG=13.0 | AH=13.0 | AI=9.0 | AJ=13.0 | AK=13.0 | AL=11.33203125 | AM=13.0 | AN=13.0 | AO=20.0
+
+--- ROWS (formula | value) ---
+[row 1]
+   A1: 'Código Produto'
+   B1: 'Descrição'
+   C1: 'Und'
+   D1: 'Rua '
+   E1: 'Nivel'
+   F1: 'Posiçao'
+   G1: 'Capacidade'
+   H1: 'Laço'
+   I1: 'Altura'
+   J1: 'Norma p/ palete'
+   K1: 'Estoque'
+   L1: 'Estoque - N0'
+   M1: 'Pallets - N0'
+   N1: 'Pallets Arredondados'
+   O1: 'Pallets'
+   P1: 'Capacidade total/Posição'
+   Q1: 'Capacidade total/ Posição / Pallet'
+   R1: 'Overloading'
+   S1: 'Estoque Virtual (Estoque - Carteira) Manual'
+   T1: 'Estoque de Segurança'
+   U1: 'Estoque deficitário / Pallet'
+   V1: 'Estoque Virtual (Estoque - Carteira) '
+   W1: 'Sugestão de pedido / Pallet'
+   X1: 'Sugestão de pedido / Volumes'
+   Y1: 'Confirmação de Pedido / Pallet'
+   Z1: 'Cubagem do Pedido / M³'
+   AA1: 'Projeção de Estoque'
+   AB1: 'Volumes do Pedido'
+   AC1: 'Confirmação de Pedido Arredondado'
+   AE1: =[1]Matriz!G1  => 'ATUALIZADO - 07/02/2019 10:05'
+   AL1: 'Itens entregues diretamente da matriz do Rio'
+   AO1: 'Norma de Paletização Transferência'
+[row 2]
+   A2: 28032
+   B2: =VLOOKUP(A2,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'FURATTO AZUL L7P5 50X7'
+   C2: 'CX'
+   D2: 2
+   E2: 0
+   F2: 27
+   G2: 10
+   H2: 13
+   I2: 3
+   J2: =H2*I2  => 39
+   K2: =IFERROR(VLOOKUP(A2,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L2: =IF(K2-G2>0,K2-G2,0)  => 0
+   M2: =L2/J2  => 0
+   N2: =ROUNDUP(M2,0)  => 0
+   O2: =IF(IF((K2/G2)>1,1+K2/J2,(K2/G2))<0,0,IF((K2/G2)>1,1+K2/J2,(K2/G2)))  => 0
+   P2: =G2+J2*3  => 127
+   Q2: 4
+   S2: =K2 - VLOOKUP(A2,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T2: =VLOOKUP(A2,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A2,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U2: =IF(T2-V2>0,(T2-V2)/AO2,0)  => 0
+   V2: =VLOOKUP(A2,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W2: =IFERROR(IF(U2>=0.5,ROUNDUP(U2,0),IF(VLOOKUP(A2,Giro!$A$2:$I$298,9,FALSE)="A",IF(J2>T2,U2,0),IF(V2<0,IF(VLOOKUP(A2,Giro!$A$2:$I$298,9,FALSE)="C",U2,0),IF(VLOOKUP(A2,Giro!$A$2:$I$298,9,FALSE)="B",IF(T2<J2,IF(U2>0.1,U2,0),0),0)))),0)  => 0
+   X2: =W2*AO2  => 0
+   Y2: 0
+   Z2: =Y2*J2*VLOOKUP(A2,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA2: =IFERROR(Y2*AO2+V2,0)  => 0
+   AB2: =Y2*J2  => 0
+   AC2: =ROUNDUP(Y2,0)  => 0
+   AO2: =IF('Norma para Transferência'!H2="SIM",VLOOKUP(A2,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A2,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 39
+[row 3]
+   A3: 38210
+   B3: =VLOOKUP(A3,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS TAREFAS PESADAS M 6X1'
+   C3: 'FD'
+   D3: 3
+   E3: 1
+   F3: 59
+   G3: 30
+   H3: 34
+   I3: 4
+   J3: =H3*I3  => 136
+   K3: =IFERROR(VLOOKUP(A3,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 39
+   L3: =IF(K3-G3>0,K3-G3,0)  => 9
+   M3: =L3/J3  => 0.0661764705882353
+   N3: =ROUNDUP(M3,0)  => 1
+   O3: =IF(IF((K3/G3)>1,1+K3/J3,(K3/G3))<0,0,IF((K3/G3)>1,1+K3/J3,(K3/G3)))  => 1.2867647058823528
+   P3: =G3+J3*3  => 438
+   Q3: 4
+   S3: =K3 - VLOOKUP(A3,Carteira!$A$2:$C$300,3,FALSE)  => 39
+   T3: =VLOOKUP(A3,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A3,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U3: =IF(T3-V3>0,(T3-V3)/AO3,0)  => 0
+   V3: =VLOOKUP(A3,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 39
+   W3: =IFERROR(IF(U3>=0.5,ROUNDUP(U3,0),IF(VLOOKUP(A3,Giro!$A$2:$I$298,9,FALSE)="A",IF(J3>T3,U3,0),IF(V3<0,IF(VLOOKUP(A3,Giro!$A$2:$I$298,9,FALSE)="C",U3,0),IF(VLOOKUP(A3,Giro!$A$2:$I$298,9,FALSE)="B",IF(T3<J3,IF(U3>0.1,U3,0),0),0)))),0)  => 0
+   X3: =W3*AO3  => 0
+   Y3: 0
+   Z3: =Y3*J3*VLOOKUP(A3,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA3: =IFERROR(Y3*AO3+V3,0)  => 39
+   AB3: =Y3*J3  => 0
+   AC3: =ROUNDUP(Y3,0)  => 0
+   AO3: =IF('Norma para Transferência'!H3="SIM",VLOOKUP(A3,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A3,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 34
+[row 4]
+   A4: 20236
+   B4: =VLOOKUP(A4,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'PEDRA PERFUMADA FLORES DO CAMPO 8X1'
+   C4: 'CX'
+   D4: 1
+   E4: 1
+   F4: 19
+   G4: 24
+   H4: 72
+   I4: 10
+   J4: =H4*I4  => 720
+   K4: =IFERROR(VLOOKUP(A4,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L4: =IF(K4-G4>0,K4-G4,0)  => 0
+   M4: =L4/J4  => 0
+   N4: =ROUNDUP(M4,0)  => 0
+   O4: =IF(IF((K4/G4)>1,1+K4/J4,(K4/G4))<0,0,IF((K4/G4)>1,1+K4/J4,(K4/G4)))  => 0
+   P4: =G4+J4*3  => 2184
+   Q4: 4
+   R4: =IF(E4=0,IF(G4-K4>0,0,K4-G4),IF(J4-K4>0,0,K4-J4))  => 0
+   S4: =K4 - VLOOKUP(A4,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T4: =VLOOKUP(A4,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A4,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U4: =IF(T4-V4>0,(T4-V4)/AO4,0)  => 0
+   V4: =VLOOKUP(A4,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W4: =IFERROR(IF(U4>=0.5,ROUNDUP(U4,0),IF(VLOOKUP(A4,Giro!$A$2:$I$298,9,FALSE)="A",IF(J4>T4,U4,0),IF(V4<0,IF(VLOOKUP(A4,Giro!$A$2:$I$298,9,FALSE)="C",U4,0),IF(VLOOKUP(A4,Giro!$A$2:$I$298,9,FALSE)="B",IF(T4<J4,IF(U4>0.1,U4,0),0),0)))),0)  => 0
+   X4: =W4*AO4  => 0
+   Y4: 0
+   Z4: =Y4*J4*VLOOKUP(A4,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA4: =IFERROR(Y4*AO4+V4,0)  => 0
+   AB4: =Y4*J4  => 0
+   AC4: =ROUNDUP(Y4,0)  => 0
+   AO4: =IF('Norma para Transferência'!H4="SIM",VLOOKUP(A4,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A4,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 6
+[row 5]
+   A5: 1850
+   B5: =VLOOKUP(A5,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => '#N/A'
+   C5: 'UND'
+   D5: 3
+   E5: 2
+   F5: 66
+   G5: 30
+   H5: 1
+   I5: 20
+   J5: =H5*I5  => 20
+   K5: =IFERROR(VLOOKUP(A5,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L5: =IF(K5-G5>0,K5-G5,0)  => 0
+   M5: =L5/J5  => 0
+   N5: =ROUNDUP(M5,0)  => 0
+   O5: =IF(IF((K5/G5)>1,1+K5/J5,(K5/G5))<0,0,IF((K5/G5)>1,1+K5/J5,(K5/G5)))  => 0
+   P5: =G5+J5*3  => 90
+   Q5: 4
+   S5: =K5 - VLOOKUP(A5,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T5: =VLOOKUP(A5,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A5,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U5: =IF(T5-V5>0,(T5-V5)/AO5,0)  => '#N/A'
+   V5: =VLOOKUP(A5,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => '#N/A'
+   W5: =IFERROR(IF(U5>=0.5,ROUNDUP(U5,0),IF(VLOOKUP(A5,Giro!$A$2:$I$298,9,FALSE)="A",IF(J5>T5,U5,0),IF(V5<0,IF(VLOOKUP(A5,Giro!$A$2:$I$298,9,FALSE)="C",U5,0),IF(VLOOKUP(A5,Giro!$A$2:$I$298,9,FALSE)="B",IF(T5<J5,IF(U5>0.1,U5,0),0),0)))),0)  => 0
+   X5: =W5*AO5  => 0
+   Y5: 0
+   Z5: =Y5*J5*VLOOKUP(A5,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA5: =IFERROR(Y5*AO5+V5,0)  => 0
+   AB5: =Y5*J5  => 0
+   AC5: =ROUNDUP(Y5,0)  => 0
+   AO5: =IF('Norma para Transferência'!H5="SIM",VLOOKUP(A5,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A5,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 6]
+   A6: 1720
+   B6: =VLOOKUP(A6,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => '#N/A'
+   C6: 'CX'
+   D6: 3
+   E6: 0
+   F6: 60
+   G6: 6
+   H6: 7
+   I6: 4
+   J6: =H6*I6  => 28
+   K6: =IFERROR(VLOOKUP(A6,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L6: =IF(K6-G6>0,K6-G6,0)  => 0
+   M6: =L6/J6  => 0
+   N6: =ROUNDUP(M6,0)  => 0
+   O6: =IF(IF((K6/G6)>1,1+K6/J6,(K6/G6))<0,0,IF((K6/G6)>1,1+K6/J6,(K6/G6)))  => 0
+   P6: =G6+J6*3  => 90
+   Q6: 4
+   S6: =K6 - VLOOKUP(A6,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T6: =VLOOKUP(A6,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A6,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U6: =IF(T6-V6>0,(T6-V6)/AO6,0)  => '#N/A'
+   V6: =VLOOKUP(A6,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => '#N/A'
+   W6: =IFERROR(IF(U6>=0.5,ROUNDUP(U6,0),IF(VLOOKUP(A6,Giro!$A$2:$I$298,9,FALSE)="A",IF(J6>T6,U6,0),IF(V6<0,IF(VLOOKUP(A6,Giro!$A$2:$I$298,9,FALSE)="C",U6,0),IF(VLOOKUP(A6,Giro!$A$2:$I$298,9,FALSE)="B",IF(T6<J6,IF(U6>0.1,U6,0),0),0)))),0)  => 0
+   X6: =W6*AO6  => 0
+   Y6: 0
+   Z6: =Y6*J6*VLOOKUP(A6,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA6: =IFERROR(Y6*AO6+V6,0)  => 0
+   AB6: =Y6*J6  => 0
+   AC6: =ROUNDUP(Y6,0)  => 0
+   AO6: =IF('Norma para Transferência'!H6="SIM",VLOOKUP(A6,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A6,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 7]
+   A7: 2060
+   B7: =VLOOKUP(A7,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => '#N/A'
+   C7: 'FD'
+   D7: 3
+   E7: 2
+   F7: 60
+   G7: 20
+   H7: 4
+   I7: 6
+   J7: =H7*I7  => 24
+   K7: =IFERROR(VLOOKUP(A7,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L7: =IF(K7-G7>0,K7-G7,0)  => 0
+   M7: =L7/J7  => 0
+   N7: =ROUNDUP(M7,0)  => 0
+   O7: =IF(IF((K7/G7)>1,1+K7/J7,(K7/G7))<0,0,IF((K7/G7)>1,1+K7/J7,(K7/G7)))  => 0
+   P7: =G7+J7*3  => 92
+   Q7: 4
+   S7: =K7 - VLOOKUP(A7,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T7: =VLOOKUP(A7,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A7,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U7: =IF(T7-V7>0,(T7-V7)/AO7,0)  => '#N/A'
+   V7: =VLOOKUP(A7,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => '#N/A'
+   W7: =IFERROR(IF(U7>=0.5,ROUNDUP(U7,0),IF(VLOOKUP(A7,Giro!$A$2:$I$298,9,FALSE)="A",IF(J7>T7,U7,0),IF(V7<0,IF(VLOOKUP(A7,Giro!$A$2:$I$298,9,FALSE)="C",U7,0),IF(VLOOKUP(A7,Giro!$A$2:$I$298,9,FALSE)="B",IF(T7<J7,IF(U7>0.1,U7,0),0),0)))),0)  => 0
+   X7: =W7*AO7  => 0
+   Y7: 0
+   Z7: =Y7*J7*VLOOKUP(A7,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA7: =IFERROR(Y7*AO7+V7,0)  => 0
+   AB7: =Y7*J7  => 0
+   AC7: =ROUNDUP(Y7,0)  => 0
+   AO7: =IF('Norma para Transferência'!H7="SIM",VLOOKUP(A7,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A7,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 4
+[row 8]
+   A8: 1840
+   B8: =VLOOKUP(A8,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => '#N/A'
+   C8: 'UND'
+   D8: 3
+   E8: 2
+   F8: 63
+   G8: 20
+   H8: 2
+   I8: 12
+   J8: =H8*I8  => 24
+   K8: =IFERROR(VLOOKUP(A8,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L8: =IF(K8-G8>0,K8-G8,0)  => 0
+   M8: =L8/J8  => 0
+   N8: =ROUNDUP(M8,0)  => 0
+   O8: =IF(IF((K8/G8)>1,1+K8/J8,(K8/G8))<0,0,IF((K8/G8)>1,1+K8/J8,(K8/G8)))  => 0
+   P8: =G8+J8*3  => 92
+   Q8: 4
+   S8: =K8 - VLOOKUP(A8,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T8: =VLOOKUP(A8,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A8,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U8: =IF(T8-V8>0,(T8-V8)/AO8,0)  => '#N/A'
+   V8: =VLOOKUP(A8,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => '#N/A'
+   W8: =IFERROR(IF(U8>=0.5,ROUNDUP(U8,0),IF(VLOOKUP(A8,Giro!$A$2:$I$298,9,FALSE)="A",IF(J8>T8,U8,0),IF(V8<0,IF(VLOOKUP(A8,Giro!$A$2:$I$298,9,FALSE)="C",U8,0),IF(VLOOKUP(A8,Giro!$A$2:$I$298,9,FALSE)="B",IF(T8<J8,IF(U8>0.1,U8,0),0),0)))),0)  => 0
+   X8: =W8*AO8  => 0
+   Y8: 0
+   Z8: =Y8*J8*VLOOKUP(A8,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA8: =IFERROR(Y8*AO8+V8,0)  => 0
+   AB8: =Y8*J8  => 0
+   AC8: =ROUNDUP(Y8,0)  => 0
+   AO8: =IF('Norma para Transferência'!H8="SIM",VLOOKUP(A8,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A8,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 9]
+   A9: 1970
+   B9: =VLOOKUP(A9,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => '#N/A'
+   C9: 'CX'
+   D9: 2
+   E9: 1
+   F9: 34
+   G9: 36
+   H9: 28
+   I9: 11
+   J9: =H9*I9  => 308
+   K9: =IFERROR(VLOOKUP(A9,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L9: =IF(K9-G9>0,K9-G9,0)  => 0
+   M9: =L9/J9  => 0
+   N9: =ROUNDUP(M9,0)  => 0
+   O9: =IF(IF((K9/G9)>1,1+K9/J9,(K9/G9))<0,0,IF((K9/G9)>1,1+K9/J9,(K9/G9)))  => 0
+   P9: =G9+J9*3  => 960
+   Q9: 5
+   R9: =IF(E9=0,IF(G9-K9>0,0,K9-G9),IF(J9-K9>0,0,K9-J9))  => 0
+   S9: =K9 - VLOOKUP(A9,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T9: =VLOOKUP(A9,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A9,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U9: =IF(T9-V9>0,(T9-V9)/AO9,0)  => '#N/A'
+   V9: =VLOOKUP(A9,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => '#N/A'
+   W9: =IFERROR(IF(U9>=0.5,ROUNDUP(U9,0),IF(VLOOKUP(A9,Giro!$A$2:$I$298,9,FALSE)="A",IF(J9>T9,U9,0),IF(V9<0,IF(VLOOKUP(A9,Giro!$A$2:$I$298,9,FALSE)="C",U9,0),IF(VLOOKUP(A9,Giro!$A$2:$I$298,9,FALSE)="B",IF(T9<J9,IF(U9>0.1,U9,0),0),0)))),0)  => 0
+   X9: =W9*AO9  => 0
+   Y9: 0
+   Z9: =Y9*J9*VLOOKUP(A9,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA9: =IFERROR(Y9*AO9+V9,0)  => 0
+   AB9: =Y9*J9  => 0
+   AC9: =ROUNDUP(Y9,0)  => 0
+   AO9: =IF('Norma para Transferência'!H9="SIM",VLOOKUP(A9,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A9,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 10]
+   A10: 80020
+   B10: =VLOOKUP(A10,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'INSPIRA DIFUSOR PERFUME LAVANDA 6X1'
+   C10: 'CX'
+   D10: 3
+   E10: 1
+   F10: 63
+   G10: 12
+   H10: 18
+   I10: 6
+   J10: =H10*I10  => 108
+   K10: =IFERROR(VLOOKUP(A10,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L10: =IF(K10-G10>0,K10-G10,0)  => 0
+   M10: =L10/J10  => 0
+   N10: =ROUNDUP(M10,0)  => 0
+   O10: =IF(IF((K10/G10)>1,1+K10/J10,(K10/G10))<0,0,IF((K10/G10)>1,1+K10/J10,(K10/G10)))  => 0
+   P10: =G10+J10*3  => 336
+   Q10: 4
+   S10: =K10 - VLOOKUP(A10,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T10: =VLOOKUP(A10,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A10,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U10: =IF(T10-V10>0,(T10-V10)/AO10,0)  => 0
+   V10: =VLOOKUP(A10,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W10: =IFERROR(IF(U10>=0.5,ROUNDUP(U10,0),IF(VLOOKUP(A10,Giro!$A$2:$I$298,9,FALSE)="A",IF(J10>T10,U10,0),IF(V10<0,IF(VLOOKUP(A10,Giro!$A$2:$I$298,9,FALSE)="C",U10,0),IF(VLOOKUP(A10,Giro!$A$2:$I$298,9,FALSE)="B",IF(T10<J10,IF(U10>0.1,U10,0),0),0)))),0)  => 0
+   X10: =W10*AO10  => 0
+   Y10: 0
+   Z10: =Y10*J10*VLOOKUP(A10,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA10: =IFERROR(Y10*AO10+V10,0)  => 0
+   AB10: =Y10*J10  => 0
+   AC10: =ROUNDUP(Y10,0)  => 0
+   AO10: =IF('Norma para Transferência'!H10="SIM",VLOOKUP(A10,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A10,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 11]
+   A11: 80019
+   B11: =VLOOKUP(A11,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA C.ATIVADO 230G 4X12X1'
+   C11: 'CX'
+   D11: 1
+   E11: 2
+   F11: 14
+   G11: 40
+   H11: 8
+   I11: 5
+   J11: =H11*I11  => 40
+   K11: =IFERROR(VLOOKUP(A11,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L11: =IF(K11-G11>0,K11-G11,0)  => 0
+   M11: =L11/J11  => 0
+   N11: =ROUNDUP(M11,0)  => 0
+   O11: =IF(IF((K11/G11)>1,1+K11/J11,(K11/G11))<0,0,IF((K11/G11)>1,1+K11/J11,(K11/G11)))  => 0
+   P11: =G11+J11*3  => 160
+   Q11: 4
+   R11: =IF(E11=0,IF(G11-K11>0,0,K11-G11),IF(J11-K11>0,0,K11-J11))  => 0
+   S11: =K11 - VLOOKUP(A11,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T11: =VLOOKUP(A11,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A11,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U11: =IF(T11-V11>0,(T11-V11)/AO11,0)  => 0
+   V11: =VLOOKUP(A11,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W11: =IFERROR(IF(U11>=0.5,ROUNDUP(U11,0),IF(VLOOKUP(A11,Giro!$A$2:$I$298,9,FALSE)="A",IF(J11>T11,U11,0),IF(V11<0,IF(VLOOKUP(A11,Giro!$A$2:$I$298,9,FALSE)="C",U11,0),IF(VLOOKUP(A11,Giro!$A$2:$I$298,9,FALSE)="B",IF(T11<J11,IF(U11>0.1,U11,0),0),0)))),0)  => 0
+   X11: =W11*AO11  => 0
+   Y11: 0
+   Z11: =Y11*J11*VLOOKUP(A11,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA11: =IFERROR(Y11*AO11+V11,0)  => 0
+   AB11: =Y11*J11  => 0
+   AC11: =ROUNDUP(Y11,0)  => 0
+   AO11: =IF('Norma para Transferência'!H11="SIM",VLOOKUP(A11,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A11,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 12]
+   A12: 25028
+   B12: =VLOOKUP(A12,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESFREGAO FELICITY EMB.ECONOMICA 6X3'
+   C12: 'FD'
+   D12: 3
+   E12: 0
+   F12: 52
+   G12: 9
+   H12: 13
+   I12: 10
+   J12: =H12*I12  => 130
+   K12: =IFERROR(VLOOKUP(A12,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 51
+   L12: =IF(K12-G12>0,K12-G12,0)  => 42
+   M12: =L12/J12  => 0.3230769230769231
+   N12: =ROUNDUP(M12,0)  => 1
+   O12: =IF(IF((K12/G12)>1,1+K12/J12,(K12/G12))<0,0,IF((K12/G12)>1,1+K12/J12,(K12/G12)))  => 1.3923076923076922
+   P12: =G12+J12*3  => 399
+   Q12: 4
+   S12: =K12 - VLOOKUP(A12,Carteira!$A$2:$C$300,3,FALSE)  => 51
+   T12: =VLOOKUP(A12,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A12,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U12: =IF(T12-V12>0,(T12-V12)/AO12,0)  => 0
+   V12: =VLOOKUP(A12,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 51
+   W12: =IFERROR(IF(U12>=0.5,ROUNDUP(U12,0),IF(VLOOKUP(A12,Giro!$A$2:$I$298,9,FALSE)="A",IF(J12>T12,U12,0),IF(V12<0,IF(VLOOKUP(A12,Giro!$A$2:$I$298,9,FALSE)="C",U12,0),IF(VLOOKUP(A12,Giro!$A$2:$I$298,9,FALSE)="B",IF(T12<J12,IF(U12>0.1,U12,0),0),0)))),0)  => 0
+   X12: =W12*AO12  => 0
+   Y12: 0
+   Z12: =Y12*J12*VLOOKUP(A12,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA12: =IFERROR(Y12*AO12+V12,0)  => 51
+   AB12: =Y12*J12  => 0
+   AC12: =ROUNDUP(Y12,0)  => 0
+   AO12: =IF('Norma para Transferência'!H12="SIM",VLOOKUP(A12,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A12,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 13]
+   A13: 28632
+   B13: =VLOOKUP(A13,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'FURATTO LAVANDA L7P5 50X7'
+   C13: 'CX'
+   D13: 2
+   E13: 0
+   F13: 30
+   G13: 10
+   H13: 13
+   I13: 3
+   J13: =H13*I13  => 39
+   K13: =IFERROR(VLOOKUP(A13,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L13: =IF(K13-G13>0,K13-G13,0)  => 0
+   M13: =L13/J13  => 0
+   N13: =ROUNDUP(M13,0)  => 0
+   O13: =IF(IF((K13/G13)>1,1+K13/J13,(K13/G13))<0,0,IF((K13/G13)>1,1+K13/J13,(K13/G13)))  => 0
+   P13: =G13+J13*3  => 127
+   Q13: 4
+   S13: =K13 - VLOOKUP(A13,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T13: =VLOOKUP(A13,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A13,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U13: =IF(T13-V13>0,(T13-V13)/AO13,0)  => 0
+   V13: =VLOOKUP(A13,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W13: =IFERROR(IF(U13>=0.5,ROUNDUP(U13,0),IF(VLOOKUP(A13,Giro!$A$2:$I$298,9,FALSE)="A",IF(J13>T13,U13,0),IF(V13<0,IF(VLOOKUP(A13,Giro!$A$2:$I$298,9,FALSE)="C",U13,0),IF(VLOOKUP(A13,Giro!$A$2:$I$298,9,FALSE)="B",IF(T13<J13,IF(U13>0.1,U13,0),0),0)))),0)  => 0
+   X13: =W13*AO13  => 0
+   Y13: 0
+   Z13: =Y13*J13*VLOOKUP(A13,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA13: =IFERROR(Y13*AO13+V13,0)  => 0
+   AB13: =Y13*J13  => 0
+   AC13: =ROUNDUP(Y13,0)  => 0
+   AO13: =IF('Norma para Transferência'!H13="SIM",VLOOKUP(A13,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A13,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 13
+[row 14]
+   A14: 20238
+   B14: =VLOOKUP(A14,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'PEDRA PERFUMADA FRAGRANCIA CLORO 8X1'
+   C14: 'CX'
+   D14: 1
+   E14: 1
+   F14: 19
+   G14: 24
+   H14: 72
+   I14: 10
+   J14: =H14*I14  => 720
+   K14: =IFERROR(VLOOKUP(A14,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L14: =IF(K14-G14>0,K14-G14,0)  => 0
+   M14: =L14/J14  => 0
+   N14: =ROUNDUP(M14,0)  => 0
+   O14: =IF(IF((K14/G14)>1,1+K14/J14,(K14/G14))<0,0,IF((K14/G14)>1,1+K14/J14,(K14/G14)))  => 0
+   P14: =G14+J14*3  => 2184
+   Q14: 4
+   R14: =IF(E14=0,IF(G14-K14>0,0,K14-G14),IF(J14-K14>0,0,K14-J14))  => 0
+   S14: =K14 - VLOOKUP(A14,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T14: =VLOOKUP(A14,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A14,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U14: =IF(T14-V14>0,(T14-V14)/AO14,0)  => 0
+   V14: =VLOOKUP(A14,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W14: =IFERROR(IF(U14>=0.5,ROUNDUP(U14,0),IF(VLOOKUP(A14,Giro!$A$2:$I$298,9,FALSE)="A",IF(J14>T14,U14,0),IF(V14<0,IF(VLOOKUP(A14,Giro!$A$2:$I$298,9,FALSE)="C",U14,0),IF(VLOOKUP(A14,Giro!$A$2:$I$298,9,FALSE)="B",IF(T14<J14,IF(U14>0.1,U14,0),0),0)))),0)  => 0
+   X14: =W14*AO14  => 0
+   Y14: 0
+   Z14: =Y14*J14*VLOOKUP(A14,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA14: =IFERROR(Y14*AO14+V14,0)  => 0
+   AB14: =Y14*J14  => 0
+   AC14: =ROUNDUP(Y14,0)  => 0
+   AO14: =IF('Norma para Transferência'!H14="SIM",VLOOKUP(A14,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A14,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 6
+[row 15]
+   A15: 20230
+   B15: =VLOOKUP(A15,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'PEDRA PERFUMADA LAVANDA 8X1'
+   C15: 'CX'
+   D15: 1
+   E15: 1
+   F15: 20
+   G15: 24
+   H15: 72
+   I15: 10
+   J15: =H15*I15  => 720
+   K15: =IFERROR(VLOOKUP(A15,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L15: =IF(K15-G15>0,K15-G15,0)  => 0
+   M15: =L15/J15  => 0
+   N15: =ROUNDUP(M15,0)  => 0
+   O15: =IF(IF((K15/G15)>1,1+K15/J15,(K15/G15))<0,0,IF((K15/G15)>1,1+K15/J15,(K15/G15)))  => 0
+   P15: =G15+J15*3  => 2184
+   Q15: 4
+   R15: =IF(E15=0,IF(G15-K15>0,0,K15-G15),IF(J15-K15>0,0,K15-J15))  => 0
+   S15: =K15 - VLOOKUP(A15,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T15: =VLOOKUP(A15,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A15,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U15: =IF(T15-V15>0,(T15-V15)/AO15,0)  => 0
+   V15: =VLOOKUP(A15,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W15: =IFERROR(IF(U15>=0.5,ROUNDUP(U15,0),IF(VLOOKUP(A15,Giro!$A$2:$I$298,9,FALSE)="A",IF(J15>T15,U15,0),IF(V15<0,IF(VLOOKUP(A15,Giro!$A$2:$I$298,9,FALSE)="C",U15,0),IF(VLOOKUP(A15,Giro!$A$2:$I$298,9,FALSE)="B",IF(T15<J15,IF(U15>0.1,U15,0),0),0)))),0)  => 0
+   X15: =W15*AO15  => 0
+   Y15: 0
+   Z15: =Y15*J15*VLOOKUP(A15,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA15: =IFERROR(Y15*AO15+V15,0)  => 0
+   AB15: =Y15*J15  => 0
+   AC15: =ROUNDUP(Y15,0)  => 0
+   AO15: =IF('Norma para Transferência'!H15="SIM",VLOOKUP(A15,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A15,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 3
+[row 16]
+   A16: 12950
+   B16: =VLOOKUP(A16,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'CABOS DE VASSOURA'
+   C16: 'CX'
+   D16: 3
+   E16: 3
+   F16: 64
+   G16: 48
+   H16: 4
+   I16: 13
+   J16: =H16*I16  => 52
+   K16: =IFERROR(VLOOKUP(A16,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L16: =IF(K16-G16>0,K16-G16,0)  => 0
+   M16: =L16/J16  => 0
+   N16: =ROUNDUP(M16,0)  => 0
+   O16: =IF(IF((K16/G16)>1,1+K16/J16,(K16/G16))<0,0,IF((K16/G16)>1,1+K16/J16,(K16/G16)))  => 0
+   P16: =G16+J16*3  => 204
+   Q16: 4
+   S16: =K16 - VLOOKUP(A16,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T16: =VLOOKUP(A16,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A16,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U16: =IF(T16-V16>0,(T16-V16)/AO16,0)  => 0
+   V16: =VLOOKUP(A16,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W16: =IFERROR(IF(U16>=0.5,ROUNDUP(U16,0),IF(VLOOKUP(A16,Giro!$A$2:$I$298,9,FALSE)="A",IF(J16>T16,U16,0),IF(V16<0,IF(VLOOKUP(A16,Giro!$A$2:$I$298,9,FALSE)="C",U16,0),IF(VLOOKUP(A16,Giro!$A$2:$I$298,9,FALSE)="B",IF(T16<J16,IF(U16>0.1,U16,0),0),0)))),0)  => 0
+   X16: =W16*AO16  => 0
+   Y16: 0
+   Z16: =Y16*J16*VLOOKUP(A16,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA16: =IFERROR(Y16*AO16+V16,0)  => 0
+   AB16: =Y16*J16  => 0
+   AC16: =ROUNDUP(Y16,0)  => 0
+   AE16: 'Total Ocupado '
+   AF16: 'Posições '
+   AG16: '%'
+   AH16: 'Restante'
+   AO16: =IF('Norma para Transferência'!H16="SIM",VLOOKUP(A16,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A16,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 17]
+   A17: 80040
+   B17: =VLOOKUP(A17,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'INSPIRA DIFUSOR PERFUME VIT.REGIA 6X1'
+   C17: 'CX'
+   D17: 3
+   E17: 1
+   F17: 63
+   G17: 12
+   H17: 18
+   I17: 6
+   J17: =H17*I17  => 108
+   K17: =IFERROR(VLOOKUP(A17,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L17: =IF(K17-G17>0,K17-G17,0)  => 0
+   M17: =L17/J17  => 0
+   N17: =ROUNDUP(M17,0)  => 0
+   O17: =IF(IF((K17/G17)>1,1+K17/J17,(K17/G17))<0,0,IF((K17/G17)>1,1+K17/J17,(K17/G17)))  => 0
+   P17: =G17+J17*3  => 336
+   Q17: 4
+   S17: =K17 - VLOOKUP(A17,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T17: =VLOOKUP(A17,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A17,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U17: =IF(T17-V17>0,(T17-V17)/AO17,0)  => 0
+   V17: =VLOOKUP(A17,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W17: =IFERROR(IF(U17>=0.5,ROUNDUP(U17,0),IF(VLOOKUP(A17,Giro!$A$2:$I$298,9,FALSE)="A",IF(J17>T17,U17,0),IF(V17<0,IF(VLOOKUP(A17,Giro!$A$2:$I$298,9,FALSE)="C",U17,0),IF(VLOOKUP(A17,Giro!$A$2:$I$298,9,FALSE)="B",IF(T17<J17,IF(U17>0.1,U17,0),0),0)))),0)  => 0
+   X17: =W17*AO17  => 0
+   Y17: 0
+   Z17: =Y17*J17*VLOOKUP(A17,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA17: =IFERROR(Y17*AO17+V17,0)  => 0
+   AB17: =Y17*J17  => 0
+   AC17: =ROUNDUP(Y17,0)  => 0
+   AE17: =SUM('Controle de Reposição'!N:N)+ SUM(AC:AC)  => 158
+   AF17: 220
+   AG17: =AE17/AF17  => 0.7181818181818181
+   AH17: =IF(1-AG17>0,1-AG17,0)  => 0.28181818181818186
+   AO17: =IF('Norma para Transferência'!H17="SIM",VLOOKUP(A17,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A17,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 18]
+   A18: 38110
+   B18: =VLOOKUP(A18,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS TAREFAS PESADAS P 6X1'
+   C18: 'FD'
+   D18: 3
+   E18: 1
+   F18: 59
+   G18: 30
+   H18: 34
+   I18: 4
+   J18: =H18*I18  => 136
+   K18: =IFERROR(VLOOKUP(A18,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 15
+   L18: =IF(K18-G18>0,K18-G18,0)  => 0
+   M18: =L18/J18  => 0
+   N18: =ROUNDUP(M18,0)  => 0
+   O18: =IF(IF((K18/G18)>1,1+K18/J18,(K18/G18))<0,0,IF((K18/G18)>1,1+K18/J18,(K18/G18)))  => 0.5
+   P18: =G18+J18*3  => 438
+   Q18: 4
+   S18: =K18 - VLOOKUP(A18,Carteira!$A$2:$C$300,3,FALSE)  => 15
+   T18: =VLOOKUP(A18,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A18,Giro!$A$1:$H$398,4,FALSE)  => 14
+   U18: =IF(T18-V18>0,(T18-V18)/AO18,0)  => 0
+   V18: =VLOOKUP(A18,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 15
+   W18: =IFERROR(IF(U18>=0.5,ROUNDUP(U18,0),IF(VLOOKUP(A18,Giro!$A$2:$I$298,9,FALSE)="A",IF(J18>T18,U18,0),IF(V18<0,IF(VLOOKUP(A18,Giro!$A$2:$I$298,9,FALSE)="C",U18,0),IF(VLOOKUP(A18,Giro!$A$2:$I$298,9,FALSE)="B",IF(T18<J18,IF(U18>0.1,U18,0),0),0)))),0)  => 0
+   X18: =W18*AO18  => 0
+   Y18: 0
+   Z18: =Y18*J18*VLOOKUP(A18,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA18: =IFERROR(Y18*AO18+V18,0)  => 15
+   AB18: =Y18*J18  => 0
+   AC18: =ROUNDUP(Y18,0)  => 0
+   AO18: =IF('Norma para Transferência'!H18="SIM",VLOOKUP(A18,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A18,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 24
+[row 19]
+   A19: 40050
+   B19: =VLOOKUP(A19,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'INSPIRA SACHET FLORES DA MANHA 24X1'
+   C19: 'CX'
+   D19: 3
+   E19: 1
+   F19: 55
+   G19: 27
+   H19: 37
+   I19: 10
+   J19: =H19*I19  => 370
+   K19: =IFERROR(VLOOKUP(A19,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 2
+   L19: =IF(K19-G19>0,K19-G19,0)  => 0
+   M19: =L19/J19  => 0
+   N19: =ROUNDUP(M19,0)  => 0
+   O19: =IF(IF((K19/G19)>1,1+K19/J19,(K19/G19))<0,0,IF((K19/G19)>1,1+K19/J19,(K19/G19)))  => 0.07407407407407407
+   P19: =G19+J19*3  => 1137
+   Q19: 4
+   S19: =K19 - VLOOKUP(A19,Carteira!$A$2:$C$300,3,FALSE)  => 2
+   T19: =VLOOKUP(A19,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A19,Giro!$A$1:$H$398,4,FALSE)  => 5.833333333333333
+   U19: =IF(T19-V19>0,(T19-V19)/AO19,0)  => 0.3833333333333333
+   V19: =VLOOKUP(A19,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 2
+   W19: =IFERROR(IF(U19>=0.5,ROUNDUP(U19,0),IF(VLOOKUP(A19,Giro!$A$2:$I$298,9,FALSE)="A",IF(J19>T19,U19,0),IF(V19<0,IF(VLOOKUP(A19,Giro!$A$2:$I$298,9,FALSE)="C",U19,0),IF(VLOOKUP(A19,Giro!$A$2:$I$298,9,FALSE)="B",IF(T19<J19,IF(U19>0.1,U19,0),0),0)))),0)  => 0
+   X19: =W19*AO19  => 0
+   Y19: 0
+   Z19: =Y19*J19*VLOOKUP(A19,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA19: =IFERROR(Y19*AO19+V19,0)  => 2
+   AB19: =Y19*J19  => 0
+   AC19: =ROUNDUP(Y19,0)  => 0
+   AE19: 'Fechamento de Pedido'
+   AO19: =IF('Norma para Transferência'!H19="SIM",VLOOKUP(A19,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A19,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 10
+[row 20]
+   A20: 35272
+   B20: =VLOOKUP(A20,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS MAXIMO TATO VELOUTE G 6X1'
+   C20: 'FD'
+   D20: 3
+   E20: 1
+   F20: 58
+   G20: 30
+   H20: 34
+   I20: 4
+   J20: =H20*I20  => 136
+   K20: =IFERROR(VLOOKUP(A20,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 6
+   L20: =IF(K20-G20>0,K20-G20,0)  => 0
+   M20: =L20/J20  => 0
+   N20: =ROUNDUP(M20,0)  => 0
+   O20: =IF(IF((K20/G20)>1,1+K20/J20,(K20/G20))<0,0,IF((K20/G20)>1,1+K20/J20,(K20/G20)))  => 0.2
+   P20: =G20+J20*3  => 438
+   Q20: 4
+   S20: =K20 - VLOOKUP(A20,Carteira!$A$2:$C$300,3,FALSE)  => 6
+   T20: =VLOOKUP(A20,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A20,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U20: =IF(T20-V20>0,(T20-V20)/AO20,0)  => 0
+   V20: =VLOOKUP(A20,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 6
+   W20: =IFERROR(IF(U20>=0.5,ROUNDUP(U20,0),IF(VLOOKUP(A20,Giro!$A$2:$I$298,9,FALSE)="A",IF(J20>T20,U20,0),IF(V20<0,IF(VLOOKUP(A20,Giro!$A$2:$I$298,9,FALSE)="C",U20,0),IF(VLOOKUP(A20,Giro!$A$2:$I$298,9,FALSE)="B",IF(T20<J20,IF(U20>0.1,U20,0),0),0)))),0)  => 0
+   X20: =W20*AO20  => 0
+   Y20: 0
+   Z20: =Y20*J20*VLOOKUP(A20,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA20: =IFERROR(Y20*AO20+V20,0)  => 6
+   AB20: =Y20*J20  => 0
+   AC20: =ROUNDUP(Y20,0)  => 0
+   AE20: 'Quantidade de Volumes'
+   AG20: 'Cubagem Total'
+   AO20: =IF('Norma para Transferência'!H20="SIM",VLOOKUP(A20,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A20,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 24
+[row 21]
+   A21: 39001
+   B21: =VLOOKUP(A21,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'BALDE C/ ESCORREDOR MOP 6X1'
+   C21: 'CX'
+   D21: 3
+   E21: 1
+   F21: 64
+   G21: 4
+   H21: 7
+   I21: 3
+   J21: =H21*I21  => 21
+   K21: =IFERROR(VLOOKUP(A21,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L21: =IF(K21-G21>0,K21-G21,0)  => 0
+   M21: =L21/J21  => 0
+   N21: =ROUNDUP(M21,0)  => 0
+   O21: =IF(IF((K21/G21)>1,1+K21/J21,(K21/G21))<0,0,IF((K21/G21)>1,1+K21/J21,(K21/G21)))  => 0
+   P21: =G21+J21*3  => 67
+   Q21: 4
+   S21: =K21 - VLOOKUP(A21,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T21: =VLOOKUP(A21,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A21,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U21: =IF(T21-V21>0,(T21-V21)/AO21,0)  => 0
+   V21: =VLOOKUP(A21,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W21: =IFERROR(IF(U21>=0.5,ROUNDUP(U21,0),IF(VLOOKUP(A21,Giro!$A$2:$I$298,9,FALSE)="A",IF(J21>T21,U21,0),IF(V21<0,IF(VLOOKUP(A21,Giro!$A$2:$I$298,9,FALSE)="C",U21,0),IF(VLOOKUP(A21,Giro!$A$2:$I$298,9,FALSE)="B",IF(T21<J21,IF(U21>0.1,U21,0),0),0)))),0)  => 0
+   X21: =W21*AO21  => 0
+   Y21: 0
+   Z21: =Y21*J21*VLOOKUP(A21,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA21: =IFERROR(Y21*AO21+V21,0)  => 0
+   AB21: =Y21*J21  => 0
+   AC21: =ROUNDUP(Y21,0)  => 0
+   AE21: =SUMIF(Y:Y,">0",AB:AB)  => 0
+   AG21: =SUMIF(Y:Y,">0",Z:Z)  => 0
+   AO21: =IF('Norma para Transferência'!H21="SIM",VLOOKUP(A21,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A21,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 22]
+   A22: 35274
+   B22: =VLOOKUP(A22,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS MAXIMO TATO VELOUTE G 24X6X1'
+   C22: 'cX'
+   D22: 3
+   E22: 2
+   F22: 58
+   G22: 12
+   H22: 11
+   I22: 4
+   J22: =H22*I22  => 44
+   K22: =IFERROR(VLOOKUP(A22,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L22: =IF(K22-G22>0,K22-G22,0)  => 0
+   M22: =L22/J22  => 0
+   N22: =ROUNDUP(M22,0)  => 0
+   O22: =IF(IF((K22/G22)>1,1+K22/J22,(K22/G22))<0,0,IF((K22/G22)>1,1+K22/J22,(K22/G22)))  => 0
+   P22: =G22+J22*3  => 144
+   Q22: 4
+   S22: =K22 - VLOOKUP(A22,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T22: =VLOOKUP(A22,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A22,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U22: =IF(T22-V22>0,(T22-V22)/AO22,0)  => 0
+   V22: =VLOOKUP(A22,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W22: =IFERROR(IF(U22>=0.5,ROUNDUP(U22,0),IF(VLOOKUP(A22,Giro!$A$2:$I$298,9,FALSE)="A",IF(J22>T22,U22,0),IF(V22<0,IF(VLOOKUP(A22,Giro!$A$2:$I$298,9,FALSE)="C",U22,0),IF(VLOOKUP(A22,Giro!$A$2:$I$298,9,FALSE)="B",IF(T22<J22,IF(U22>0.1,U22,0),0),0)))),0)  => 0
+   X22: =W22*AO22  => 0
+   Y22: 0
+   Z22: =Y22*J22*VLOOKUP(A22,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA22: =IFERROR(Y22*AO22+V22,0)  => 0
+   AB22: =Y22*J22  => 0
+   AC22: =ROUNDUP(Y22,0)  => 0
+   AE22: 'Valor do Pedido'
+   AG22: 'Valor do Frete'
+   AO22: =IF('Norma para Transferência'!H22="SIM",VLOOKUP(A22,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A22,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 23]
+   A23: 35006
+   B23: =VLOOKUP(A23,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS FORRADAS LIMPPANO P 6X1'
+   C23: 'FD'
+   D23: 3
+   E23: 1
+   F23: 60
+   G23: 30
+   H23: 34
+   I23: 4
+   J23: =H23*I23  => 136
+   K23: =IFERROR(VLOOKUP(A23,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 10
+   L23: =IF(K23-G23>0,K23-G23,0)  => 0
+   M23: =L23/J23  => 0
+   N23: =ROUNDUP(M23,0)  => 0
+   O23: =IF(IF((K23/G23)>1,1+K23/J23,(K23/G23))<0,0,IF((K23/G23)>1,1+K23/J23,(K23/G23)))  => 0.3333333333333333
+   P23: =G23+J23*3  => 438
+   Q23: 4
+   S23: =K23 - VLOOKUP(A23,Carteira!$A$2:$C$300,3,FALSE)  => 10
+   T23: =VLOOKUP(A23,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A23,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U23: =IF(T23-V23>0,(T23-V23)/AO23,0)  => 0
+   V23: =VLOOKUP(A23,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 10
+   W23: =IFERROR(IF(U23>=0.5,ROUNDUP(U23,0),IF(VLOOKUP(A23,Giro!$A$2:$I$298,9,FALSE)="A",IF(J23>T23,U23,0),IF(V23<0,IF(VLOOKUP(A23,Giro!$A$2:$I$298,9,FALSE)="C",U23,0),IF(VLOOKUP(A23,Giro!$A$2:$I$298,9,FALSE)="B",IF(T23<J23,IF(U23>0.1,U23,0),0),0)))),0)  => 0
+   X23: =W23*AO23  => 0
+   Y23: 0
+   Z23: =Y23*J23*VLOOKUP(A23,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA23: =IFERROR(Y23*AO23+V23,0)  => 10
+   AB23: =Y23*J23  => 0
+   AC23: =ROUNDUP(Y23,0)  => 0
+   AE23: 0
+   AG23: 0
+   AO23: =IF('Norma para Transferência'!H23="SIM",VLOOKUP(A23,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A23,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 24
+[row 24]
+   A24: 40009
+   B24: =VLOOKUP(A24,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA LIMAO 100G 4X12X1'
+   C24: 'CX'
+   D24: 1
+   E24: 3
+   F24: 11
+   G24: 40
+   H24: 8
+   I24: 5
+   J24: =H24*I24  => 40
+   K24: =IFERROR(VLOOKUP(A24,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L24: =IF(K24-G24>0,K24-G24,0)  => 0
+   M24: =L24/J24  => 0
+   N24: =ROUNDUP(M24,0)  => 0
+   O24: =IF(IF((K24/G24)>1,1+K24/J24,(K24/G24))<0,0,IF((K24/G24)>1,1+K24/J24,(K24/G24)))  => 0
+   P24: =G24+J24*3  => 160
+   Q24: 4
+   R24: =IF(E24=0,IF(G24-K24>0,0,K24-G24),IF(J24-K24>0,0,K24-J24))  => 0
+   S24: =K24 - VLOOKUP(A24,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T24: =VLOOKUP(A24,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A24,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U24: =IF(T24-V24>0,(T24-V24)/AO24,0)  => 0
+   V24: =VLOOKUP(A24,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W24: =IFERROR(IF(U24>=0.5,ROUNDUP(U24,0),IF(VLOOKUP(A24,Giro!$A$2:$I$298,9,FALSE)="A",IF(J24>T24,U24,0),IF(V24<0,IF(VLOOKUP(A24,Giro!$A$2:$I$298,9,FALSE)="C",U24,0),IF(VLOOKUP(A24,Giro!$A$2:$I$298,9,FALSE)="B",IF(T24<J24,IF(U24>0.1,U24,0),0),0)))),0)  => 0
+   X24: =W24*AO24  => 0
+   Y24: 0
+   Z24: =Y24*J24*VLOOKUP(A24,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA24: =IFERROR(Y24*AO24+V24,0)  => 0
+   AB24: =Y24*J24  => 0
+   AC24: =ROUNDUP(Y24,0)  => 0
+   AE24: '% Custo'
+   AO24: =IF('Norma para Transferência'!H24="SIM",VLOOKUP(A24,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A24,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 3
+[row 25]
+   A25: 35074
+   B25: =VLOOKUP(A25,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS MAXIMO TATO VELOUTE P 24X6x1'
+   C25: 'cX'
+   D25: 3
+   E25: 2
+   F25: 58
+   G25: 12
+   H25: 11
+   I25: 4
+   J25: =H25*I25  => 44
+   K25: =IFERROR(VLOOKUP(A25,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L25: =IF(K25-G25>0,K25-G25,0)  => 0
+   M25: =L25/J25  => 0
+   N25: =ROUNDUP(M25,0)  => 0
+   O25: =IF(IF((K25/G25)>1,1+K25/J25,(K25/G25))<0,0,IF((K25/G25)>1,1+K25/J25,(K25/G25)))  => 0
+   P25: =G25+J25*3  => 144
+   Q25: 4
+   S25: =K25 - VLOOKUP(A25,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T25: =VLOOKUP(A25,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A25,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U25: =IF(T25-V25>0,(T25-V25)/AO25,0)  => 0
+   V25: =VLOOKUP(A25,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W25: =IFERROR(IF(U25>=0.5,ROUNDUP(U25,0),IF(VLOOKUP(A25,Giro!$A$2:$I$298,9,FALSE)="A",IF(J25>T25,U25,0),IF(V25<0,IF(VLOOKUP(A25,Giro!$A$2:$I$298,9,FALSE)="C",U25,0),IF(VLOOKUP(A25,Giro!$A$2:$I$298,9,FALSE)="B",IF(T25<J25,IF(U25>0.1,U25,0),0),0)))),0)  => 0
+   X25: =W25*AO25  => 0
+   Y25: 0
+   Z25: =Y25*J25*VLOOKUP(A25,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA25: =IFERROR(Y25*AO25+V25,0)  => 0
+   AB25: =Y25*J25  => 0
+   AC25: =ROUNDUP(Y25,0)  => 0
+   AO25: =IF('Norma para Transferência'!H25="SIM",VLOOKUP(A25,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A25,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 26]
+   A26: 35174
+   B26: =VLOOKUP(A26,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS MAXIMO TATO VELOUTE M 24X6X1'
+   C26: 'cX'
+   D26: 3
+   E26: 2
+   F26: 58
+   G26: 12
+   H26: 11
+   I26: 4
+   J26: =H26*I26  => 44
+   K26: =IFERROR(VLOOKUP(A26,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L26: =IF(K26-G26>0,K26-G26,0)  => 0
+   M26: =L26/J26  => 0
+   N26: =ROUNDUP(M26,0)  => 0
+   O26: =IF(IF((K26/G26)>1,1+K26/J26,(K26/G26))<0,0,IF((K26/G26)>1,1+K26/J26,(K26/G26)))  => 0
+   P26: =G26+J26*3  => 144
+   Q26: 4
+   S26: =K26 - VLOOKUP(A26,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T26: =VLOOKUP(A26,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A26,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U26: =IF(T26-V26>0,(T26-V26)/AO26,0)  => 0
+   V26: =VLOOKUP(A26,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W26: =IFERROR(IF(U26>=0.5,ROUNDUP(U26,0),IF(VLOOKUP(A26,Giro!$A$2:$I$298,9,FALSE)="A",IF(J26>T26,U26,0),IF(V26<0,IF(VLOOKUP(A26,Giro!$A$2:$I$298,9,FALSE)="C",U26,0),IF(VLOOKUP(A26,Giro!$A$2:$I$298,9,FALSE)="B",IF(T26<J26,IF(U26>0.1,U26,0),0),0)))),0)  => 0
+   X26: =W26*AO26  => 0
+   Y26: 0
+   Z26: =Y26*J26*VLOOKUP(A26,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA26: =IFERROR(Y26*AO26+V26,0)  => 0
+   AB26: =Y26*J26  => 0
+   AC26: =ROUNDUP(Y26,0)  => 0
+   AO26: =IF('Norma para Transferência'!H26="SIM",VLOOKUP(A26,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A26,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 27]
+   A27: 40006
+   B27: =VLOOKUP(A27,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA NATURAL 100G 4X12X1'
+   C27: 'CX'
+   D27: 1
+   E27: 2
+   F27: 12
+   G27: 40
+   H27: 8
+   I27: 5
+   J27: =H27*I27  => 40
+   K27: =IFERROR(VLOOKUP(A27,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L27: =IF(K27-G27>0,K27-G27,0)  => 0
+   M27: =L27/J27  => 0
+   N27: =ROUNDUP(M27,0)  => 0
+   O27: =IF(IF((K27/G27)>1,1+K27/J27,(K27/G27))<0,0,IF((K27/G27)>1,1+K27/J27,(K27/G27)))  => 0
+   P27: =G27+J27*3  => 160
+   Q27: 4
+   R27: =IF(E27=0,IF(G27-K27>0,0,K27-G27),IF(J27-K27>0,0,K27-J27))  => 0
+   S27: =K27 - VLOOKUP(A27,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T27: =VLOOKUP(A27,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A27,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U27: =IF(T27-V27>0,(T27-V27)/AO27,0)  => 0
+   V27: =VLOOKUP(A27,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W27: =IFERROR(IF(U27>=0.5,ROUNDUP(U27,0),IF(VLOOKUP(A27,Giro!$A$2:$I$298,9,FALSE)="A",IF(J27>T27,U27,0),IF(V27<0,IF(VLOOKUP(A27,Giro!$A$2:$I$298,9,FALSE)="C",U27,0),IF(VLOOKUP(A27,Giro!$A$2:$I$298,9,FALSE)="B",IF(T27<J27,IF(U27>0.1,U27,0),0),0)))),0)  => 0
+   X27: =W27*AO27  => 0
+   Y27: 0
+   Z27: =Y27*J27*VLOOKUP(A27,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA27: =IFERROR(Y27*AO27+V27,0)  => 0
+   AB27: =Y27*J27  => 0
+   AC27: =ROUNDUP(Y27,0)  => 0
+   AO27: =IF('Norma para Transferência'!H27="SIM",VLOOKUP(A27,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A27,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 8
+[row 28]
+   A28: 35020
+   B28: =VLOOKUP(A28,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS MULTIUSO WISH P 24X1'
+   C28: 'FD'
+   D28: 3
+   E28: 0
+   F28: 49
+   G28: 42
+   H28: 13
+   I28: 5
+   J28: =H28*I28  => 65
+   K28: =IFERROR(VLOOKUP(A28,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 8
+   L28: =IF(K28-G28>0,K28-G28,0)  => 0
+   M28: =L28/J28  => 0
+   N28: =ROUNDUP(M28,0)  => 0
+   O28: =IF(IF((K28/G28)>1,1+K28/J28,(K28/G28))<0,0,IF((K28/G28)>1,1+K28/J28,(K28/G28)))  => 0.19047619047619047
+   P28: =G28+J28*3  => 237
+   Q28: 4
+   S28: =K28 - VLOOKUP(A28,Carteira!$A$2:$C$300,3,FALSE)  => 8
+   T28: =VLOOKUP(A28,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A28,Giro!$A$1:$H$398,4,FALSE)  => 24.5
+   U28: =IF(T28-V28>0,(T28-V28)/AO28,0)  => 2.357142857142857
+   V28: =VLOOKUP(A28,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 8
+   W28: =IFERROR(IF(U28>=0.5,ROUNDUP(U28,0),IF(VLOOKUP(A28,Giro!$A$2:$I$298,9,FALSE)="A",IF(J28>T28,U28,0),IF(V28<0,IF(VLOOKUP(A28,Giro!$A$2:$I$298,9,FALSE)="C",U28,0),IF(VLOOKUP(A28,Giro!$A$2:$I$298,9,FALSE)="B",IF(T28<J28,IF(U28>0.1,U28,0),0),0)))),0)  => 3
+   X28: =W28*AO28  => 21
+   Y28: 0
+   Z28: =Y28*J28*VLOOKUP(A28,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA28: =IFERROR(Y28*AO28+V28,0)  => 8
+   AB28: =Y28*J28  => 0
+   AC28: =ROUNDUP(Y28,0)  => 0
+   AO28: =IF('Norma para Transferência'!H28="SIM",VLOOKUP(A28,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A28,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 7
+[row 29]
+   A29: 38220
+   B29: =VLOOKUP(A29,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS TAREFAS PESADAS M 24X6X1'
+   C29: 'FD'
+   D29: 3
+   E29: 2
+   F29: 59
+   G29: 4
+   H29: 13
+   I29: 4
+   J29: =H29*I29  => 52
+   K29: =IFERROR(VLOOKUP(A29,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 17
+   L29: =IF(K29-G29>0,K29-G29,0)  => 13
+   M29: =L29/J29  => 0.25
+   N29: =ROUNDUP(M29,0)  => 1
+   O29: =IF(IF((K29/G29)>1,1+K29/J29,(K29/G29))<0,0,IF((K29/G29)>1,1+K29/J29,(K29/G29)))  => 1.3269230769230769
+   P29: =G29+J29*3  => 160
+   Q29: 4
+   S29: =K29 - VLOOKUP(A29,Carteira!$A$2:$C$300,3,FALSE)  => 17
+   T29: =VLOOKUP(A29,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A29,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U29: =IF(T29-V29>0,(T29-V29)/AO29,0)  => 0
+   V29: =VLOOKUP(A29,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 17
+   W29: =IFERROR(IF(U29>=0.5,ROUNDUP(U29,0),IF(VLOOKUP(A29,Giro!$A$2:$I$298,9,FALSE)="A",IF(J29>T29,U29,0),IF(V29<0,IF(VLOOKUP(A29,Giro!$A$2:$I$298,9,FALSE)="C",U29,0),IF(VLOOKUP(A29,Giro!$A$2:$I$298,9,FALSE)="B",IF(T29<J29,IF(U29>0.1,U29,0),0),0)))),0)  => 0
+   X29: =W29*AO29  => 0
+   Y29: 0
+   Z29: =Y29*J29*VLOOKUP(A29,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA29: =IFERROR(Y29*AO29+V29,0)  => 17
+   AB29: =Y29*J29  => 0
+   AC29: =ROUNDUP(Y29,0)  => 0
+   AO29: =IF('Norma para Transferência'!H29="SIM",VLOOKUP(A29,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A29,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 13
+[row 30]
+   A30: 1920
+   B30: =VLOOKUP(A30,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => '#N/A'
+   C30: 'UND'
+   D30: 3
+   E30: 2
+   F30: 60
+   G30: 18
+   H30: 5
+   I30: 20
+   J30: =H30*I30  => 100
+   K30: =IFERROR(VLOOKUP(A30,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L30: =IF(K30-G30>0,K30-G30,0)  => 0
+   M30: =L30/J30  => 0
+   N30: =ROUNDUP(M30,0)  => 0
+   O30: =IF(IF((K30/G30)>1,1+K30/J30,(K30/G30))<0,0,IF((K30/G30)>1,1+K30/J30,(K30/G30)))  => 0
+   P30: =G30+J30*3  => 318
+   Q30: 4
+   S30: =K30 - VLOOKUP(A30,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T30: =VLOOKUP(A30,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A30,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U30: =IF(T30-V30>0,(T30-V30)/AO30,0)  => '#N/A'
+   V30: =VLOOKUP(A30,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => '#N/A'
+   W30: =IFERROR(IF(U30>=0.5,ROUNDUP(U30,0),IF(VLOOKUP(A30,Giro!$A$2:$I$298,9,FALSE)="A",IF(J30>T30,U30,0),IF(V30<0,IF(VLOOKUP(A30,Giro!$A$2:$I$298,9,FALSE)="C",U30,0),IF(VLOOKUP(A30,Giro!$A$2:$I$298,9,FALSE)="B",IF(T30<J30,IF(U30>0.1,U30,0),0),0)))),0)  => 0
+   X30: =W30*AO30  => 0
+   Y30: 0
+   Z30: =Y30*J30*VLOOKUP(A30,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA30: =IFERROR(Y30*AO30+V30,0)  => 0
+   AB30: =Y30*J30  => 0
+   AC30: =ROUNDUP(Y30,0)  => 0
+   AO30: =IF('Norma para Transferência'!H30="SIM",VLOOKUP(A30,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A30,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 31]
+   A31: 38320
+   B31: =VLOOKUP(A31,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS TAREFAS PESADAS G 24X6X1'
+   C31: 'FD'
+   D31: 3
+   E31: 2
+   F31: 59
+   G31: 4
+   H31: 13
+   I31: 4
+   J31: =H31*I31  => 52
+   K31: =IFERROR(VLOOKUP(A31,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L31: =IF(K31-G31>0,K31-G31,0)  => 0
+   M31: =L31/J31  => 0
+   N31: =ROUNDUP(M31,0)  => 0
+   O31: =IF(IF((K31/G31)>1,1+K31/J31,(K31/G31))<0,0,IF((K31/G31)>1,1+K31/J31,(K31/G31)))  => 0
+   P31: =G31+J31*3  => 160
+   Q31: 4
+   S31: =K31 - VLOOKUP(A31,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T31: =VLOOKUP(A31,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A31,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U31: =IF(T31-V31>0,(T31-V31)/AO31,0)  => 0
+   V31: =VLOOKUP(A31,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W31: =IFERROR(IF(U31>=0.5,ROUNDUP(U31,0),IF(VLOOKUP(A31,Giro!$A$2:$I$298,9,FALSE)="A",IF(J31>T31,U31,0),IF(V31<0,IF(VLOOKUP(A31,Giro!$A$2:$I$298,9,FALSE)="C",U31,0),IF(VLOOKUP(A31,Giro!$A$2:$I$298,9,FALSE)="B",IF(T31<J31,IF(U31>0.1,U31,0),0),0)))),0)  => 0
+   X31: =W31*AO31  => 0
+   Y31: 0
+   Z31: =Y31*J31*VLOOKUP(A31,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA31: =IFERROR(Y31*AO31+V31,0)  => 0
+   AB31: =Y31*J31  => 0
+   AC31: =ROUNDUP(Y31,0)  => 0
+   AO31: =IF('Norma para Transferência'!H31="SIM",VLOOKUP(A31,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A31,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 13
+[row 32]
+   A32: 39300
+   B32: =VLOOKUP(A32,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'MOP ESFREGAO MULTIPISO REFIL 24X1'
+   C32: 'CX'
+   D32: 3
+   E32: 1
+   F32: 64
+   G32: 4
+   H32: 7
+   I32: 3
+   J32: =H32*I32  => 21
+   K32: =IFERROR(VLOOKUP(A32,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L32: =IF(K32-G32>0,K32-G32,0)  => 0
+   M32: =L32/J32  => 0
+   N32: =ROUNDUP(M32,0)  => 0
+   O32: =IF(IF((K32/G32)>1,1+K32/J32,(K32/G32))<0,0,IF((K32/G32)>1,1+K32/J32,(K32/G32)))  => 0
+   P32: =G32+J32*3  => 67
+   Q32: 4
+   S32: =K32 - VLOOKUP(A32,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T32: =VLOOKUP(A32,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A32,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U32: =IF(T32-V32>0,(T32-V32)/AO32,0)  => 0
+   V32: =VLOOKUP(A32,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W32: =IFERROR(IF(U32>=0.5,ROUNDUP(U32,0),IF(VLOOKUP(A32,Giro!$A$2:$I$298,9,FALSE)="A",IF(J32>T32,U32,0),IF(V32<0,IF(VLOOKUP(A32,Giro!$A$2:$I$298,9,FALSE)="C",U32,0),IF(VLOOKUP(A32,Giro!$A$2:$I$298,9,FALSE)="B",IF(T32<J32,IF(U32>0.1,U32,0),0),0)))),0)  => 0
+   X32: =W32*AO32  => 0
+   Y32: 0
+   Z32: =Y32*J32*VLOOKUP(A32,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA32: =IFERROR(Y32*AO32+V32,0)  => 0
+   AB32: =Y32*J32  => 0
+   AC32: =ROUNDUP(Y32,0)  => 0
+   AO32: =IF('Norma para Transferência'!H32="SIM",VLOOKUP(A32,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A32,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 33]
+   A33: 40007
+   B33: =VLOOKUP(A33,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA LAVANDA 100G 4X12X1'
+   C33: 'CX'
+   D33: 1
+   E33: 2
+   F33: 11
+   G33: 40
+   H33: 8
+   I33: 5
+   J33: =H33*I33  => 40
+   K33: =IFERROR(VLOOKUP(A33,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L33: =IF(K33-G33>0,K33-G33,0)  => 0
+   M33: =L33/J33  => 0
+   N33: =ROUNDUP(M33,0)  => 0
+   O33: =IF(IF((K33/G33)>1,1+K33/J33,(K33/G33))<0,0,IF((K33/G33)>1,1+K33/J33,(K33/G33)))  => 0
+   P33: =G33+J33*3  => 160
+   Q33: 4
+   R33: =IF(E33=0,IF(G33-K33>0,0,K33-G33),IF(J33-K33>0,0,K33-J33))  => 0
+   S33: =K33 - VLOOKUP(A33,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T33: =VLOOKUP(A33,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A33,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U33: =IF(T33-V33>0,(T33-V33)/AO33,0)  => 0
+   V33: =VLOOKUP(A33,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W33: =IFERROR(IF(U33>=0.5,ROUNDUP(U33,0),IF(VLOOKUP(A33,Giro!$A$2:$I$298,9,FALSE)="A",IF(J33>T33,U33,0),IF(V33<0,IF(VLOOKUP(A33,Giro!$A$2:$I$298,9,FALSE)="C",U33,0),IF(VLOOKUP(A33,Giro!$A$2:$I$298,9,FALSE)="B",IF(T33<J33,IF(U33>0.1,U33,0),0),0)))),0)  => 0
+   X33: =W33*AO33  => 0
+   Y33: 0
+   Z33: =Y33*J33*VLOOKUP(A33,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA33: =IFERROR(Y33*AO33+V33,0)  => 0
+   AB33: =Y33*J33  => 0
+   AC33: =ROUNDUP(Y33,0)  => 0
+   AO33: =IF('Norma para Transferência'!H33="SIM",VLOOKUP(A33,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A33,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 8
+[row 34]
+   A34: 38310
+   B34: =VLOOKUP(A34,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS TAREFAS PESADAS G 6X1'
+   C34: 'FD'
+   D34: 3
+   E34: 1
+   F34: 59
+   G34: 30
+   H34: 34
+   I34: 4
+   J34: =H34*I34  => 136
+   K34: =IFERROR(VLOOKUP(A34,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 13
+   L34: =IF(K34-G34>0,K34-G34,0)  => 0
+   M34: =L34/J34  => 0
+   N34: =ROUNDUP(M34,0)  => 0
+   O34: =IF(IF((K34/G34)>1,1+K34/J34,(K34/G34))<0,0,IF((K34/G34)>1,1+K34/J34,(K34/G34)))  => 0.43333333333333335
+   P34: =G34+J34*3  => 438
+   Q34: 4
+   S34: =K34 - VLOOKUP(A34,Carteira!$A$2:$C$300,3,FALSE)  => 13
+   T34: =VLOOKUP(A34,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A34,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U34: =IF(T34-V34>0,(T34-V34)/AO34,0)  => 0
+   V34: =VLOOKUP(A34,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 13
+   W34: =IFERROR(IF(U34>=0.5,ROUNDUP(U34,0),IF(VLOOKUP(A34,Giro!$A$2:$I$298,9,FALSE)="A",IF(J34>T34,U34,0),IF(V34<0,IF(VLOOKUP(A34,Giro!$A$2:$I$298,9,FALSE)="C",U34,0),IF(VLOOKUP(A34,Giro!$A$2:$I$298,9,FALSE)="B",IF(T34<J34,IF(U34>0.1,U34,0),0),0)))),0)  => 0
+   X34: =W34*AO34  => 0
+   Y34: 0
+   Z34: =Y34*J34*VLOOKUP(A34,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA34: =IFERROR(Y34*AO34+V34,0)  => 13
+   AB34: =Y34*J34  => 0
+   AC34: =ROUNDUP(Y34,0)  => 0
+   AO34: =IF('Norma para Transferência'!H34="SIM",VLOOKUP(A34,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A34,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 24
+[row 35]
+   A35: 28010
+   B35: =VLOOKUP(A35,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'FURATTO LIMAO L5P4 60X5'
+   C35: 'CX'
+   D35: 3
+   E35: 0
+   F35: 65
+   G35: 10
+   H35: 13
+   I35: 3
+   J35: =H35*I35  => 39
+   K35: =IFERROR(VLOOKUP(A35,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L35: =IF(K35-G35>0,K35-G35,0)  => 0
+   M35: =L35/J35  => 0
+   N35: =ROUNDUP(M35,0)  => 0
+   O35: =IF(IF((K35/G35)>1,1+K35/J35,(K35/G35))<0,0,IF((K35/G35)>1,1+K35/J35,(K35/G35)))  => 0
+   P35: =G35+J35*3  => 127
+   Q35: 4
+   S35: =K35 - VLOOKUP(A35,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T35: =VLOOKUP(A35,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A35,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U35: =IF(T35-V35>0,(T35-V35)/AO35,0)  => 0
+   V35: =VLOOKUP(A35,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W35: =IFERROR(IF(U35>=0.5,ROUNDUP(U35,0),IF(VLOOKUP(A35,Giro!$A$2:$I$298,9,FALSE)="A",IF(J35>T35,U35,0),IF(V35<0,IF(VLOOKUP(A35,Giro!$A$2:$I$298,9,FALSE)="C",U35,0),IF(VLOOKUP(A35,Giro!$A$2:$I$298,9,FALSE)="B",IF(T35<J35,IF(U35>0.1,U35,0),0),0)))),0)  => 0
+   X35: =W35*AO35  => 0
+   Y35: 0
+   Z35: =Y35*J35*VLOOKUP(A35,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA35: =IFERROR(Y35*AO35+V35,0)  => 0
+   AB35: =Y35*J35  => 0
+   AC35: =ROUNDUP(Y35,0)  => 0
+   AO35: =IF('Norma para Transferência'!H35="SIM",VLOOKUP(A35,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A35,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 36]
+   A36: 38120
+   B36: =VLOOKUP(A36,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS TAREFAS PESADAS P 24X6X1'
+   C36: 'FD'
+   D36: 3
+   E36: 2
+   F36: 59
+   G36: 4
+   H36: 13
+   I36: 4
+   J36: =H36*I36  => 52
+   K36: =IFERROR(VLOOKUP(A36,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L36: =IF(K36-G36>0,K36-G36,0)  => 0
+   M36: =L36/J36  => 0
+   N36: =ROUNDUP(M36,0)  => 0
+   O36: =IF(IF((K36/G36)>1,1+K36/J36,(K36/G36))<0,0,IF((K36/G36)>1,1+K36/J36,(K36/G36)))  => 0
+   P36: =G36+J36*3  => 160
+   Q36: 4
+   S36: =K36 - VLOOKUP(A36,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T36: =VLOOKUP(A36,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A36,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U36: =IF(T36-V36>0,(T36-V36)/AO36,0)  => 0
+   V36: =VLOOKUP(A36,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W36: =IFERROR(IF(U36>=0.5,ROUNDUP(U36,0),IF(VLOOKUP(A36,Giro!$A$2:$I$298,9,FALSE)="A",IF(J36>T36,U36,0),IF(V36<0,IF(VLOOKUP(A36,Giro!$A$2:$I$298,9,FALSE)="C",U36,0),IF(VLOOKUP(A36,Giro!$A$2:$I$298,9,FALSE)="B",IF(T36<J36,IF(U36>0.1,U36,0),0),0)))),0)  => 0
+   X36: =W36*AO36  => 0
+   Y36: 0
+   Z36: =Y36*J36*VLOOKUP(A36,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA36: =IFERROR(Y36*AO36+V36,0)  => 0
+   AB36: =Y36*J36  => 0
+   AC36: =ROUNDUP(Y36,0)  => 0
+   AO36: =IF('Norma para Transferência'!H36="SIM",VLOOKUP(A36,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A36,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 13
+[row 37]
+   A37: 35003
+   B37: =VLOOKUP(A37,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS FORRADAS LIMPPANO P 24X6X1'
+   C37: 'CX'
+   D37: 3
+   E37: 1
+   F37: 53
+   G37: 3
+   H37: 13
+   I37: 4
+   J37: =H37*I37  => 52
+   K37: =IFERROR(VLOOKUP(A37,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 3
+   L37: =IF(K37-G37>0,K37-G37,0)  => 0
+   M37: =L37/J37  => 0
+   N37: =ROUNDUP(M37,0)  => 0
+   O37: =IF(IF((K37/G37)>1,1+K37/J37,(K37/G37))<0,0,IF((K37/G37)>1,1+K37/J37,(K37/G37)))  => 1
+   P37: =G37+J37*3  => 159
+   Q37: 4
+   S37: =K37 - VLOOKUP(A37,Carteira!$A$2:$C$300,3,FALSE)  => 3
+   T37: =VLOOKUP(A37,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A37,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U37: =IF(T37-V37>0,(T37-V37)/AO37,0)  => 0
+   V37: =VLOOKUP(A37,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 3
+   W37: =IFERROR(IF(U37>=0.5,ROUNDUP(U37,0),IF(VLOOKUP(A37,Giro!$A$2:$I$298,9,FALSE)="A",IF(J37>T37,U37,0),IF(V37<0,IF(VLOOKUP(A37,Giro!$A$2:$I$298,9,FALSE)="C",U37,0),IF(VLOOKUP(A37,Giro!$A$2:$I$298,9,FALSE)="B",IF(T37<J37,IF(U37>0.1,U37,0),0),0)))),0)  => 0
+   X37: =W37*AO37  => 0
+   Y37: 0
+   Z37: =Y37*J37*VLOOKUP(A37,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA37: =IFERROR(Y37*AO37+V37,0)  => 3
+   AB37: =Y37*J37  => 0
+   AC37: =ROUNDUP(Y37,0)  => 0
+   AO37: =IF('Norma para Transferência'!H37="SIM",VLOOKUP(A37,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A37,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 13
+[row 38]
+   A38: 80130
+   B38: =VLOOKUP(A38,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'INSPIRA DIFUSOR PERFUME ENVOLVENTE 6X1'
+   C38: 'CX'
+   D38: 3
+   E38: 1
+   F38: 63
+   G38: 14
+   H38: 22
+   I38: 7
+   J38: =H38*I38  => 154
+   K38: =IFERROR(VLOOKUP(A38,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L38: =IF(K38-G38>0,K38-G38,0)  => 0
+   M38: =L38/J38  => 0
+   N38: =ROUNDUP(M38,0)  => 0
+   O38: =IF(IF((K38/G38)>1,1+K38/J38,(K38/G38))<0,0,IF((K38/G38)>1,1+K38/J38,(K38/G38)))  => 0
+   P38: =G38+J38*3  => 476
+   Q38: 4
+   S38: =K38 - VLOOKUP(A38,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T38: =VLOOKUP(A38,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A38,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U38: =IF(T38-V38>0,(T38-V38)/AO38,0)  => 0
+   V38: =VLOOKUP(A38,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W38: =IFERROR(IF(U38>=0.5,ROUNDUP(U38,0),IF(VLOOKUP(A38,Giro!$A$2:$I$298,9,FALSE)="A",IF(J38>T38,U38,0),IF(V38<0,IF(VLOOKUP(A38,Giro!$A$2:$I$298,9,FALSE)="C",U38,0),IF(VLOOKUP(A38,Giro!$A$2:$I$298,9,FALSE)="B",IF(T38<J38,IF(U38>0.1,U38,0),0),0)))),0)  => 0
+   X38: =W38*AO38  => 0
+   Y38: 0
+   Z38: =Y38*J38*VLOOKUP(A38,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA38: =IFERROR(Y38*AO38+V38,0)  => 0
+   AB38: =Y38*J38  => 0
+   AC38: =ROUNDUP(Y38,0)  => 0
+   AO38: =IF('Norma para Transferência'!H38="SIM",VLOOKUP(A38,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A38,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 39]
+   A39: 32500
+   B39: =VLOOKUP(A39,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESP.DE COBRE ADORADA LIMPPANO 100X1'
+   C39: 'CX'
+   D39: 3
+   E39: 1
+   F39: 65
+   G39: 12
+   H39: 12
+   I39: 7
+   J39: =H39*I39  => 84
+   K39: =IFERROR(VLOOKUP(A39,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L39: =IF(K39-G39>0,K39-G39,0)  => 0
+   M39: =L39/J39  => 0
+   N39: =ROUNDUP(M39,0)  => 0
+   O39: =IF(IF((K39/G39)>1,1+K39/J39,(K39/G39))<0,0,IF((K39/G39)>1,1+K39/J39,(K39/G39)))  => 0
+   P39: =G39+J39*3  => 264
+   Q39: 4
+   S39: =K39 - VLOOKUP(A39,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T39: =VLOOKUP(A39,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A39,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U39: =IF(T39-V39>0,(T39-V39)/AO39,0)  => 0
+   V39: =VLOOKUP(A39,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W39: =IFERROR(IF(U39>=0.5,ROUNDUP(U39,0),IF(VLOOKUP(A39,Giro!$A$2:$I$298,9,FALSE)="A",IF(J39>T39,U39,0),IF(V39<0,IF(VLOOKUP(A39,Giro!$A$2:$I$298,9,FALSE)="C",U39,0),IF(VLOOKUP(A39,Giro!$A$2:$I$298,9,FALSE)="B",IF(T39<J39,IF(U39>0.1,U39,0),0),0)))),0)  => 0
+   X39: =W39*AO39  => 0
+   Y39: 0
+   Z39: =Y39*J39*VLOOKUP(A39,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA39: =IFERROR(Y39*AO39+V39,0)  => 0
+   AB39: =Y39*J39  => 0
+   AC39: =ROUNDUP(Y39,0)  => 0
+   AO39: =IF('Norma para Transferência'!H39="SIM",VLOOKUP(A39,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A39,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 40]
+   A40: 35127
+   B40: =VLOOKUP(A40,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS MULTIUSO WISH M 24X6X1'
+   C40: 'CX'
+   D40: 3
+   E40: 1
+   F40: 54
+   G40: 5
+   H40: 13
+   I40: 5
+   J40: =H40*I40  => 65
+   K40: =IFERROR(VLOOKUP(A40,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 11
+   L40: =IF(K40-G40>0,K40-G40,0)  => 6
+   M40: =L40/J40  => 0.09230769230769231
+   N40: =ROUNDUP(M40,0)  => 1
+   O40: =IF(IF((K40/G40)>1,1+K40/J40,(K40/G40))<0,0,IF((K40/G40)>1,1+K40/J40,(K40/G40)))  => 1.1692307692307693
+   P40: =G40+J40*3  => 200
+   Q40: 4
+   S40: =K40 - VLOOKUP(A40,Carteira!$A$2:$C$300,3,FALSE)  => 11
+   T40: =VLOOKUP(A40,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A40,Giro!$A$1:$H$398,4,FALSE)  => 11.666666666666666
+   U40: =IF(T40-V40>0,(T40-V40)/AO40,0)  => 0.05128205128205124
+   V40: =VLOOKUP(A40,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 11
+   W40: =IFERROR(IF(U40>=0.5,ROUNDUP(U40,0),IF(VLOOKUP(A40,Giro!$A$2:$I$298,9,FALSE)="A",IF(J40>T40,U40,0),IF(V40<0,IF(VLOOKUP(A40,Giro!$A$2:$I$298,9,FALSE)="C",U40,0),IF(VLOOKUP(A40,Giro!$A$2:$I$298,9,FALSE)="B",IF(T40<J40,IF(U40>0.1,U40,0),0),0)))),0)  => 0
+   X40: =W40*AO40  => 0
+   Y40: 0
+   Z40: =Y40*J40*VLOOKUP(A40,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA40: =IFERROR(Y40*AO40+V40,0)  => 11
+   AB40: =Y40*J40  => 0
+   AC40: =ROUNDUP(Y40,0)  => 0
+   AO40: =IF('Norma para Transferência'!H40="SIM",VLOOKUP(A40,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A40,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 13
+[row 41]
+   A41: 80009
+   B41: =VLOOKUP(A41,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA LIMAO 230G 4X12X1'
+   C41: 'CX'
+   D41: 1
+   E41: 1
+   F41: 16
+   G41: 24
+   H41: 8
+   I41: 3
+   J41: =H41*I41  => 24
+   K41: =IFERROR(VLOOKUP(A41,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L41: =IF(K41-G41>0,K41-G41,0)  => 0
+   M41: =L41/J41  => 0
+   N41: =ROUNDUP(M41,0)  => 0
+   O41: =IF(IF((K41/G41)>1,1+K41/J41,(K41/G41))<0,0,IF((K41/G41)>1,1+K41/J41,(K41/G41)))  => 0
+   P41: =G41+J41*3  => 96
+   Q41: 4
+   R41: =IF(E41=0,IF(G41-K41>0,0,K41-G41),IF(J41-K41>0,0,K41-J41))  => 0
+   S41: =K41 - VLOOKUP(A41,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T41: =VLOOKUP(A41,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A41,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U41: =IF(T41-V41>0,(T41-V41)/AO41,0)  => 0
+   V41: =VLOOKUP(A41,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W41: =IFERROR(IF(U41>=0.5,ROUNDUP(U41,0),IF(VLOOKUP(A41,Giro!$A$2:$I$298,9,FALSE)="A",IF(J41>T41,U41,0),IF(V41<0,IF(VLOOKUP(A41,Giro!$A$2:$I$298,9,FALSE)="C",U41,0),IF(VLOOKUP(A41,Giro!$A$2:$I$298,9,FALSE)="B",IF(T41<J41,IF(U41>0.1,U41,0),0),0)))),0)  => 0
+   X41: =W41*AO41  => 0
+   Y41: 0
+   Z41: =Y41*J41*VLOOKUP(A41,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA41: =IFERROR(Y41*AO41+V41,0)  => 0
+   AB41: =Y41*J41  => 0
+   AC41: =ROUNDUP(Y41,0)  => 0
+   AO41: =IF('Norma para Transferência'!H41="SIM",VLOOKUP(A41,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A41,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 42]
+   A42: 20232
+   B42: =VLOOKUP(A42,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'PEDRA PERFUMADA PINHO 8X1'
+   C42: 'CX'
+   D42: 1
+   E42: 1
+   F42: 20
+   G42: 24
+   H42: 72
+   I42: 10
+   J42: =H42*I42  => 720
+   K42: =IFERROR(VLOOKUP(A42,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L42: =IF(K42-G42>0,K42-G42,0)  => 0
+   M42: =L42/J42  => 0
+   N42: =ROUNDUP(M42,0)  => 0
+   O42: =IF(IF((K42/G42)>1,1+K42/J42,(K42/G42))<0,0,IF((K42/G42)>1,1+K42/J42,(K42/G42)))  => 0
+   P42: =G42+J42*3  => 2184
+   Q42: 4
+   R42: =IF(E42=0,IF(G42-K42>0,0,K42-G42),IF(J42-K42>0,0,K42-J42))  => 0
+   S42: =K42 - VLOOKUP(A42,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T42: =VLOOKUP(A42,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A42,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U42: =IF(T42-V42>0,(T42-V42)/AO42,0)  => 0
+   V42: =VLOOKUP(A42,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W42: =IFERROR(IF(U42>=0.5,ROUNDUP(U42,0),IF(VLOOKUP(A42,Giro!$A$2:$I$298,9,FALSE)="A",IF(J42>T42,U42,0),IF(V42<0,IF(VLOOKUP(A42,Giro!$A$2:$I$298,9,FALSE)="C",U42,0),IF(VLOOKUP(A42,Giro!$A$2:$I$298,9,FALSE)="B",IF(T42<J42,IF(U42>0.1,U42,0),0),0)))),0)  => 0
+   X42: =W42*AO42  => 0
+   Y42: 0
+   Z42: =Y42*J42*VLOOKUP(A42,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA42: =IFERROR(Y42*AO42+V42,0)  => 0
+   AB42: =Y42*J42  => 0
+   AC42: =ROUNDUP(Y42,0)  => 0
+   AO42: =IF('Norma para Transferência'!H42="SIM",VLOOKUP(A42,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A42,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 6
+[row 43]
+   A43: 36125
+   B43: =VLOOKUP(A43,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESPONJA MULTIUSO RAYUM 30X3'
+   C43: 'FD'
+   D43: 3
+   E43: 3
+   F43: 63
+   G43: 20
+   H43: 12
+   I43: 8
+   J43: =H43*I43  => 96
+   K43: =IFERROR(VLOOKUP(A43,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L43: =IF(K43-G43>0,K43-G43,0)  => 0
+   M43: =L43/J43  => 0
+   N43: =ROUNDUP(M43,0)  => 0
+   O43: =IF(IF((K43/G43)>1,1+K43/J43,(K43/G43))<0,0,IF((K43/G43)>1,1+K43/J43,(K43/G43)))  => 0
+   P43: =G43+J43*3  => 308
+   Q43: 4
+   S43: =K43 - VLOOKUP(A43,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T43: =VLOOKUP(A43,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A43,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U43: =IF(T43-V43>0,(T43-V43)/AO43,0)  => 0
+   V43: =VLOOKUP(A43,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W43: =IFERROR(IF(U43>=0.5,ROUNDUP(U43,0),IF(VLOOKUP(A43,Giro!$A$2:$I$298,9,FALSE)="A",IF(J43>T43,U43,0),IF(V43<0,IF(VLOOKUP(A43,Giro!$A$2:$I$298,9,FALSE)="C",U43,0),IF(VLOOKUP(A43,Giro!$A$2:$I$298,9,FALSE)="B",IF(T43<J43,IF(U43>0.1,U43,0),0),0)))),0)  => 0
+   X43: =W43*AO43  => 0
+   Y43: 0
+   Z43: =Y43*J43*VLOOKUP(A43,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA43: =IFERROR(Y43*AO43+V43,0)  => 0
+   AB43: =Y43*J43  => 0
+   AC43: =ROUNDUP(Y43,0)  => 0
+   AO43: =IF('Norma para Transferência'!H43="SIM",VLOOKUP(A43,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A43,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 44]
+   A44: 36124
+   B44: =VLOOKUP(A44,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESPONJA MULTIUSO RAYUM 120X3'
+   C44: 'FD'
+   D44: 3
+   E44: 0
+   F44: 59
+   G44: 3
+   H44: 13
+   I44: 5
+   J44: =H44*I44  => 65
+   K44: =IFERROR(VLOOKUP(A44,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 1
+   L44: =IF(K44-G44>0,K44-G44,0)  => 0
+   M44: =L44/J44  => 0
+   N44: =ROUNDUP(M44,0)  => 0
+   O44: =IF(IF((K44/G44)>1,1+K44/J44,(K44/G44))<0,0,IF((K44/G44)>1,1+K44/J44,(K44/G44)))  => 0.3333333333333333
+   P44: =G44+J44*3  => 198
+   Q44: 4
+   S44: =K44 - VLOOKUP(A44,Carteira!$A$2:$C$300,3,FALSE)  => 1
+   T44: =VLOOKUP(A44,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A44,Giro!$A$1:$H$398,4,FALSE)  => 3.5
+   U44: =IF(T44-V44>0,(T44-V44)/AO44,0)  => 1.25
+   V44: =VLOOKUP(A44,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 1
+   W44: =IFERROR(IF(U44>=0.5,ROUNDUP(U44,0),IF(VLOOKUP(A44,Giro!$A$2:$I$298,9,FALSE)="A",IF(J44>T44,U44,0),IF(V44<0,IF(VLOOKUP(A44,Giro!$A$2:$I$298,9,FALSE)="C",U44,0),IF(VLOOKUP(A44,Giro!$A$2:$I$298,9,FALSE)="B",IF(T44<J44,IF(U44>0.1,U44,0),0),0)))),0)  => 2
+   X44: =W44*AO44  => 4
+   Y44: 0
+   Z44: =Y44*J44*VLOOKUP(A44,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA44: =IFERROR(Y44*AO44+V44,0)  => 1
+   AB44: =Y44*J44  => 0
+   AC44: =ROUNDUP(Y44,0)  => 0
+   AO44: =IF('Norma para Transferência'!H44="SIM",VLOOKUP(A44,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A44,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 45]
+   A45: 80150
+   B45: =VLOOKUP(A45,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'INSPIRA DIFUSOR PERFUME F.DE ALECRIM 6X1'
+   C45: 'CX'
+   D45: 3
+   E45: 1
+   F45: 63
+   G45: 14
+   H45: 22
+   I45: 7
+   J45: =H45*I45  => 154
+   K45: =IFERROR(VLOOKUP(A45,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L45: =IF(K45-G45>0,K45-G45,0)  => 0
+   M45: =L45/J45  => 0
+   N45: =ROUNDUP(M45,0)  => 0
+   O45: =IF(IF((K45/G45)>1,1+K45/J45,(K45/G45))<0,0,IF((K45/G45)>1,1+K45/J45,(K45/G45)))  => 0
+   P45: =G45+J45*3  => 476
+   Q45: 4
+   S45: =K45 - VLOOKUP(A45,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T45: =VLOOKUP(A45,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A45,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U45: =IF(T45-V45>0,(T45-V45)/AO45,0)  => 0
+   V45: =VLOOKUP(A45,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W45: =IFERROR(IF(U45>=0.5,ROUNDUP(U45,0),IF(VLOOKUP(A45,Giro!$A$2:$I$298,9,FALSE)="A",IF(J45>T45,U45,0),IF(V45<0,IF(VLOOKUP(A45,Giro!$A$2:$I$298,9,FALSE)="C",U45,0),IF(VLOOKUP(A45,Giro!$A$2:$I$298,9,FALSE)="B",IF(T45<J45,IF(U45>0.1,U45,0),0),0)))),0)  => 0
+   X45: =W45*AO45  => 0
+   Y45: 0
+   Z45: =Y45*J45*VLOOKUP(A45,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA45: =IFERROR(Y45*AO45+V45,0)  => 0
+   AB45: =Y45*J45  => 0
+   AC45: =ROUNDUP(Y45,0)  => 0
+   AO45: =IF('Norma para Transferência'!H45="SIM",VLOOKUP(A45,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A45,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 2
+[row 46]
+   A46: 35008
+   B46: =VLOOKUP(A46,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS FORRADAS LIMPPANO M 24X6X1'
+   C46: 'CX'
+   D46: 3
+   E46: 1
+   F46: 53
+   G46: 4
+   H46: 13
+   I46: 4
+   J46: =H46*I46  => 52
+   K46: =IFERROR(VLOOKUP(A46,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 10
+   L46: =IF(K46-G46>0,K46-G46,0)  => 6
+   M46: =L46/J46  => 0.11538461538461539
+   N46: =ROUNDUP(M46,0)  => 1
+   O46: =IF(IF((K46/G46)>1,1+K46/J46,(K46/G46))<0,0,IF((K46/G46)>1,1+K46/J46,(K46/G46)))  => 1.1923076923076923
+   P46: =G46+J46*3  => 160
+   Q46: 4
+   S46: =K46 - VLOOKUP(A46,Carteira!$A$2:$C$300,3,FALSE)  => 10
+   T46: =VLOOKUP(A46,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A46,Giro!$A$1:$H$398,4,FALSE)  => 7
+   U46: =IF(T46-V46>0,(T46-V46)/AO46,0)  => 0
+   V46: =VLOOKUP(A46,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 7
+   W46: =IFERROR(IF(U46>=0.5,ROUNDUP(U46,0),IF(VLOOKUP(A46,Giro!$A$2:$I$298,9,FALSE)="A",IF(J46>T46,U46,0),IF(V46<0,IF(VLOOKUP(A46,Giro!$A$2:$I$298,9,FALSE)="C",U46,0),IF(VLOOKUP(A46,Giro!$A$2:$I$298,9,FALSE)="B",IF(T46<J46,IF(U46>0.1,U46,0),0),0)))),0)  => 0
+   X46: =W46*AO46  => 0
+   Y46: 0
+   Z46: =Y46*J46*VLOOKUP(A46,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA46: =IFERROR(Y46*AO46+V46,0)  => 7
+   AB46: =Y46*J46  => 0
+   AC46: =ROUNDUP(Y46,0)  => 0
+   AO46: =IF('Norma para Transferência'!H46="SIM",VLOOKUP(A46,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A46,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 13
+[row 47]
+   A47: 51006
+   B47: =VLOOKUP(A47,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'PA MAIS ESCOVA 12X1'
+   C47: 'CX'
+   D47: 2
+   E47: 0
+   F47: 32
+   G47: 14
+   H47: 7
+   I47: 4
+   J47: =H47*I47  => 28
+   K47: =IFERROR(VLOOKUP(A47,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 7
+   L47: =IF(K47-G47>0,K47-G47,0)  => 0
+   M47: =L47/J47  => 0
+   N47: =ROUNDUP(M47,0)  => 0
+   O47: =IF(IF((K47/G47)>1,1+K47/J47,(K47/G47))<0,0,IF((K47/G47)>1,1+K47/J47,(K47/G47)))  => 0.5
+   P47: =G47+J47*3  => 98
+   Q47: 4
+   S47: =K47 - VLOOKUP(A47,Carteira!$A$2:$C$300,3,FALSE)  => 7
+   T47: =VLOOKUP(A47,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A47,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U47: =IF(T47-V47>0,(T47-V47)/AO47,0)  => 0
+   V47: =VLOOKUP(A47,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 7
+   W47: =IFERROR(IF(U47>=0.5,ROUNDUP(U47,0),IF(VLOOKUP(A47,Giro!$A$2:$I$298,9,FALSE)="A",IF(J47>T47,U47,0),IF(V47<0,IF(VLOOKUP(A47,Giro!$A$2:$I$298,9,FALSE)="C",U47,0),IF(VLOOKUP(A47,Giro!$A$2:$I$298,9,FALSE)="B",IF(T47<J47,IF(U47>0.1,U47,0),0),0)))),0)  => 0
+   X47: =W47*AO47  => 0
+   Y47: 0
+   Z47: =Y47*J47*VLOOKUP(A47,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA47: =IFERROR(Y47*AO47+V47,0)  => 7
+   AB47: =Y47*J47  => 0
+   AC47: =ROUNDUP(Y47,0)  => 0
+   AO47: =IF('Norma para Transferência'!H47="SIM",VLOOKUP(A47,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A47,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 7
+[row 48]
+   A48: 33496
+   B48: =VLOOKUP(A48,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESPONJA MULTIUSO LIMPPANO 6X10X3'
+   C48: 'FD'
+   D48: 3
+   E48: 3
+   F48: 63
+   G48: 15
+   H48: 7
+   I48: 6
+   J48: =H48*I48  => 42
+   K48: =IFERROR(VLOOKUP(A48,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 12
+   L48: =IF(K48-G48>0,K48-G48,0)  => 0
+   M48: =L48/J48  => 0
+   N48: =ROUNDUP(M48,0)  => 0
+   O48: =IF(IF((K48/G48)>1,1+K48/J48,(K48/G48))<0,0,IF((K48/G48)>1,1+K48/J48,(K48/G48)))  => 0.8
+   P48: =G48+J48*3  => 141
+   Q48: 4
+   S48: =K48 - VLOOKUP(A48,Carteira!$A$2:$C$300,3,FALSE)  => 12
+   T48: =VLOOKUP(A48,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A48,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U48: =IF(T48-V48>0,(T48-V48)/AO48,0)  => 0
+   V48: =VLOOKUP(A48,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 12
+   W48: =IFERROR(IF(U48>=0.5,ROUNDUP(U48,0),IF(VLOOKUP(A48,Giro!$A$2:$I$298,9,FALSE)="A",IF(J48>T48,U48,0),IF(V48<0,IF(VLOOKUP(A48,Giro!$A$2:$I$298,9,FALSE)="C",U48,0),IF(VLOOKUP(A48,Giro!$A$2:$I$298,9,FALSE)="B",IF(T48<J48,IF(U48>0.1,U48,0),0),0)))),0)  => 0
+   X48: =W48*AO48  => 0
+   Y48: 0
+   Z48: =Y48*J48*VLOOKUP(A48,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA48: =IFERROR(Y48*AO48+V48,0)  => 12
+   AB48: =Y48*J48  => 0
+   AC48: =ROUNDUP(Y48,0)  => 0
+   AO48: =IF('Norma para Transferência'!H48="SIM",VLOOKUP(A48,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A48,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 1
+[row 49]
+   A49: 40017
+   B49: =VLOOKUP(A49,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA C.ATIVADO 100G 4X12X1'
+   C49: 'cv'
+   D49: 1
+   E49: 2
+   F49: 14
+   G49: 40
+   H49: 8
+   I49: 5
+   J49: =H49*I49  => 40
+   K49: =IFERROR(VLOOKUP(A49,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L49: =IF(K49-G49>0,K49-G49,0)  => 0
+   M49: =L49/J49  => 0
+   N49: =ROUNDUP(M49,0)  => 0
+   O49: =IF(IF((K49/G49)>1,1+K49/J49,(K49/G49))<0,0,IF((K49/G49)>1,1+K49/J49,(K49/G49)))  => 0
+   P49: =G49+J49*3  => 160
+   Q49: 4
+   S49: =K49 - VLOOKUP(A49,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T49: =VLOOKUP(A49,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A49,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U49: =IF(T49-V49>0,(T49-V49)/AO49,0)  => 0
+   V49: =VLOOKUP(A49,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W49: =IFERROR(IF(U49>=0.5,ROUNDUP(U49,0),IF(VLOOKUP(A49,Giro!$A$2:$I$298,9,FALSE)="A",IF(J49>T49,U49,0),IF(V49<0,IF(VLOOKUP(A49,Giro!$A$2:$I$298,9,FALSE)="C",U49,0),IF(VLOOKUP(A49,Giro!$A$2:$I$298,9,FALSE)="B",IF(T49<J49,IF(U49>0.1,U49,0),0),0)))),0)  => 0
+   X49: =W49*AO49  => 0
+   Y49: 0
+   Z49: =Y49*J49*VLOOKUP(A49,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA49: =IFERROR(Y49*AO49+V49,0)  => 0
+   AB49: =Y49*J49  => 0
+   AC49: =ROUNDUP(Y49,0)  => 0
+   AO49: =IF('Norma para Transferência'!H49="SIM",VLOOKUP(A49,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A49,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 50]
+   A50: 80004
+   B50: =VLOOKUP(A50,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA LIMAO 230G 12X1'
+   C50: 'CX'
+   D50: 1
+   E50: 0
+   F50: 16
+   G50: 18
+   H50: 16
+   I50: 6
+   J50: =H50*I50  => 96
+   K50: =IFERROR(VLOOKUP(A50,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L50: =IF(K50-G50>0,K50-G50,0)  => 0
+   M50: =L50/J50  => 0
+   N50: =ROUNDUP(M50,0)  => 0
+   O50: =IF(IF((K50/G50)>1,1+K50/J50,(K50/G50))<0,0,IF((K50/G50)>1,1+K50/J50,(K50/G50)))  => 0
+   P50: =G50+J50*3  => 306
+   Q50: 4
+   R50: =IF(E50=0,IF(G50-K50>0,0,K50-G50),IF(J50-K50>0,0,K50-J50))  => 0
+   S50: =K50 - VLOOKUP(A50,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T50: =VLOOKUP(A50,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A50,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U50: =IF(T50-V50>0,(T50-V50)/AO50,0)  => 0
+   V50: =VLOOKUP(A50,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W50: =IFERROR(IF(U50>=0.5,ROUNDUP(U50,0),IF(VLOOKUP(A50,Giro!$A$2:$I$298,9,FALSE)="A",IF(J50>T50,U50,0),IF(V50<0,IF(VLOOKUP(A50,Giro!$A$2:$I$298,9,FALSE)="C",U50,0),IF(VLOOKUP(A50,Giro!$A$2:$I$298,9,FALSE)="B",IF(T50<J50,IF(U50>0.1,U50,0),0),0)))),0)  => 0
+   X50: =W50*AO50  => 0
+   Y50: 0
+   Z50: =Y50*J50*VLOOKUP(A50,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA50: =IFERROR(Y50*AO50+V50,0)  => 0
+   AB50: =Y50*J50  => 0
+   AC50: =ROUNDUP(Y50,0)  => 0
+   AO50: =IF('Norma para Transferência'!H50="SIM",VLOOKUP(A50,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A50,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 51]
+   A51: 35126
+   B51: =VLOOKUP(A51,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS MULTIUSO WISH P 24X6X1'
+   C51: 'CX'
+   D51: 3
+   E51: 1
+   F51: 54
+   G51: 3
+   H51: 13
+   I51: 5
+   J51: =H51*I51  => 65
+   K51: =IFERROR(VLOOKUP(A51,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 15
+   L51: =IF(K51-G51>0,K51-G51,0)  => 12
+   M51: =L51/J51  => 0.18461538461538463
+   N51: =ROUNDUP(M51,0)  => 1
+   O51: =IF(IF((K51/G51)>1,1+K51/J51,(K51/G51))<0,0,IF((K51/G51)>1,1+K51/J51,(K51/G51)))  => 1.2307692307692308
+   P51: =G51+J51*3  => 198
+   Q51: 4
+   S51: =K51 - VLOOKUP(A51,Carteira!$A$2:$C$300,3,FALSE)  => 15
+   T51: =VLOOKUP(A51,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A51,Giro!$A$1:$H$398,4,FALSE)  => 2.3333333333333335
+   U51: =IF(T51-V51>0,(T51-V51)/AO51,0)  => 0
+   V51: =VLOOKUP(A51,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 15
+   W51: =IFERROR(IF(U51>=0.5,ROUNDUP(U51,0),IF(VLOOKUP(A51,Giro!$A$2:$I$298,9,FALSE)="A",IF(J51>T51,U51,0),IF(V51<0,IF(VLOOKUP(A51,Giro!$A$2:$I$298,9,FALSE)="C",U51,0),IF(VLOOKUP(A51,Giro!$A$2:$I$298,9,FALSE)="B",IF(T51<J51,IF(U51>0.1,U51,0),0),0)))),0)  => 0
+   X51: =W51*AO51  => 0
+   Y51: 0
+   Z51: =Y51*J51*VLOOKUP(A51,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA51: =IFERROR(Y51*AO51+V51,0)  => 15
+   AB51: =Y51*J51  => 0
+   AC51: =ROUNDUP(Y51,0)  => 0
+   AO51: =IF('Norma para Transferência'!H51="SIM",VLOOKUP(A51,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A51,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 13
+[row 52]
+   A52: 33599
+   B52: =VLOOKUP(A52,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESPONJA MULTIUSO LIMPPANO L4P3 10X4'
+   C52: 'CX'
+   D52: 3
+   E52: 1
+   F52: 52
+   G52: 15
+   H52: 15
+   I52: 15
+   J52: 225
+   K52: =IFERROR(VLOOKUP(A52,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L52: =IF(K52-G52>0,K52-G52,0)  => 0
+   M52: =L52/J52  => 0
+   N52: =ROUNDUP(M52,0)  => 0
+   O52: =IF(IF((K52/G52)>1,1+K52/J52,(K52/G52))<0,0,IF((K52/G52)>1,1+K52/J52,(K52/G52)))  => 0
+   P52: =G52+J52*3  => 690
+   Q52: 6
+   R52: =IF(E52=0,IF(G52-K52>0,0,K52-G52),IF(J52-K52>0,0,K52-J52))  => 0
+   S52: =K52 - VLOOKUP(A52,Carteira!$A$2:$C$300,3,FALSE)  => '#N/A'
+   T52: =VLOOKUP(A52,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A52,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U52: =IF(T52-V52>0,(T52-V52)/AO52,0)  => 0
+   V52: =VLOOKUP(A52,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W52: =IFERROR(IF(U52>=0.5,ROUNDUP(U52,0),IF(VLOOKUP(A52,Giro!$A$2:$I$298,9,FALSE)="A",IF(J52>T52,U52,0),IF(V52<0,IF(VLOOKUP(A52,Giro!$A$2:$I$298,9,FALSE)="C",U52,0),IF(VLOOKUP(A52,Giro!$A$2:$I$298,9,FALSE)="B",IF(T52<J52,IF(U52>0.1,U52,0),0),0)))),0)  => 0
+   X52: =W52*AO52  => 0
+   Y52: 0
+   Z52: =Y52*J52*VLOOKUP(A52,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA52: =IFERROR(Y52*AO52+V52,0)  => 0
+   AB52: =Y52*J52  => 0
+   AC52: =ROUNDUP(Y52,0)  => 0
+   AO52: =IF('Norma para Transferência'!H52="SIM",VLOOKUP(A52,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A52,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 53]
+   A53: 25020
+   B53: =VLOOKUP(A53,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESFREGAO LIMPPANO GRANDES SUPERF 24X1'
+   C53: 'FD'
+   D53: 3
+   E53: 0
+   F53: 51
+   G53: 15
+   H53: 10
+   I53: 10
+   J53: =H53*I53  => 100
+   K53: =IFERROR(VLOOKUP(A53,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 14
+   L53: =IF(K53-G53>0,K53-G53,0)  => 0
+   M53: =L53/J53  => 0
+   N53: =ROUNDUP(M53,0)  => 0
+   O53: =IF(IF((K53/G53)>1,1+K53/J53,(K53/G53))<0,0,IF((K53/G53)>1,1+K53/J53,(K53/G53)))  => 0.9333333333333333
+   P53: =G53+J53*3  => 315
+   Q53: 4
+   S53: =K53 - VLOOKUP(A53,Carteira!$A$2:$C$300,3,FALSE)  => 14
+   T53: =VLOOKUP(A53,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A53,Giro!$A$1:$H$398,4,FALSE)  => 21
+   U53: =IF(T53-V53>0,(T53-V53)/AO53,0)  => 1.4
+   V53: =VLOOKUP(A53,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 14
+   W53: =IFERROR(IF(U53>=0.5,ROUNDUP(U53,0),IF(VLOOKUP(A53,Giro!$A$2:$I$298,9,FALSE)="A",IF(J53>T53,U53,0),IF(V53<0,IF(VLOOKUP(A53,Giro!$A$2:$I$298,9,FALSE)="C",U53,0),IF(VLOOKUP(A53,Giro!$A$2:$I$298,9,FALSE)="B",IF(T53<J53,IF(U53>0.1,U53,0),0),0)))),0)  => 2
+   X53: =W53*AO53  => 10
+   Y53: 0
+   Z53: =Y53*J53*VLOOKUP(A53,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA53: =IFERROR(Y53*AO53+V53,0)  => 14
+   AB53: =Y53*J53  => 0
+   AC53: =ROUNDUP(Y53,0)  => 0
+   AO53: =IF('Norma para Transferência'!H53="SIM",VLOOKUP(A53,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A53,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 54]
+   A54: 25304
+   B54: =VLOOKUP(A54,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESFREGAO LIMPPANO MEDIAS SUPERF 24X1'
+   C54: 'FD'
+   D54: 3
+   E54: 0
+   F54: 52
+   G54: 15
+   H54: 15
+   I54: 10
+   J54: =H54*I54  => 150
+   K54: =IFERROR(VLOOKUP(A54,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 1
+   L54: =IF(K54-G54>0,K54-G54,0)  => 0
+   M54: =L54/J54  => 0
+   N54: =ROUNDUP(M54,0)  => 0
+   O54: =IF(IF((K54/G54)>1,1+K54/J54,(K54/G54))<0,0,IF((K54/G54)>1,1+K54/J54,(K54/G54)))  => 0.06666666666666667
+   P54: =G54+J54*3  => 465
+   Q54: 4
+   S54: =K54 - VLOOKUP(A54,Carteira!$A$2:$C$300,3,FALSE)  => 1
+   T54: =VLOOKUP(A54,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A54,Giro!$A$1:$H$398,4,FALSE)  => 15.166666666666668
+   U54: =IF(T54-V54>0,(T54-V54)/AO54,0)  => 3.8333333333333335
+   V54: =VLOOKUP(A54,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => -4
+   W54: =IFERROR(IF(U54>=0.5,ROUNDUP(U54,0),IF(VLOOKUP(A54,Giro!$A$2:$I$298,9,FALSE)="A",IF(J54>T54,U54,0),IF(V54<0,IF(VLOOKUP(A54,Giro!$A$2:$I$298,9,FALSE)="C",U54,0),IF(VLOOKUP(A54,Giro!$A$2:$I$298,9,FALSE)="B",IF(T54<J54,IF(U54>0.1,U54,0),0),0)))),0)  => 4
+   X54: =W54*AO54  => 20
+   Y54: 0
+   Z54: =Y54*J54*VLOOKUP(A54,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA54: =IFERROR(Y54*AO54+V54,0)  => -4
+   AB54: =Y54*J54  => 0
+   AC54: =ROUNDUP(Y54,0)  => 0
+   AO54: =IF('Norma para Transferência'!H54="SIM",VLOOKUP(A54,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A54,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5
+[row 55]
+   A55: 1940
+   B55: =VLOOKUP(A55,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => '#N/A'
+   C55: 'UND'
+   D55: 3
+   E55: 3
+   F55: 64
+   G55: 15
+   H55: 8
+   I55: 10
+   J55: =H55*I55  => 80
+   K55: =IFERROR(VLOOKUP(A55,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L55: =IF(K55-G55>0,K55-G55,0)  => 0
+   M55: =L55/J55  => 0
+   N55: =ROUNDUP(M55,0)  => 0
+   O55: =IF(IF((K55/G55)>1,1+K55/J55,(K55/G55))<0,0,IF((K55/G55)>1,1+K55/J55,(K55/G55)))  => 0
+   P55: =G55+J55*3  => 255
+   Q55: 4
+   S55: =K55 - VLOOKUP(A55,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T55: =VLOOKUP(A55,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A55,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U55: =IF(T55-V55>0,(T55-V55)/AO55,0)  => '#N/A'
+   V55: =VLOOKUP(A55,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => '#N/A'
+   W55: =IFERROR(IF(U55>=0.5,ROUNDUP(U55,0),IF(VLOOKUP(A55,Giro!$A$2:$I$298,9,FALSE)="A",IF(J55>T55,U55,0),IF(V55<0,IF(VLOOKUP(A55,Giro!$A$2:$I$298,9,FALSE)="C",U55,0),IF(VLOOKUP(A55,Giro!$A$2:$I$298,9,FALSE)="B",IF(T55<J55,IF(U55>0.1,U55,0),0),0)))),0)  => 0
+   X55: =W55*AO55  => 0
+   Y55: 0
+   Z55: =Y55*J55*VLOOKUP(A55,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA55: =IFERROR(Y55*AO55+V55,0)  => 0
+   AB55: =Y55*J55  => 0
+   AC55: =ROUNDUP(Y55,0)  => 0
+   AO55: =IF('Norma para Transferência'!H55="SIM",VLOOKUP(A55,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A55,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 3
+[row 56]
+   A56: 35072
+   B56: =VLOOKUP(A56,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'LUVAS MAXIMO TATO VELOUTE P 6X1'
+   C56: 'FD'
+   D56: 3
+   E56: 1
+   F56: 58
+   G56: 30
+   H56: 34
+   I56: 4
+   J56: =H56*I56  => 136
+   K56: =IFERROR(VLOOKUP(A56,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 5
+   L56: =IF(K56-G56>0,K56-G56,0)  => 0
+   M56: =L56/J56  => 0
+   N56: =ROUNDUP(M56,0)  => 0
+   O56: =IF(IF((K56/G56)>1,1+K56/J56,(K56/G56))<0,0,IF((K56/G56)>1,1+K56/J56,(K56/G56)))  => 0.16666666666666666
+   P56: =G56+J56*3  => 438
+   Q56: 4
+   S56: =K56 - VLOOKUP(A56,Carteira!$A$2:$C$300,3,FALSE)  => 5
+   T56: =VLOOKUP(A56,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A56,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U56: =IF(T56-V56>0,(T56-V56)/AO56,0)  => 0
+   V56: =VLOOKUP(A56,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 5
+   W56: =IFERROR(IF(U56>=0.5,ROUNDUP(U56,0),IF(VLOOKUP(A56,Giro!$A$2:$I$298,9,FALSE)="A",IF(J56>T56,U56,0),IF(V56<0,IF(VLOOKUP(A56,Giro!$A$2:$I$298,9,FALSE)="C",U56,0),IF(VLOOKUP(A56,Giro!$A$2:$I$298,9,FALSE)="B",IF(T56<J56,IF(U56>0.1,U56,0),0),0)))),0)  => 0
+   X56: =W56*AO56  => 0
+   Y56: 0
+   Z56: =Y56*J56*VLOOKUP(A56,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA56: =IFERROR(Y56*AO56+V56,0)  => 5
+   AB56: =Y56*J56  => 0
+   AC56: =ROUNDUP(Y56,0)  => 0
+   AO56: =IF('Norma para Transferência'!H56="SIM",VLOOKUP(A56,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A56,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 24
+[row 57]
+   A57: 74611
+   B57: =VLOOKUP(A57,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'TOALEX PROMO L60 P50 12X1'
+   D57: 1
+   E57: 0
+   F57: 19
+   G57: 30
+   H57: 10
+   I57: 7
+   J57: 70
+   K57: =IFERROR(VLOOKUP(A57,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L57: =IF(K57-G57>0,K57-G57,0)  => 0
+   M57: =L57/J57  => 0
+   N57: =ROUNDUP(M57,0)  => 0
+   O57: =IF(IF((K57/G57)>1,1+K57/J57,(K57/G57))<0,0,IF((K57/G57)>1,1+K57/J57,(K57/G57)))  => 0
+   P57: =G57+J57*3  => 240
+   Q57: 8
+   R57: =IF(E57=0,IF(G57-K57>0,0,K57-G57),IF(J57-K57>0,0,K57-J57))  => 0
+   S57: =K57 - VLOOKUP(A57,Carteira!$A$2:$C$300,3,FALSE)  => '#N/A'
+   T57: =VLOOKUP(A57,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A57,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U57: =IF(T57-V57>0,(T57-V57)/AO57,0)  => 0
+   V57: =VLOOKUP(A57,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W57: =IFERROR(IF(U57>=0.5,ROUNDUP(U57,0),IF(VLOOKUP(A57,Giro!$A$2:$I$298,9,FALSE)="A",IF(J57>T57,U57,0),IF(V57<0,IF(VLOOKUP(A57,Giro!$A$2:$I$298,9,FALSE)="C",U57,0),IF(VLOOKUP(A57,Giro!$A$2:$I$298,9,FALSE)="B",IF(T57<J57,IF(U57>0.1,U57,0),0),0)))),0)  => 0
+   X57: =W57*AO57  => 0
+   Y57: 0
+   AA57: =IFERROR(Y57*AO57+V57,0)  => 0
+   AB57: =Y57*J57  => 0
+   AC57: =ROUNDUP(Y57,0)  => 0
+   AO57: =IF('Norma para Transferência'!H57="SIM",VLOOKUP(A57,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A57,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 10
+[row 58]
+   A58: 33713
+   B58: =VLOOKUP(A58,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'ESPONJA S.UNHAS REDONDA LIMPPANO 6X10X1'
+   C58: 'FD'
+   D58: 3
+   E58: 0
+   F58: 58
+   G58: 16
+   H58: 7
+   I58: 7
+   J58: =H58*I58  => 49
+   K58: =IFERROR(VLOOKUP(A58,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L58: =IF(K58-G58>0,K58-G58,0)  => 0
+   M58: =L58/J58  => 0
+   N58: =ROUNDUP(M58,0)  => 0
+   O58: =IF(IF((K58/G58)>1,1+K58/J58,(K58/G58))<0,0,IF((K58/G58)>1,1+K58/J58,(K58/G58)))  => 0
+   P58: =G58+J58*3  => 163
+   Q58: 4
+   S58: =K58 - VLOOKUP(A58,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T58: =VLOOKUP(A58,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A58,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U58: =IF(T58-V58>0,(T58-V58)/AO58,0)  => 0
+   V58: =VLOOKUP(A58,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W58: =IFERROR(IF(U58>=0.5,ROUNDUP(U58,0),IF(VLOOKUP(A58,Giro!$A$2:$I$298,9,FALSE)="A",IF(J58>T58,U58,0),IF(V58<0,IF(VLOOKUP(A58,Giro!$A$2:$I$298,9,FALSE)="C",U58,0),IF(VLOOKUP(A58,Giro!$A$2:$I$298,9,FALSE)="B",IF(T58<J58,IF(U58>0.1,U58,0),0),0)))),0)  => 0
+   X58: =W58*AO58  => 0
+   Y58: 0
+   Z58: =Y58*J58*VLOOKUP(A58,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA58: =IFERROR(Y58*AO58+V58,0)  => 0
+   AB58: =Y58*J58  => 0
+   AC58: =ROUNDUP(Y58,0)  => 0
+   AO58: =IF('Norma para Transferência'!H58="SIM",VLOOKUP(A58,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A58,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 7
+[row 59]
+   A59: 28007
+   B59: =VLOOKUP(A59,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'FURATTO LAVANDA L5P4 60X5'
+   C59: 'CX'
+   D59: 3
+   E59: 0
+   F59: 64
+   G59: 10
+   H59: 13
+   I59: 3
+   J59: =H59*I59  => 39
+   K59: =IFERROR(VLOOKUP(A59,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 0
+   L59: =IF(K59-G59>0,K59-G59,0)  => 0
+   M59: =L59/J59  => 0
+   N59: =ROUNDUP(M59,0)  => 0
+   O59: =IF(IF((K59/G59)>1,1+K59/J59,(K59/G59))<0,0,IF((K59/G59)>1,1+K59/J59,(K59/G59)))  => 0
+   P59: =G59+J59*3  => 127
+   Q59: 4
+   S59: =K59 - VLOOKUP(A59,Carteira!$A$2:$C$300,3,FALSE)  => 0
+   T59: =VLOOKUP(A59,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A59,Giro!$A$1:$H$398,4,FALSE)  => 0
+   U59: =IF(T59-V59>0,(T59-V59)/AO59,0)  => 0
+   V59: =VLOOKUP(A59,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 0
+   W59: =IFERROR(IF(U59>=0.5,ROUNDUP(U59,0),IF(VLOOKUP(A59,Giro!$A$2:$I$298,9,FALSE)="A",IF(J59>T59,U59,0),IF(V59<0,IF(VLOOKUP(A59,Giro!$A$2:$I$298,9,FALSE)="C",U59,0),IF(VLOOKUP(A59,Giro!$A$2:$I$298,9,FALSE)="B",IF(T59<J59,IF(U59>0.1,U59,0),0),0)))),0)  => 0
+   X59: =W59*AO59  => 0
+   Y59: 0
+   Z59: =Y59*J59*VLOOKUP(A59,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA59: =IFERROR(Y59*AO59+V59,0)  => 0
+   AB59: =Y59*J59  => 0
+   AC59: =ROUNDUP(Y59,0)  => 0
+   AO59: =IF('Norma para Transferência'!H59="SIM",VLOOKUP(A59,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A59,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 4
+[row 60]
+   A60: 92150
+   B60: =VLOOKUP(A60,'Entrada de Produtos'!$C$3:$D$1000,2,FALSE)  => 'PANO M.U ROLO 300M AZUL 1X1'
+   C60: 'RL'
+   D60: 3
+   E60: 1
+   F60: 69
+   G60: 27
+   H60: 9
+   I60: 4
+   J60: =H60*I60  => 36
+   K60: =IFERROR(VLOOKUP(A60,'Entrada de Produtos'!$C$3:$E$1000,3,FALSE),0)  => 5
+   L60: =IF(K60-G60>0,K60-G60,0)  => 0
+   M60: =L60/J60  => 0
+   N60: =ROUNDUP(M60,0)  => 0
+   O60: =IF(IF((K60/G60)>1,1+K60/J60,(K60/G60))<0,0,IF((K60/G60)>1,1+K60/J60,(K60/G60)))  => 0.18518518518518517
+   P60: =G60+J60*3  => 135
+   Q60: 4
+   S60: =K60 - VLOOKUP(A60,Carteira!$A$2:$C$300,3,FALSE)  => 5
+   T60: =VLOOKUP(A60,Giro!$A$1:$H$398,3,FALSE)*VLOOKUP(A60,Giro!$A$1:$H$398,4,FALSE)  => 21
+   U60: =IF(T60-V60>0,(T60-V60)/AO60,0)  => 3.2
+   V60: =VLOOKUP(A60,'Entrada de Produtos'!$C$4:$J$1000,8,FALSE)  => 5
+   W60: =IFERROR(IF(U60>=0.5,ROUNDUP(U60,0),IF(VLOOKUP(A60,Giro!$A$2:$I$298,9,FALSE)="A",IF(J60>T60,U60,0),IF(V60<0,IF(VLOOKUP(A60,Giro!$A$2:$I$298,9,FALSE)="C",U60,0),IF(VLOOKUP(A60,Giro!$A$2:$I$298,9,FALSE)="B",IF(T60<J60,IF(U60>0.1,U60,0),0),0)))),0)  => 4
+   X60: =W60*AO60  => 20
+   Y60: 0
+   Z60: =Y60*J60*VLOOKUP(A60,Plan1!$A$4:$AD$473,25,FALSE)  => 0
+   AA60: =IFERROR(Y60*AO60+V60,0)  => 5
+   AB60: =Y60*J60  => 0
+   AC60: =ROUNDUP(Y60,0)  => 0
+   AO60: =IF('Norma para Transferência'!H60="SIM",VLOOKUP(A60,'Norma para Transferência'!$A$1:$G$298,7,FALSE),VLOOKUP(A60,'Norma para Transferência'!$A$1:$G$298,6,FALSE))  => 5

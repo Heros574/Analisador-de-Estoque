@@ -1,0 +1,548 @@
+====================================================================================================
+SHEET: Norma para Transferência  state=visible dims=A1:N346
+====================================================================================================
+
+--- COLUMN WIDTHS ---
+A=12.6640625 | B=43.6640625 | C=13.88671875 | D=13.0 | E=13.0 | F=11.5546875 | G=22.6640625 | H=14.6640625 | I=13.0 | J=13.0 | K=13.0 | L=13.0 | M=13.0 | N=0.0
+
+--- ROWS (formula | value) ---
+[row 1]
+   A1: 'Código Produto'
+   C1: 'Classificação do Item'
+   D1: 'Estoque / dia (Giro diário)'
+   E1: 'Laço'
+   F1: 'Norma de paletização padrão'
+   G1: 'Norma p/ transferência personalizada'
+   H1: 'Usar norma personalizada?'
+   N1: 'SIM'
+[row 2]
+   A2: 32902
+   B2: =VLOOKUP(A2,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO WISH 60X1'
+   C2: =VLOOKUP(A2,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D2: =VLOOKUP(A2,Giro!$A$2:$I$287,4,FALSE)  => 154.46666666666667
+   E2: =VLOOKUP(A2,'Controle de Reposição'!A:W,8,FALSE)  => 10
+   F2: =VLOOKUP(A2,'Controle de Reposição'!A:W,10,FALSE)  => 120
+   G2: 120
+   H2: 'SIM'
+   N2: 'NÃO'
+[row 3]
+   A3: 32600
+   B3: =VLOOKUP(A3,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA DE ACO INOX LIMPPANO 24X1'
+   C3: =VLOOKUP(A3,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D3: =VLOOKUP(A3,Giro!$A$2:$I$287,4,FALSE)  => 99.1
+   E3: =VLOOKUP(A3,'Controle de Reposição'!A:W,8,FALSE)  => 23
+   F3: =VLOOKUP(A3,'Controle de Reposição'!A:W,10,FALSE)  => 253
+   G3: 161
+   H3: 'SIM'
+[row 4]
+   A4: 33482
+   B4: =VLOOKUP(A4,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO WISH 6X10X1'
+   C4: =VLOOKUP(A4,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D4: =VLOOKUP(A4,Giro!$A$2:$I$287,4,FALSE)  => 87.46666666666667
+   E4: =VLOOKUP(A4,'Controle de Reposição'!A:W,8,FALSE)  => 10
+   F4: =VLOOKUP(A4,'Controle de Reposição'!A:W,10,FALSE)  => 120
+   G4: 120
+   H4: 'SIM'
+[row 5]
+   A5: 33141
+   B5: =VLOOKUP(A5,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO SUPER WISH 120X4'
+   C5: =VLOOKUP(A5,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D5: =VLOOKUP(A5,Giro!$A$2:$I$287,4,FALSE)  => 53.166666666666664
+   E5: 2
+   F5: 12
+   G5: 60
+   H5: 'SIM'
+[row 6]
+   A6: 32660
+   B6: =VLOOKUP(A6,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA DE ACO INOX LIMPPANO 60X1'
+   C6: =VLOOKUP(A6,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D6: =VLOOKUP(A6,Giro!$A$2:$I$287,4,FALSE)  => 74.56666666666666
+   E6: =VLOOKUP(A6,'Controle de Reposição'!A:W,8,FALSE)  => 24
+   F6: =VLOOKUP(A6,'Controle de Reposição'!A:W,10,FALSE)  => 144
+   G6: 96
+   H6: 'SIM'
+[row 7]
+   A7: 33454
+   B7: =VLOOKUP(A7,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO LIMPPANO L4P3 120X4'
+   C7: =VLOOKUP(A7,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D7: =VLOOKUP(A7,Giro!$A$2:$I$287,4,FALSE)  => 1.6333333333333333
+   E7: =VLOOKUP(A7,'Controle de Reposição'!A:W,8,FALSE)  => 2
+   F7: =VLOOKUP(A7,'Controle de Reposição'!A:W,10,FALSE)  => 20
+   G7: 100
+   H7: 'SIM'
+[row 8]
+   A8: 33521
+   B8: =VLOOKUP(A8,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO LIMPPANO L4P3 144X4 DISPLAY'
+   C8: =VLOOKUP(A8,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D8: =VLOOKUP(A8,Giro!$A$2:$I$287,4,FALSE)  => 25.2
+   E8: =VLOOKUP(A8,'Controle de Reposição'!A:W,8,FALSE)  => 7
+   F8: =VLOOKUP(A8,'Controle de Reposição'!A:W,10,FALSE)  => 14
+   G8: 14
+   H8: 'SIM'
+[row 9]
+   A9: 33910
+   B9: =VLOOKUP(A9,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA DE BANHO PORUS SORT 6X10X1'
+   C9: =VLOOKUP(A9,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D9: =VLOOKUP(A9,Giro!$A$2:$I$287,4,FALSE)  => 49.733333333333334
+   E9: =VLOOKUP(A9,'Controle de Reposição'!A:W,8,FALSE)  => 8
+   F9: =VLOOKUP(A9,'Controle de Reposição'!A:W,10,FALSE)  => 80
+   G9: 96
+   H9: 'SIM'
+[row 10]
+   A10: 50010
+   B10: =VLOOKUP(A10,Giro!$A$2:$I$287,2,FALSE)  => 'VASSOURA MULTI-PISO LIMPPANO 12X1'
+   C10: =VLOOKUP(A10,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D10: =VLOOKUP(A10,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E10: =VLOOKUP(A10,'Controle de Reposição'!A:W,8,FALSE)  => 4
+   F10: =VLOOKUP(A10,'Controle de Reposição'!A:W,10,FALSE)  => 52
+   G10: 52
+   H10: 'SIM'
+[row 11]
+   A11: 33930
+   B11: =VLOOKUP(A11,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA DE BANHO PORUS SORT 24X1'
+   C11: =VLOOKUP(A11,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D11: =VLOOKUP(A11,Giro!$A$2:$I$287,4,FALSE)  => 8.9
+   E11: =VLOOKUP(A11,'Controle de Reposição'!A:W,8,FALSE)  => 16
+   F11: =VLOOKUP(A11,'Controle de Reposição'!A:W,10,FALSE)  => 192
+   G11: 192
+   H11: 'SIM'
+[row 12]
+   A12: 90092
+   B12: =VLOOKUP(A12,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA LAVANDA L4P3 24X4'
+   C12: =VLOOKUP(A12,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D12: =VLOOKUP(A12,Giro!$A$2:$I$287,4,FALSE)  => 69.16666666666667
+   E12: =VLOOKUP(A12,'Controle de Reposição'!A:W,8,FALSE)  => 28
+   F12: =VLOOKUP(A12,'Controle de Reposição'!A:W,10,FALSE)  => 308
+   G12: 84
+   H12: 'SIM'
+[row 13]
+   A13: 33432
+   B13: =VLOOKUP(A13,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO LIMPPANO L12P10 12X12'
+   C13: =VLOOKUP(A13,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D13: =VLOOKUP(A13,Giro!$A$2:$I$287,4,FALSE)  => 17.066666666666666
+   E13: =VLOOKUP(A13,'Controle de Reposição'!A:W,8,FALSE)  => 5
+   F13: =VLOOKUP(A13,'Controle de Reposição'!A:W,10,FALSE)  => 45
+   G13: 45
+   H13: 'SIM'
+[row 14]
+   A14: 28069
+   B14: =VLOOKUP(A14,Giro!$A$2:$I$287,2,FALSE)  => 'FURATTO ROLL AZUL 12X1'
+   C14: =VLOOKUP(A14,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D14: =VLOOKUP(A14,Giro!$A$2:$I$287,4,FALSE)  => 83.06666666666666
+   E14: =VLOOKUP(A14,'Controle de Reposição'!A:W,8,FALSE)  => 24
+   F14: =VLOOKUP(A14,'Controle de Reposição'!A:W,10,FALSE)  => 120
+   G14: 72
+   H14: 'SIM'
+[row 15]
+   A15: 63207
+   B15: =VLOOKUP(A15,Giro!$A$2:$I$287,2,FALSE)  => 'LA DE ACO LIMPPANO 44G 10X14X8'
+   C15: =VLOOKUP(A15,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D15: =VLOOKUP(A15,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E15: =VLOOKUP(A15,'Controle de Reposição'!A:W,8,FALSE)  => 4
+   F15: =VLOOKUP(A15,'Controle de Reposição'!A:W,10,FALSE)  => 24
+   G15: 24
+   H15: 'SIM'
+[row 16]
+   A16: 74610
+   B16: =VLOOKUP(A16,Giro!$A$2:$I$287,2,FALSE)  => 'TOALEX ROLO 12X1'
+   C16: =VLOOKUP(A16,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D16: =VLOOKUP(A16,Giro!$A$2:$I$287,4,FALSE)  => 56.43333333333333
+   E16: =VLOOKUP(A16,'Controle de Reposição'!A:W,8,FALSE)  => 10
+   F16: =VLOOKUP(A16,'Controle de Reposição'!A:W,10,FALSE)  => 70
+   G16: 70
+   H16: 'SIM'
+[row 17]
+   A17: 33403
+   B17: =VLOOKUP(A17,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO LIMPPANO 60X1'
+   C17: =VLOOKUP(A17,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D17: =VLOOKUP(A17,Giro!$A$2:$I$287,4,FALSE)  => 20.4
+   E17: =VLOOKUP(A17,'Controle de Reposição'!A:W,8,FALSE)  => 8
+   F17: =VLOOKUP(A17,'Controle de Reposição'!A:W,10,FALSE)  => 96
+   G17: 112
+   H17: 'SIM'
+[row 18]
+   A18: 20221
+   B18: =VLOOKUP(A18,Giro!$A$2:$I$287,2,FALSE)  => 'PEDRA PERFUMADA LAVANDA PROMO 24X1'
+   C18: =VLOOKUP(A18,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D18: =VLOOKUP(A18,Giro!$A$2:$I$287,4,FALSE)  => 46.13333333333333
+   E18: =VLOOKUP(A18,'Controle de Reposição'!A:W,8,FALSE)  => 28
+   F18: =VLOOKUP(A18,'Controle de Reposição'!A:W,10,FALSE)  => 280
+   G18: 112
+   H18: 'SIM'
+[row 19]
+   A19: 36003
+   B19: =VLOOKUP(A19,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO RAYUM 12X10X1'
+   C19: =VLOOKUP(A19,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D19: =VLOOKUP(A19,Giro!$A$2:$I$287,4,FALSE)  => 10.066666666666666
+   E19: =VLOOKUP(A19,'Controle de Reposição'!A:W,8,FALSE)  => 10
+   F19: =VLOOKUP(A19,'Controle de Reposição'!A:W,10,FALSE)  => 50
+   G19: 50
+   H19: 'SIM'
+[row 20]
+   A20: 50040
+   B20: =VLOOKUP(A20,Giro!$A$2:$I$287,2,FALSE)  => 'VASSOURA NAO-RISCA LIMPPANO 12X1'
+   C20: =VLOOKUP(A20,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D20: =VLOOKUP(A20,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E20: =VLOOKUP(A20,'Controle de Reposição'!A:W,8,FALSE)  => 4
+   F20: =VLOOKUP(A20,'Controle de Reposição'!A:W,10,FALSE)  => 52
+   G20: 52
+   H20: 'SIM'
+[row 21]
+   A21: 35100
+   B21: =VLOOKUP(A21,Giro!$A$2:$I$287,2,FALSE)  => 'LUVAS FORRADAS LIMPPANO M 24X1'
+   C21: =VLOOKUP(A21,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D21: =VLOOKUP(A21,Giro!$A$2:$I$287,4,FALSE)  => 30.333333333333332
+   E21: =VLOOKUP(A21,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F21: =VLOOKUP(A21,'Controle de Reposição'!A:W,10,FALSE)  => 52
+   G21: 78
+   H21: 'SIM'
+[row 22]
+   A22: 36002
+   B22: =VLOOKUP(A22,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO RAYUM 60X1'
+   C22: =VLOOKUP(A22,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D22: =VLOOKUP(A22,Giro!$A$2:$I$287,4,FALSE)  => 45.03333333333333
+   E22: =VLOOKUP(A22,'Controle de Reposição'!A:W,8,FALSE)  => 7
+   F22: =VLOOKUP(A22,'Controle de Reposição'!A:W,10,FALSE)  => 77
+   G22: 63
+   H22: 'SIM'
+[row 23]
+   A23: 90192
+   B23: =VLOOKUP(A23,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA MARINE L4P3 24X4'
+   C23: =VLOOKUP(A23,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D23: =VLOOKUP(A23,Giro!$A$2:$I$287,4,FALSE)  => 51.166666666666664
+   E23: =VLOOKUP(A23,'Controle de Reposição'!A:W,8,FALSE)  => 28
+   F23: =VLOOKUP(A23,'Controle de Reposição'!A:W,10,FALSE)  => 308
+   G23: 84
+   H23: 'SIM'
+[row 24]
+   A24: 33400
+   B24: =VLOOKUP(A24,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO LIMPPANO 120X1'
+   C24: =VLOOKUP(A24,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D24: =VLOOKUP(A24,Giro!$A$2:$I$287,4,FALSE)  => 18.8
+   E24: =VLOOKUP(A24,'Controle de Reposição'!A:W,8,FALSE)  => 5
+   F24: =VLOOKUP(A24,'Controle de Reposição'!A:W,10,FALSE)  => 60
+   G24: 60
+   H24: 'SIM'
+[row 25]
+   A25: 93900
+   B25: =VLOOKUP(A25,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA LAVANDA 24X3'
+   C25: =VLOOKUP(A25,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D25: =VLOOKUP(A25,Giro!$A$2:$I$287,4,FALSE)  => 22.766666666666666
+   E25: =VLOOKUP(A25,'Controle de Reposição'!A:W,8,FALSE)  => 28
+   F25: =VLOOKUP(A25,'Controle de Reposição'!A:W,10,FALSE)  => 308
+   G25: 84
+   H25: 'SIM'
+[row 26]
+   A26: 25305
+   B26: =VLOOKUP(A26,Giro!$A$2:$I$287,2,FALSE)  => 'ESFREGAO FELICITY P SUPERF 24X1'
+   C26: =VLOOKUP(A26,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D26: =VLOOKUP(A26,Giro!$A$2:$I$287,4,FALSE)  => 13.566666666666666
+   E26: =VLOOKUP(A26,'Controle de Reposição'!A:W,8,FALSE)  => 17
+   F26: =VLOOKUP(A26,'Controle de Reposição'!A:W,10,FALSE)  => 255
+   G26: 68
+   H26: 'SIM'
+[row 27]
+   A27: 80002
+   B27: =VLOOKUP(A27,Giro!$A$2:$I$287,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA LAVANDA 230G 12X1'
+   C27: =VLOOKUP(A27,Giro!$A$2:$I$287,9,FALSE)  => 'A'
+   D27: =VLOOKUP(A27,Giro!$A$2:$I$287,4,FALSE)  => 165.8
+   E27: =VLOOKUP(A27,'Controle de Reposição'!A:W,8,FALSE)  => 16
+   F27: =VLOOKUP(A27,'Controle de Reposição'!A:W,10,FALSE)  => 96
+   G27: 96
+   H27: 'SIM'
+[row 28]
+   A28: 91010
+   B28: =VLOOKUP(A28,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA LAVANDA 12X3'
+   C28: =VLOOKUP(A28,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D28: =VLOOKUP(A28,Giro!$A$2:$I$287,4,FALSE)  => 20.366666666666667
+   E28: =VLOOKUP(A28,'Controle de Reposição'!A:W,8,FALSE)  => 52
+   F28: =VLOOKUP(A28,'Controle de Reposição'!A:W,10,FALSE)  => 624
+   G28: 52
+   H28: 'SIM'
+[row 29]
+   A29: 50020
+   B29: =VLOOKUP(A29,Giro!$A$2:$I$287,2,FALSE)  => 'VASSOURA PRA-FORA LIMPPANO 12X1'
+   C29: =VLOOKUP(A29,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D29: =VLOOKUP(A29,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E29: =VLOOKUP(A29,'Controle de Reposição'!A:W,8,FALSE)  => 4
+   F29: =VLOOKUP(A29,'Controle de Reposição'!A:W,10,FALSE)  => 52
+   G29: 52
+   H29: 'SIM'
+[row 30]
+   A30: 92900
+   B30: =VLOOKUP(A30,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA CITRUS L4P3 24X4'
+   C30: =VLOOKUP(A30,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D30: =VLOOKUP(A30,Giro!$A$2:$I$287,4,FALSE)  => 21.5
+   E30: =VLOOKUP(A30,'Controle de Reposição'!A:W,8,FALSE)  => 28
+   F30: =VLOOKUP(A30,'Controle de Reposição'!A:W,10,FALSE)  => 308
+   G30: 84
+   H30: 'SIM'
+[row 31]
+   A31: 50060
+   B31: =VLOOKUP(A31,Giro!$A$2:$I$287,2,FALSE)  => 'RODOFACIL MEDIO LIMPPANO 12X1'
+   C31: =VLOOKUP(A31,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D31: =VLOOKUP(A31,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E31: =VLOOKUP(A31,'Controle de Reposição'!A:W,8,FALSE)  => 4
+   F31: =VLOOKUP(A31,'Controle de Reposição'!A:W,10,FALSE)  => 80
+   G31: 52
+   H31: 'SIM'
+[row 32]
+   A32: 32700
+   B32: =VLOOKUP(A32,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA ZAPT DUPLA FACE 60X2'
+   C32: =VLOOKUP(A32,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D32: =VLOOKUP(A32,Giro!$A$2:$I$287,4,FALSE)  => 25.9
+   E32: =VLOOKUP(A32,'Controle de Reposição'!A:W,8,FALSE)  => 5
+   F32: =VLOOKUP(A32,'Controle de Reposição'!A:W,10,FALSE)  => 50
+   G32: 50
+   H32: 'SIM'
+[row 33]
+   A33: 63211
+   B33: =VLOOKUP(A33,Giro!$A$2:$I$287,2,FALSE)  => 'LA DE ACO LIMPPANO 60g 10X14X8 L8P7'
+   C33: =VLOOKUP(A33,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D33: =VLOOKUP(A33,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E33: =VLOOKUP(A33,'Controle de Reposição'!A:W,8,FALSE)  => 4
+   F33: =VLOOKUP(A33,'Controle de Reposição'!A:W,10,FALSE)  => 24
+   G33: 24
+   H33: 'SIM'
+[row 34]
+   A34: 33700
+   B34: =VLOOKUP(A34,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA SALVA UNHAS LIMPPANO 60X1'
+   C34: =VLOOKUP(A34,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D34: =VLOOKUP(A34,Giro!$A$2:$I$287,4,FALSE)  => 7.4
+   E34: =VLOOKUP(A34,'Controle de Reposição'!A:W,8,FALSE)  => 7
+   F34: =VLOOKUP(A34,'Controle de Reposição'!A:W,10,FALSE)  => 63
+   G34: 42
+   H34: 'SIM'
+[row 35]
+   A35: 63200
+   B35: =VLOOKUP(A35,Giro!$A$2:$I$287,2,FALSE)  => 'LA DE ACO LIMPPANO 60G 10X14X8'
+   C35: =VLOOKUP(A35,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D35: =VLOOKUP(A35,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E35: =VLOOKUP(A35,'Controle de Reposição'!A:W,8,FALSE)  => 4
+   F35: =VLOOKUP(A35,'Controle de Reposição'!A:W,10,FALSE)  => 24
+   G35: 24
+   H35: 'SIM'
+[row 36]
+   A36: 37020
+   B36: =VLOOKUP(A36,Giro!$A$2:$I$287,2,FALSE)  => 'TANGO MULTIUSO 30X2'
+   C36: =VLOOKUP(A36,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D36: =VLOOKUP(A36,Giro!$A$2:$I$287,4,FALSE)  => 14.5
+   E36: =VLOOKUP(A36,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F36: =VLOOKUP(A36,'Controle de Reposição'!A:W,10,FALSE)  => 91
+   G36: 39
+   H36: 'SIM'
+[row 37]
+   A37: 20109
+   B37: =VLOOKUP(A37,Giro!$A$2:$I$287,2,FALSE)  => 'PANO EXPERT MULTIUSO 15X2'
+   C37: =VLOOKUP(A37,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D37: =VLOOKUP(A37,Giro!$A$2:$I$287,4,FALSE)  => 27.266666666666666
+   E37: =VLOOKUP(A37,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F37: =VLOOKUP(A37,'Controle de Reposição'!A:W,10,FALSE)  => 117
+   G37: 39
+   H37: 'SIM'
+[row 38]
+   A38: 20505
+   B38: =VLOOKUP(A38,Giro!$A$2:$I$287,2,FALSE)  => 'FLANELA FLANEX LIMPPANO MED SUPERF 24X1'
+   C38: =VLOOKUP(A38,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D38: =VLOOKUP(A38,Giro!$A$2:$I$287,4,FALSE)  => 8.7
+   E38: 20
+   F38: =VLOOKUP(A38,'Controle de Reposição'!A:W,10,FALSE)  => 210
+   G38: 40
+   H38: 'SIM'
+[row 39]
+   A39: 93700
+   B39: =VLOOKUP(A39,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA MARINE 24X3'
+   C39: =VLOOKUP(A39,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D39: =VLOOKUP(A39,Giro!$A$2:$I$287,4,FALSE)  => 0.9666666666666667
+   E39: =VLOOKUP(A39,'Controle de Reposição'!A:W,8,FALSE)  => 28
+   F39: =VLOOKUP(A39,'Controle de Reposição'!A:W,10,FALSE)  => 308
+   G39: 84
+   H39: 'SIM'
+[row 40]
+   A40: 34600
+   B40: =VLOOKUP(A40,Giro!$A$2:$I$287,2,FALSE)  => 'KAFEBOM G 12X1'
+   C40: =VLOOKUP(A40,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D40: =VLOOKUP(A40,Giro!$A$2:$I$287,4,FALSE)  => 18.333333333333332
+   E40: =VLOOKUP(A40,'Controle de Reposição'!A:W,8,FALSE)  => 10
+   F40: =VLOOKUP(A40,'Controle de Reposição'!A:W,10,FALSE)  => 600
+   G40: 50
+   H40: 'SIM'
+[row 41]
+   A41: 35200
+   B41: =VLOOKUP(A41,Giro!$A$2:$I$287,2,FALSE)  => 'LUVAS FORRADAS LIMPPANO G 24X1'
+   C41: =VLOOKUP(A41,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D41: =VLOOKUP(A41,Giro!$A$2:$I$287,4,FALSE)  => 17.133333333333333
+   E41: =VLOOKUP(A41,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F41: =VLOOKUP(A41,'Controle de Reposição'!A:W,10,FALSE)  => 52
+   G41: 78
+   H41: 'SIM'
+[row 42]
+   A42: 38100
+   B42: =VLOOKUP(A42,Giro!$A$2:$I$287,2,FALSE)  => 'LUVAS TAREFAS PESADAS M 24X1'
+   C42: =VLOOKUP(A42,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D42: =VLOOKUP(A42,Giro!$A$2:$I$287,4,FALSE)  => 16.633333333333333
+   E42: =VLOOKUP(A42,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F42: =VLOOKUP(A42,'Controle de Reposição'!A:W,10,FALSE)  => 52
+   G42: 78
+   H42: 'SIM'
+[row 43]
+   A43: 93600
+   B43: =VLOOKUP(A43,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA CITRUS 24X3'
+   C43: =VLOOKUP(A43,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D43: =VLOOKUP(A43,Giro!$A$2:$I$287,4,FALSE)  => 7.666666666666667
+   E43: =VLOOKUP(A43,'Controle de Reposição'!A:W,8,FALSE)  => 28
+   F43: =VLOOKUP(A43,'Controle de Reposição'!A:W,10,FALSE)  => 308
+   G43: 84
+   H43: 'SIM'
+[row 44]
+   A44: 50030
+   B44: =VLOOKUP(A44,Giro!$A$2:$I$287,2,FALSE)  => 'VASSOURA LIMPA-CANTO LIMPPANO 12X1'
+   C44: =VLOOKUP(A44,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D44: =VLOOKUP(A44,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E44: =VLOOKUP(A44,'Controle de Reposição'!A:W,8,FALSE)  => 4
+   F44: =VLOOKUP(A44,'Controle de Reposição'!A:W,10,FALSE)  => 52
+   G44: 40
+   H44: 'SIM'
+[row 45]
+   A45: 92800
+   B45: =VLOOKUP(A45,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA FRESH L4P3 24X4'
+   C45: =VLOOKUP(A45,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D45: =VLOOKUP(A45,Giro!$A$2:$I$287,4,FALSE)  => 13.666666666666666
+   E45: =VLOOKUP(A45,'Controle de Reposição'!A:W,8,FALSE)  => 28
+   F45: =VLOOKUP(A45,'Controle de Reposição'!A:W,10,FALSE)  => 308
+   G45: 56
+   H45: 'SIM'
+[row 46]
+   A46: 90070
+   B46: =VLOOKUP(A46,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA CITRUS 12X3'
+   C46: =VLOOKUP(A46,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D46: =VLOOKUP(A46,Giro!$A$2:$I$287,4,FALSE)  => 4.233333333333333
+   E46: =VLOOKUP(A46,'Controle de Reposição'!A:W,8,FALSE)  => 52
+   F46: =VLOOKUP(A46,'Controle de Reposição'!A:W,10,FALSE)  => 624
+   G46: 52
+   H46: 'SIM'
+[row 47]
+   A47: 90080
+   B47: =VLOOKUP(A47,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA MARINE 12X3'
+   C47: =VLOOKUP(A47,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D47: =VLOOKUP(A47,Giro!$A$2:$I$287,4,FALSE)  => 6.766666666666667
+   E47: =VLOOKUP(A47,'Controle de Reposição'!A:W,8,FALSE)  => 52
+   F47: =VLOOKUP(A47,'Controle de Reposição'!A:W,10,FALSE)  => 624
+   G47: 52
+   H47: 'SIM'
+[row 48]
+   A48: 35000
+   B48: =VLOOKUP(A48,Giro!$A$2:$I$287,2,FALSE)  => 'LUVAS FORRADAS LIMPPANO P 24X1'
+   C48: =VLOOKUP(A48,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D48: =VLOOKUP(A48,Giro!$A$2:$I$287,4,FALSE)  => 15.5
+   E48: =VLOOKUP(A48,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F48: =VLOOKUP(A48,'Controle de Reposição'!A:W,10,FALSE)  => 52
+   G48: 52
+   H48: 'SIM'
+[row 49]
+   A49: 34000
+   B49: =VLOOKUP(A49,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA DE BANHO PORUS FLEUR 12X1'
+   C49: =VLOOKUP(A49,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D49: =VLOOKUP(A49,Giro!$A$2:$I$287,4,FALSE)  => 11.3
+   E49: 28
+   G49: 50
+   H49: 'SIM'
+[row 50]
+   A50: 33135
+   B50: =VLOOKUP(A50,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO SUPER WISH 60X3'
+   C50: =VLOOKUP(A50,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D50: =VLOOKUP(A50,Giro!$A$2:$I$287,4,FALSE)  => 0.26666666666666666
+   E50: =VLOOKUP(A50,'Controle de Reposição'!A:W,8,FALSE)  => 7
+   F50: =VLOOKUP(A50,'Controle de Reposição'!A:W,10,FALSE)  => 42
+   G50: 35
+   H50: 'SIM'
+[row 51]
+   A51: 33455
+   B51: =VLOOKUP(A51,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO LIMPPANO 60X3'
+   C51: =VLOOKUP(A51,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D51: =VLOOKUP(A51,Giro!$A$2:$I$287,4,FALSE)  => 8.033333333333333
+   E51: =VLOOKUP(A51,'Controle de Reposição'!A:W,8,FALSE)  => 7
+   F51: =VLOOKUP(A51,'Controle de Reposição'!A:W,10,FALSE)  => 42
+   G51: 35
+   H51: 'SIM'
+[row 52]
+   A52: 28032
+   B52: =VLOOKUP(A52,Giro!$A$2:$I$287,2,FALSE)  => 'FURATTO AZUL L7P5 50X7'
+   C52: =VLOOKUP(A52,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D52: =VLOOKUP(A52,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E52: =VLOOKUP(A52,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F52: =VLOOKUP(A52,'Controle de Reposição'!A:W,10,FALSE)  => 39
+   G52: 39
+   H52: 'SIM'
+[row 53]
+   A53: 33900
+   B53: =VLOOKUP(A53,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA DE BANHO PORUS SORT 60X1'
+   C53: =VLOOKUP(A53,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D53: =VLOOKUP(A53,Giro!$A$2:$I$287,4,FALSE)  => 11.3
+   E53: =VLOOKUP(A53,'Controle de Reposição'!A:W,8,FALSE)  => 11
+   F53: =VLOOKUP(A53,'Controle de Reposição'!A:W,10,FALSE)  => 88
+   G53: 22
+   H53: 'SIM'
+[row 54]
+   A54: 77700
+   B54: =VLOOKUP(A54,Giro!$A$2:$I$287,2,FALSE)  => 'FILTRO PARA COIFAS LIMPPANO 24X1'
+   C54: =VLOOKUP(A54,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D54: =VLOOKUP(A54,Giro!$A$2:$I$287,4,FALSE)  => 10.066666666666666
+   E54: =VLOOKUP(A54,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F54: =VLOOKUP(A54,'Controle de Reposição'!A:W,10,FALSE)  => 78
+   G54: 39
+   H54: 'SIM'
+[row 55]
+   A55: 51000
+   B55: =VLOOKUP(A55,Giro!$A$2:$I$287,2,FALSE)  => 'ESCOVA PARA ROUPA 24X1'
+   C55: =VLOOKUP(A55,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D55: =VLOOKUP(A55,Giro!$A$2:$I$287,4,FALSE)  => 0
+   E55: =VLOOKUP(A55,'Controle de Reposição'!A:W,8,FALSE)  => 13
+   F55: =VLOOKUP(A55,'Controle de Reposição'!A:W,10,FALSE)  => 156
+   G55: 52
+   H55: 'SIM'
+[row 56]
+   A56: 90050
+   B56: =VLOOKUP(A56,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA GEL ADESIVO LAVANDA 12X1'
+   C56: =VLOOKUP(A56,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D56: =VLOOKUP(A56,Giro!$A$2:$I$287,4,FALSE)  => 26.6
+   E56: =VLOOKUP(A56,'Controle de Reposição'!A:W,8,FALSE)  => 15
+   F56: =VLOOKUP(A56,'Controle de Reposição'!A:W,10,FALSE)  => 165
+   G56: 45
+   H56: 'SIM'
+[row 57]
+   A57: 36120
+   B57: =VLOOKUP(A57,Giro!$A$2:$I$287,2,FALSE)  => 'ESPONJA MULTIUSO RAYUM 120X1'
+   C57: =VLOOKUP(A57,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D57: =VLOOKUP(A57,Giro!$A$2:$I$287,4,FALSE)  => 4.933333333333334
+   E57: =VLOOKUP(A57,'Controle de Reposição'!A:W,8,FALSE)  => 7
+   F57: =VLOOKUP(A57,'Controle de Reposição'!A:W,10,FALSE)  => 35
+   G57: 21
+   H57: 'SIM'
+[row 58]
+   A58: 90090
+   B58: =VLOOKUP(A58,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA PASTILHA ADESIVA FRESH 12X3'
+   C58: =VLOOKUP(A58,Giro!$A$2:$I$287,9,FALSE)  => 'C'
+   D58: =VLOOKUP(A58,Giro!$A$2:$I$287,4,FALSE)  => 6.233333333333333
+   E58: =VLOOKUP(A58,'Controle de Reposição'!A:W,8,FALSE)  => 52
+   F58: =VLOOKUP(A58,'Controle de Reposição'!A:W,10,FALSE)  => 624
+   G58: 52
+   H58: 'SIM'
+[row 59]
+   A59: 80018
+   B59: =VLOOKUP(A59,Giro!$A$2:$I$287,2,FALSE)  => 'EVITA MOFO DESUMID INSPIRA C.ATIVADO 230G 12X1'
+   C59: =VLOOKUP(A59,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D59: =VLOOKUP(A59,Giro!$A$2:$I$287,4,FALSE)  => 37.6
+   E59: =VLOOKUP(A59,'Controle de Reposição'!A:W,8,FALSE)  => 16
+   F59: =VLOOKUP(A59,'Controle de Reposição'!A:W,10,FALSE)  => 96
+   G59: 32
+   H59: 'SIM'
+[row 60]
+   A60: 90033
+   B60: =VLOOKUP(A60,Giro!$A$2:$I$287,2,FALSE)  => 'INSPIRA CAIXA ACOPLADA LAVANDA 12X1'
+   C60: =VLOOKUP(A60,Giro!$A$2:$I$287,9,FALSE)  => 'B'
+   D60: =VLOOKUP(A60,Giro!$A$2:$I$287,4,FALSE)  => 36.766666666666666
+   E60: =VLOOKUP(A60,'Controle de Reposição'!A:W,8,FALSE)  => 42
+   F60: =VLOOKUP(A60,'Controle de Reposição'!A:W,10,FALSE)  => 630
+   G60: 15
+   H60: 'SIM'

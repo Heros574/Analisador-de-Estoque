@@ -1,0 +1,1062 @@
+====================================================================================================
+SHEET: Consolidado Posições Projetado  state=hidden dims=A1:CL83
+====================================================================================================
+
+--- COLUMN WIDTHS ---
+A=12.109375 | B=15.0 | C=13.0 | D=18.33203125 | E=13.0 | F=18.33203125 | G=13.0 | H=19.6640625 | I=22.0 | J=13.5546875 | K=9.109375 | L=13.0 | M=13.0 | N=13.0 | O=13.0 | P=13.0 | Q=13.0 | R=13.0 | S=13.0 | T=13.0 | U=13.0 | V=13.0 | W=13.0 | X=13.0 | Y=13.0 | Z=13.0 | AA=13.0 | AB=13.0 | AC=13.0 | AD=13.0 | AE=13.0 | AF=13.0 | AG=13.0 | AH=13.0 | AI=13.0 | AJ=13.0 | AK=13.0 | AL=13.0 | AM=13.0 | AN=13.0 | AO=13.0 | AP=13.0 | AQ=13.0 | AR=13.0 | AS=13.0 | AT=13.0 | AU=13.0 | AV=13.0 | AW=13.0 | AX=13.0 | AY=13.0 | AZ=13.0 | BA=13.0 | BB=13.0 | BC=13.0 | BD=13.0 | BE=13.0 | BF=13.0 | BG=13.0 | BH=13.0 | BI=13.0 | BJ=13.0 | BK=13.0 | BL=13.0 | BM=13.0 | BN=13.0 | BO=13.0 | BP=13.0 | BQ=13.0 | BR=13.0 | BS=13.0 | BT=13.0 | BU=13.0 | BV=13.0 | BW=13.0 | BX=13.0 | BY=13.0 | BZ=13.0 | CA=13.0 | CB=13.0 | CC=13.0 | CD=13.0 | CE=13.0 | CF=13.0 | CG=13.0 | CH=13.0 | CI=13.0 | CJ=13.0 | CK=13.0 | CL=13.0
+
+--- ROWS (formula | value) ---
+[row 1]
+   A1: 'Posiçao'
+   B1: 'Capacidade total/Posição'
+   C1: 'Uso total/Posição'
+   D1: 'Porcentagem utilizada'
+   E1: 'Capacidate total/ Posição / Pallet'
+   F1: 'Uso total/Posição / Pallet'
+   G1: 'Porcentagem utilizada/Pallet'
+   I1: 'Posiçao'
+   J1: 1
+   K1: 2
+   L1: 3
+   M1: 4
+   N1: 5
+   O1: 6
+   P1: 7
+   Q1: 8
+   R1: 9
+   S1: 10
+   T1: 11
+   U1: 12
+   V1: 13
+   W1: 14
+   X1: 15
+   Y1: 16
+   Z1: 17
+   AA1: 18
+   AB1: 19
+   AC1: 20
+   AD1: 21
+   AE1: 22
+   AF1: 23
+   AG1: 24
+   AH1: 25
+   AI1: 26
+   AJ1: 27
+   AK1: 28
+   AL1: 29
+   AM1: 30
+   AN1: 31
+   AO1: 32
+   AP1: 33
+   AQ1: 34
+   AR1: 35
+   AS1: 36
+   AT1: 37
+   AU1: 38
+   AV1: 39
+   AW1: 40
+   AX1: 41
+   AY1: 42
+   AZ1: 43
+   BA1: 44
+   BB1: 45
+   BC1: 46
+   BD1: 47
+   BE1: 48
+   BF1: 49
+   BG1: 50
+   BH1: 51
+   BI1: 52
+   BJ1: 53
+   BK1: 54
+   BL1: 55
+   BM1: 56
+   BN1: 57
+   BO1: 58
+   BP1: 59
+   BQ1: 60
+   BR1: 61
+   BS1: 62
+   BT1: 63
+   BU1: 64
+   BV1: 65
+   BW1: 66
+   BX1: 67
+   BY1: 68
+   BZ1: 69
+   CA1: 70
+   CB1: 71
+   CC1: 72
+   CD1: 73
+   CE1: 74
+   CF1: 75
+   CG1: 76
+   CH1: 77
+   CI1: 78
+   CJ1: 79
+   CK1: 80
+   CL1: 81
+[row 2]
+   A2: 1
+   B2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A2,'Controle de Reposição'!$P:$P)  => 204
+   C2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A2,'Controle de Reposição'!$AA:$AA)  => 0
+   D2: =IFERROR($C2/$B2,0)  => 0
+   E2: 4
+   F2: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A2,'Controle de Reposição'!$O:$O),0)  => 0
+   G2: =F2/E2  => 0
+   I2: 'Capacidade total/Posição'
+   J2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!J$1,'Controle de Reposição'!$P:$P)  => 204
+   K2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!K$1,'Controle de Reposição'!$P:$P)  => 204
+   L2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!L$1,'Controle de Reposição'!$P:$P)  => 204
+   M2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!M$1,'Controle de Reposição'!$P:$P)  => 0
+   N2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!N$1,'Controle de Reposição'!$P:$P)  => 320
+   O2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!O$1,'Controle de Reposição'!$P:$P)  => 551
+   P2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!P$1,'Controle de Reposição'!$P:$P)  => 527
+   Q2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!Q$1,'Controle de Reposição'!$P:$P)  => 562
+   R2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!R$1,'Controle de Reposição'!$P:$P)  => 3881
+   S2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!S$1,'Controle de Reposição'!$P:$P)  => 3881
+   T2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!T$1,'Controle de Reposição'!$P:$P)  => 8946
+   U2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!U$1,'Controle de Reposição'!$P:$P)  => 9022
+   V2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!V$1,'Controle de Reposição'!$P:$P)  => 1983
+   W2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!W$1,'Controle de Reposição'!$P:$P)  => 1778
+   X2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!X$1,'Controle de Reposição'!$P:$P)  => 756
+   Y2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!Y$1,'Controle de Reposição'!$P:$P)  => 1230
+   Z2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!Z$1,'Controle de Reposição'!$P:$P)  => 125
+   AA2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AA$1,'Controle de Reposição'!$P:$P)  => 280
+   AB2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AB$1,'Controle de Reposição'!$P:$P)  => 8228
+   AC2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AC$1,'Controle de Reposição'!$P:$P)  => 6864
+   AD2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AD$1,'Controle de Reposição'!$P:$P)  => 892
+   AE2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AE$1,'Controle de Reposição'!$P:$P)  => 730
+   AF2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AF$1,'Controle de Reposição'!$P:$P)  => 554
+   AG2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AG$1,'Controle de Reposição'!$P:$P)  => 96
+   AH2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AH$1,'Controle de Reposição'!$P:$P)  => 320
+   AI2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AI$1,'Controle de Reposição'!$P:$P)  => 308
+   AJ2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AJ$1,'Controle de Reposição'!$P:$P)  => 1376
+   AK2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AK$1,'Controle de Reposição'!$P:$P)  => 937
+   AL2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AL$1,'Controle de Reposição'!$P:$P)  => 2116
+   AM2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AM$1,'Controle de Reposição'!$P:$P)  => 2095
+   AN2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AN$1,'Controle de Reposição'!$P:$P)  => 1606
+   AO2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AO$1,'Controle de Reposição'!$P:$P)  => 975
+   AP2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AP$1,'Controle de Reposição'!$P:$P)  => 2298
+   AQ2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AQ$1,'Controle de Reposição'!$P:$P)  => 4247
+   AR2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AR$1,'Controle de Reposição'!$P:$P)  => 613
+   AS2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AS$1,'Controle de Reposição'!$P:$P)  => 1404
+   AT2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AT$1,'Controle de Reposição'!$P:$P)  => 612
+   AU2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AU$1,'Controle de Reposição'!$P:$P)  => 765
+   AV2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AV$1,'Controle de Reposição'!$P:$P)  => 294
+   AW2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AW$1,'Controle de Reposição'!$P:$P)  => 378
+   AX2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AX$1,'Controle de Reposição'!$P:$P)  => 265
+   AY2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AY$1,'Controle de Reposição'!$P:$P)  => 200
+   AZ2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AZ$1,'Controle de Reposição'!$P:$P)  => 282
+   BA2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BA$1,'Controle de Reposição'!$P:$P)  => 282
+   BB2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BB$1,'Controle de Reposição'!$P:$P)  => 444
+   BC2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BC$1,'Controle de Reposição'!$P:$P)  => 213
+   BD2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BD$1,'Controle de Reposição'!$P:$P)  => 624
+   BE2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BE$1,'Controle de Reposição'!$P:$P)  => 624
+   BF2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BF$1,'Controle de Reposição'!$P:$P)  => 1388
+   BG2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BG$1,'Controle de Reposição'!$P:$P)  => 1056
+   BH2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BH$1,'Controle de Reposição'!$P:$P)  => 2685
+   BI2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BI$1,'Controle de Reposição'!$P:$P)  => 3774
+   BJ2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BJ$1,'Controle de Reposição'!$P:$P)  => 607
+   BK2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BK$1,'Controle de Reposição'!$P:$P)  => 877
+   BL2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BL$1,'Controle de Reposição'!$P:$P)  => 4824
+   BM2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BM$1,'Controle de Reposição'!$P:$P)  => 2937
+   BN2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BN$1,'Controle de Reposição'!$P:$P)  => 777
+   BO2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BO$1,'Controle de Reposição'!$P:$P)  => 2357
+   BP2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BP$1,'Controle de Reposição'!$P:$P)  => 2628
+   BQ2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BQ$1,'Controle de Reposição'!$P:$P)  => 3800
+   BR2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BR$1,'Controle de Reposição'!$P:$P)  => 1698
+   BS2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BS$1,'Controle de Reposição'!$P:$P)  => 2074
+   BT2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BT$1,'Controle de Reposição'!$P:$P)  => 3219
+   BU2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BU$1,'Controle de Reposição'!$P:$P)  => 1009
+   BV2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BV$1,'Controle de Reposição'!$P:$P)  => 1361
+   BW2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BW$1,'Controle de Reposição'!$P:$P)  => 1590
+   BX2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BX$1,'Controle de Reposição'!$P:$P)  => 120
+   BY2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BY$1,'Controle de Reposição'!$P:$P)  => 112
+   BZ2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BZ$1,'Controle de Reposição'!$P:$P)  => 135
+   CA2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CA$1,'Controle de Reposição'!$P:$P)  => 96
+   CB2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CB$1,'Controle de Reposição'!$P:$P)  => 96
+   CC2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CC$1,'Controle de Reposição'!$P:$P)  => 96
+   CD2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CD$1,'Controle de Reposição'!$P:$P)  => 763
+   CE2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CE$1,'Controle de Reposição'!$P:$P)  => 204
+   CF2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CF$1,'Controle de Reposição'!$P:$P)  => 126
+   CG2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CG$1,'Controle de Reposição'!$P:$P)  => 1475
+   CH2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CH$1,'Controle de Reposição'!$P:$P)  => 1714
+   CI2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CI$1,'Controle de Reposição'!$P:$P)  => 2275
+   CJ2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CJ$1,'Controle de Reposição'!$P:$P)  => 4000
+   CK2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CK$1,'Controle de Reposição'!$P:$P)  => 1180
+   CL2: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CL$1,'Controle de Reposição'!$P:$P)  => 266
+[row 3]
+   A3: 2
+   B3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A3,'Controle de Reposição'!$P:$P)  => 204
+   C3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A3,'Controle de Reposição'!$AA:$AA)  => 4
+   D3: =IFERROR($C3/$B3,0)  => 0.0196078431372549
+   E3: 4
+   F3: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A3,'Controle de Reposição'!$O:$O),0)  => 0.08333333333333333
+   G3: =F3/E3  => 0.020833333333333332
+   I3: 'Uso total/Posição'
+   J3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!J$1,'Controle de Reposição'!$AA:$AA)  => 0
+   K3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!K$1,'Controle de Reposição'!$AA:$AA)  => 4
+   L3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!L$1,'Controle de Reposição'!$AA:$AA)  => 0
+   M3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!M$1,'Controle de Reposição'!$AA:$AA)  => 0
+   N3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!N$1,'Controle de Reposição'!$AA:$AA)  => 0
+   O3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!O$1,'Controle de Reposição'!$AA:$AA)  => -28
+   P3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!P$1,'Controle de Reposição'!$AA:$AA)  => 187
+   Q3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!Q$1,'Controle de Reposição'!$AA:$AA)  => 93
+   R3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!R$1,'Controle de Reposição'!$AA:$AA)  => -165
+   S3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!S$1,'Controle de Reposição'!$AA:$AA)  => 98
+   T3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!T$1,'Controle de Reposição'!$AA:$AA)  => 542
+   U3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!U$1,'Controle de Reposição'!$AA:$AA)  => 317
+   V3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!V$1,'Controle de Reposição'!$AA:$AA)  => 277
+   W3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!W$1,'Controle de Reposição'!$AA:$AA)  => 173
+   X3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!X$1,'Controle de Reposição'!$AA:$AA)  => 152
+   Y3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!Y$1,'Controle de Reposição'!$AA:$AA)  => 73
+   Z3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!Z$1,'Controle de Reposição'!$AA:$AA)  => 28
+   AA3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AA$1,'Controle de Reposição'!$AA:$AA)  => 71
+   AB3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AB$1,'Controle de Reposição'!$AA:$AA)  => 350
+   AC3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AC$1,'Controle de Reposição'!$AA:$AA)  => 28
+   AD3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AD$1,'Controle de Reposição'!$AA:$AA)  => 256
+   AE3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AE$1,'Controle de Reposição'!$AA:$AA)  => 81
+   AF3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AF$1,'Controle de Reposição'!$AA:$AA)  => 654
+   AG3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AG$1,'Controle de Reposição'!$AA:$AA)  => 184
+   AH3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AH$1,'Controle de Reposição'!$AA:$AA)  => -9
+   AI3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AI$1,'Controle de Reposição'!$AA:$AA)  => 55
+   AJ3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AJ$1,'Controle de Reposição'!$AA:$AA)  => 39
+   AK3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AK$1,'Controle de Reposição'!$AA:$AA)  => 71
+   AL3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AL$1,'Controle de Reposição'!$AA:$AA)  => -44
+   AM3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AM$1,'Controle de Reposição'!$AA:$AA)  => 18
+   AN3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AN$1,'Controle de Reposição'!$AA:$AA)  => 326
+   AO3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AO$1,'Controle de Reposição'!$AA:$AA)  => 7
+   AP3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AP$1,'Controle de Reposição'!$AA:$AA)  => -2
+   AQ3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AQ$1,'Controle de Reposição'!$AA:$AA)  => 32
+   AR3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AR$1,'Controle de Reposição'!$AA:$AA)  => 48
+   AS3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AS$1,'Controle de Reposição'!$AA:$AA)  => 96
+   AT3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AT$1,'Controle de Reposição'!$AA:$AA)  => 60
+   AU3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AU$1,'Controle de Reposição'!$AA:$AA)  => -61
+   AV3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AV$1,'Controle de Reposição'!$AA:$AA)  => 98
+   AW3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AW$1,'Controle de Reposição'!$AA:$AA)  => 8
+   AX3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AX$1,'Controle de Reposição'!$AA:$AA)  => 41
+   AY3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AY$1,'Controle de Reposição'!$AA:$AA)  => 76
+   AZ3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!AZ$1,'Controle de Reposição'!$AA:$AA)  => 172
+   BA3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BA$1,'Controle de Reposição'!$AA:$AA)  => 1
+   BB3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BB$1,'Controle de Reposição'!$AA:$AA)  => 29
+   BC3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BC$1,'Controle de Reposição'!$AA:$AA)  => -18
+   BD3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BD$1,'Controle de Reposição'!$AA:$AA)  => 391
+   BE3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BE$1,'Controle de Reposição'!$AA:$AA)  => 190
+   BF3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BF$1,'Controle de Reposição'!$AA:$AA)  => 17
+   BG3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BG$1,'Controle de Reposição'!$AA:$AA)  => 60
+   BH3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BH$1,'Controle de Reposição'!$AA:$AA)  => 32
+   BI3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BI$1,'Controle de Reposição'!$AA:$AA)  => 64
+   BJ3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BJ$1,'Controle de Reposição'!$AA:$AA)  => 34
+   BK3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BK$1,'Controle de Reposição'!$AA:$AA)  => 53
+   BL3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BL$1,'Controle de Reposição'!$AA:$AA)  => 21
+   BM3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BM$1,'Controle de Reposição'!$AA:$AA)  => -58
+   BN3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BN$1,'Controle de Reposição'!$AA:$AA)  => 19
+   BO3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BO$1,'Controle de Reposição'!$AA:$AA)  => 33
+   BP3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BP$1,'Controle de Reposição'!$AA:$AA)  => 96
+   BQ3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BQ$1,'Controle de Reposição'!$AA:$AA)  => 39
+   BR3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BR$1,'Controle de Reposição'!$AA:$AA)  => 47
+   BS3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BS$1,'Controle de Reposição'!$AA:$AA)  => 30
+   BT3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BT$1,'Controle de Reposição'!$AA:$AA)  => 86
+   BU3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BU$1,'Controle de Reposição'!$AA:$AA)  => 5
+   BV3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BV$1,'Controle de Reposição'!$AA:$AA)  => 7
+   BW3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BW$1,'Controle de Reposição'!$AA:$AA)  => 0
+   BX3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BX$1,'Controle de Reposição'!$AA:$AA)  => 5
+   BY3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BY$1,'Controle de Reposição'!$AA:$AA)  => 0
+   BZ3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!BZ$1,'Controle de Reposição'!$AA:$AA)  => 5
+   CA3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CA$1,'Controle de Reposição'!$AA:$AA)  => 0
+   CB3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CB$1,'Controle de Reposição'!$AA:$AA)  => 0
+   CC3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CC$1,'Controle de Reposição'!$AA:$AA)  => 0
+   CD3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CD$1,'Controle de Reposição'!$AA:$AA)  => 2
+   CE3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CE$1,'Controle de Reposição'!$AA:$AA)  => 0
+   CF3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CF$1,'Controle de Reposição'!$AA:$AA)  => 5
+   CG3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CG$1,'Controle de Reposição'!$AA:$AA)  => 103
+   CH3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CH$1,'Controle de Reposição'!$AA:$AA)  => 231
+   CI3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CI$1,'Controle de Reposição'!$AA:$AA)  => 74
+   CJ3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CJ$1,'Controle de Reposição'!$AA:$AA)  => 70
+   CK3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CK$1,'Controle de Reposição'!$AA:$AA)  => 16
+   CL3: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!CL$1,'Controle de Reposição'!$AA:$AA)  => 115
+[row 4]
+   A4: 3
+   B4: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A4,'Controle de Reposição'!$P:$P)  => 204
+   C4: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A4,'Controle de Reposição'!$AA:$AA)  => 0
+   D4: =IFERROR($C4/$B4,0)  => 0
+   E4: 4
+   F4: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A4,'Controle de Reposição'!$O:$O),0)  => 0
+   G4: =F4/E4  => 0
+   I4: 'Porcentagem utilizada'
+   J4: =IFERROR(J$3/J$2,0)  => 0
+   K4: =IFERROR(K$3/K$2,0)  => 0.0196078431372549
+   L4: =IFERROR(L$3/L$2,0)  => 0
+   M4: =IFERROR(M$3/M$2,0)  => 0
+   N4: =IFERROR(N$3/N$2,0)  => 0
+   O4: =IFERROR(O$3/O$2,0)  => -0.050816696914700546
+   P4: =IFERROR(P$3/P$2,0)  => 0.3548387096774194
+   Q4: =IFERROR(Q$3/Q$2,0)  => 0.16548042704626334
+   R4: =IFERROR(R$3/R$2,0)  => -0.042514815769131666
+   S4: =IFERROR(S$3/S$2,0)  => 0.02525122391136305
+   T4: =IFERROR(T$3/T$2,0)  => 0.06058573664207467
+   U4: =IFERROR(U$3/U$2,0)  => 0.03513633340722678
+   V4: =IFERROR(V$3/V$2,0)  => 0.13968734241048916
+   W4: =IFERROR(W$3/W$2,0)  => 0.09730033745781777
+   X4: =IFERROR(X$3/X$2,0)  => 0.20105820105820105
+   Y4: =IFERROR(Y$3/Y$2,0)  => 0.05934959349593496
+   Z4: =IFERROR(Z$3/Z$2,0)  => 0.224
+   AA4: =IFERROR(AA$3/AA$2,0)  => 0.25357142857142856
+   AB4: =IFERROR(AB$3/AB$2,0)  => 0.0425376762275158
+   AC4: =IFERROR(AC$3/AC$2,0)  => 0.004079254079254079
+   AD4: =IFERROR(AD$3/AD$2,0)  => 0.28699551569506726
+   AE4: =IFERROR(AE$3/AE$2,0)  => 0.11095890410958904
+   AF4: =IFERROR(AF$3/AF$2,0)  => 1.1805054151624548
+   AG4: =IFERROR(AG$3/AG$2,0)  => 1.9166666666666667
+   AH4: =IFERROR(AH$3/AH$2,0)  => -0.028125
+   AI4: =IFERROR(AI$3/AI$2,0)  => 0.17857142857142858
+   AJ4: =IFERROR(AJ$3/AJ$2,0)  => 0.028343023255813952
+   AK4: =IFERROR(AK$3/AK$2,0)  => 0.07577374599786553
+   AL4: =IFERROR(AL$3/AL$2,0)  => -0.020793950850661626
+   AM4: =IFERROR(AM$3/AM$2,0)  => 0.008591885441527447
+   AN4: =IFERROR(AN$3/AN$2,0)  => 0.20298879202988793
+   AO4: =IFERROR(AO$3/AO$2,0)  => 0.0071794871794871795
+   AP4: =IFERROR(AP$3/AP$2,0)  => -0.0008703220191470844
+   AQ4: =IFERROR(AQ$3/AQ$2,0)  => 0.007534730397927949
+   AR4: =IFERROR(AR$3/AR$2,0)  => 0.07830342577487764
+   AS4: =IFERROR(AS$3/AS$2,0)  => 0.06837606837606838
+   AT4: =IFERROR(AT$3/AT$2,0)  => 0.09803921568627451
+   AU4: =IFERROR(AU$3/AU$2,0)  => -0.07973856209150326
+   AV4: =IFERROR(AV$3/AV$2,0)  => 0.3333333333333333
+   AW4: =IFERROR(AW$3/AW$2,0)  => 0.021164021164021163
+   AX4: =IFERROR(AX$3/AX$2,0)  => 0.15471698113207547
+   AY4: =IFERROR(AY$3/AY$2,0)  => 0.38
+   AZ4: =IFERROR(AZ$3/AZ$2,0)  => 0.6099290780141844
+   BA4: =IFERROR(BA$3/BA$2,0)  => 0.0035460992907801418
+   BB4: =IFERROR(BB$3/BB$2,0)  => 0.06531531531531531
+   BC4: =IFERROR(BC$3/BC$2,0)  => -0.08450704225352113
+   BD4: =IFERROR(BD$3/BD$2,0)  => 0.6266025641025641
+   BE4: =IFERROR(BE$3/BE$2,0)  => 0.30448717948717946
+   BF4: =IFERROR(BF$3/BF$2,0)  => 0.012247838616714697
+   BG4: =IFERROR(BG$3/BG$2,0)  => 0.056818181818181816
+   BH4: =IFERROR(BH$3/BH$2,0)  => 0.011918063314711359
+   BI4: =IFERROR(BI$3/BI$2,0)  => 0.01695813460519343
+   BJ4: =IFERROR(BJ$3/BJ$2,0)  => 0.05601317957166392
+   BK4: =IFERROR(BK$3/BK$2,0)  => 0.06043329532497149
+   BL4: =IFERROR(BL$3/BL$2,0)  => 0.004353233830845771
+   BM4: =IFERROR(BM$3/BM$2,0)  => -0.01974804221995233
+   BN4: =IFERROR(BN$3/BN$2,0)  => 0.02445302445302445
+   BO4: =IFERROR(BO$3/BO$2,0)  => 0.014000848536274925
+   BP4: =IFERROR(BP$3/BP$2,0)  => 0.0365296803652968
+   BQ4: =IFERROR(BQ$3/BQ$2,0)  => 0.010263157894736842
+   BR4: =IFERROR(BR$3/BR$2,0)  => 0.02767962308598351
+   BS4: =IFERROR(BS$3/BS$2,0)  => 0.01446480231436837
+   BT4: =IFERROR(BT$3/BT$2,0)  => 0.02671637154395775
+   BU4: =IFERROR(BU$3/BU$2,0)  => 0.004955401387512388
+   BV4: =IFERROR(BV$3/BV$2,0)  => 0.005143277002204262
+   BW4: =IFERROR(BW$3/BW$2,0)  => 0
+   BX4: =IFERROR(BX$3/BX$2,0)  => 0.041666666666666664
+   BY4: =IFERROR(BY$3/BY$2,0)  => 0
+   BZ4: =IFERROR(BZ$3/BZ$2,0)  => 0.037037037037037035
+   CA4: =IFERROR(CA$3/CA$2,0)  => 0
+   CB4: =IFERROR(CB$3/CB$2,0)  => 0
+   CC4: =IFERROR(CC$3/CC$2,0)  => 0
+   CD4: =IFERROR(CD$3/CD$2,0)  => 0.002621231979030144
+   CE4: =IFERROR(CE$3/CE$2,0)  => 0
+   CF4: =IFERROR(CF$3/CF$2,0)  => 0.03968253968253968
+   CG4: =IFERROR(CG$3/CG$2,0)  => 0.06983050847457627
+   CH4: =IFERROR(CH$3/CH$2,0)  => 0.13477246207701282
+   CI4: =IFERROR(CI$3/CI$2,0)  => 0.032527472527472526
+   CJ4: =IFERROR(CJ$3/CJ$2,0)  => 0.0175
+   CK4: =IFERROR(CK$3/CK$2,0)  => 0.013559322033898305
+   CL4: =IFERROR(CL$3/CL$2,0)  => 0.4323308270676692
+[row 5]
+   A5: 4
+   B5: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A5,'Controle de Reposição'!$P:$P)  => 0
+   C5: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A5,'Controle de Reposição'!$AA:$AA)  => 0
+   D5: =IFERROR($C5/$B5,0)  => 0
+   E5: 4
+   F5: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A5,'Controle de Reposição'!$O:$O),0)  => 0
+   G5: =F5/E5  => 0
+   I5: 'Capacidate total/ Posição / Pallet'
+   J5: 4
+   K5: 4
+   L5: 4
+   M5: 4
+   N5: 4
+   O5: 4
+   P5: 4
+   Q5: 4
+   R5: 5
+   S5: 5
+   T5: 5
+   U5: 5
+   V5: 5
+   W5: 5
+   X5: 4
+   Y5: 4
+   Z5: 4
+   AA5: 4
+   AB5: 5
+   AC5: 5
+   AD5: 4
+   AE5: 4
+   AF5: 4
+   AG5: 4
+   AH5: 4
+   AI5: 4
+   AJ5: 5
+   AK5: 5
+   AL5: 5
+   AM5: 5
+   AN5: 5
+   AO5: 5
+   AP5: 5
+   AQ5: 5
+   AR5: 4
+   AS5: 4
+   AT5: 5
+   AU5: 5
+   AV5: 4
+   AW5: 4
+   AX5: 4
+   AY5: 4
+   AZ5: 4
+   BA5: 4
+   BB5: 4
+   BC5: 4
+   BD5: 4
+   BE5: 4
+   BF5: 4
+   BG5: 5
+   BH5: 5
+   BI5: 5
+   BJ5: 5
+   BK5: 5
+   BL5: 5
+   BM5: 5
+   BN5: 5
+   BO5: 5
+   BP5: 5
+   BQ5: 4
+   BR5: 5
+   BS5: 5
+   BT5: 5
+   BU5: 5
+   BV5: 5
+   BW5: 5
+   BX5: 4
+   BY5: 4
+   BZ5: 4
+   CA5: 4
+   CB5: 4
+   CC5: 4
+   CD5: 4
+   CE5: 4
+   CF5: 4
+   CG5: 4
+   CH5: 4
+   CI5: 4
+   CJ5: 4
+   CK5: 4
+   CL5: 4
+[row 6]
+   A6: 5
+   B6: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A6,'Controle de Reposição'!$P:$P)  => 320
+   C6: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A6,'Controle de Reposição'!$AA:$AA)  => 0
+   D6: =IFERROR($C6/$B6,0)  => 0
+   E6: 4
+   F6: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A6,'Controle de Reposição'!$O:$O),0)  => 0
+   G6: =F6/E6  => 0
+   I6: 'Uso total/Posição / Pallet'
+   J6: =INDIRECT(ADDRESS(COLUMN(F1)-4,ROW(F1)+5))  => 0
+   K6: =INDIRECT(ADDRESS(COLUMN(G1)-4,ROW(G1)+5))  => 0.08333333333333333
+   L6: =INDIRECT(ADDRESS(COLUMN(H1)-4,ROW(H1)+5))  => 0
+   M6: =INDIRECT(ADDRESS(COLUMN(I1)-4,ROW(I1)+5))  => 0
+   N6: =INDIRECT(ADDRESS(COLUMN(J1)-4,ROW(J1)+5))  => 0
+   O6: =INDIRECT(ADDRESS(COLUMN(K1)-4,ROW(K1)+5))  => 1.8551136363636362
+   P6: =INDIRECT(ADDRESS(COLUMN(L1)-4,ROW(L1)+5))  => 5.929166666666666
+   Q6: =INDIRECT(ADDRESS(COLUMN(M1)-4,ROW(M1)+5))  => 3.6739926739926743
+   R6: =INDIRECT(ADDRESS(COLUMN(N1)-4,ROW(N1)+5))  => 4.170995670995671
+   S6: =INDIRECT(ADDRESS(COLUMN(O1)-4,ROW(O1)+5))  => 5.4058441558441555
+   T6: =INDIRECT(ADDRESS(COLUMN(P1)-4,ROW(P1)+5))  => 6.536769943019943
+   U6: =INDIRECT(ADDRESS(COLUMN(Q1)-4,ROW(Q1)+5))  => 6.3091269841269835
+   V6: =INDIRECT(ADDRESS(COLUMN(R1)-4,ROW(R1)+5))  => 8.705681818181818
+   W6: =INDIRECT(ADDRESS(COLUMN(S1)-4,ROW(S1)+5))  => 7.702516233766234
+   X6: =INDIRECT(ADDRESS(COLUMN(T1)-4,ROW(T1)+5))  => 5.489583333333334
+   Y6: =INDIRECT(ADDRESS(COLUMN(U1)-4,ROW(U1)+5))  => 7.197916666666666
+   Z6: =INDIRECT(ADDRESS(COLUMN(V1)-4,ROW(V1)+5))  => 2.533333333333333
+   AA6: =INDIRECT(ADDRESS(COLUMN(W1)-4,ROW(W1)+5))  => 4.1
+   AB6: =INDIRECT(ADDRESS(COLUMN(X1)-4,ROW(X1)+5))  => 20.339532749858837
+   AC6: =INDIRECT(ADDRESS(COLUMN(Y1)-4,ROW(Y1)+5))  => 3.353571428571428
+   AD6: =INDIRECT(ADDRESS(COLUMN(Z1)-4,ROW(Z1)+5))  => 6.469444444444445
+   AE6: =INDIRECT(ADDRESS(COLUMN(AA1)-4,ROW(AA1)+5))  => 4.770833333333334
+   AF6: =INDIRECT(ADDRESS(COLUMN(AB1)-4,ROW(AB1)+5))  => 9.780555555555557
+   AG6: =INDIRECT(ADDRESS(COLUMN(AC1)-4,ROW(AC1)+5))  => 8.666666666666668
+   AH6: =INDIRECT(ADDRESS(COLUMN(AD1)-4,ROW(AD1)+5))  => 4.1923076923076925
+   AI6: =INDIRECT(ADDRESS(COLUMN(AE1)-4,ROW(AE1)+5))  => 2.8653846153846154
+   AJ6: =INDIRECT(ADDRESS(COLUMN(AF1)-4,ROW(AF1)+5))  => 3.388461538461538
+   AK6: =INDIRECT(ADDRESS(COLUMN(AG1)-4,ROW(AG1)+5))  => 3.7989010989010987
+   AL6: =INDIRECT(ADDRESS(COLUMN(AH1)-4,ROW(AH1)+5))  => 3.651098901098901
+   AM6: =INDIRECT(ADDRESS(COLUMN(AI1)-4,ROW(AI1)+5))  => 2.0714285714285716
+   AN6: =INDIRECT(ADDRESS(COLUMN(AJ1)-4,ROW(AJ1)+5))  => 6.942040598290598
+   AO6: =INDIRECT(ADDRESS(COLUMN(AK1)-4,ROW(AK1)+5))  => 0.5
+   AP6: =INDIRECT(ADDRESS(COLUMN(AL1)-4,ROW(AL1)+5))  => 0.2
+   AQ6: =INDIRECT(ADDRESS(COLUMN(AM1)-4,ROW(AM1)+5))  => 1.287037037037037
+   AR6: =INDIRECT(ADDRESS(COLUMN(AN1)-4,ROW(AN1)+5))  => 1.9365079365079365
+   AS6: =INDIRECT(ADDRESS(COLUMN(AO1)-4,ROW(AO1)+5))  => 2.791666666666667
+   AT6: =INDIRECT(ADDRESS(COLUMN(AP1)-4,ROW(AP1)+5))  => 8.759814814814815
+   AU6: =INDIRECT(ADDRESS(COLUMN(AQ1)-4,ROW(AQ1)+5))  => 5.64935064935065
+   AV6: =INDIRECT(ADDRESS(COLUMN(AR1)-4,ROW(AR1)+5))  => 3.4
+   AW6: =INDIRECT(ADDRESS(COLUMN(AS1)-4,ROW(AS1)+5))  => 1.1111111111111112
+   AX6: =INDIRECT(ADDRESS(COLUMN(AT1)-4,ROW(AT1)+5))  => 3.0476190476190474
+   AY6: =INDIRECT(ADDRESS(COLUMN(AU1)-4,ROW(AU1)+5))  => 3.2
+   AZ6: =INDIRECT(ADDRESS(COLUMN(AV1)-4,ROW(AV1)+5))  => 3.7555555555555555
+   BA6: =INDIRECT(ADDRESS(COLUMN(AW1)-4,ROW(AW1)+5))  => 0.08333333333333333
+   BB6: =INDIRECT(ADDRESS(COLUMN(AX1)-4,ROW(AX1)+5))  => 2.0416666666666665
+   BC6: =INDIRECT(ADDRESS(COLUMN(AY1)-4,ROW(AY1)+5))  => 1.6333333333333333
+   BD6: =INDIRECT(ADDRESS(COLUMN(AZ1)-4,ROW(AZ1)+5))  => 11.923076923076923
+   BE6: =INDIRECT(ADDRESS(COLUMN(BA1)-4,ROW(BA1)+5))  => 5.33931623931624
+   BF6: =INDIRECT(ADDRESS(COLUMN(BB1)-4,ROW(BB1)+5))  => 2.271978021978022
+   BG6: =INDIRECT(ADDRESS(COLUMN(BC1)-4,ROW(BC1)+5))  => 2.808888888888889
+   BH6: =INDIRECT(ADDRESS(COLUMN(BD1)-4,ROW(BD1)+5))  => 1.9916666666666667
+   BI6: =INDIRECT(ADDRESS(COLUMN(BE1)-4,ROW(BE1)+5))  => 2.5720695970695973
+   BJ6: =INDIRECT(ADDRESS(COLUMN(BF1)-4,ROW(BF1)+5))  => 5.592307692307692
+   BK6: =INDIRECT(ADDRESS(COLUMN(BG1)-4,ROW(BG1)+5))  => 5.569544740973313
+   BL6: =INDIRECT(ADDRESS(COLUMN(BH1)-4,ROW(BH1)+5))  => 1.3518518518518516
+   BM6: =INDIRECT(ADDRESS(COLUMN(BI1)-4,ROW(BI1)+5))  => 1.4296296296296296
+   BN6: =INDIRECT(ADDRESS(COLUMN(BJ1)-4,ROW(BJ1)+5))  => 2.2083333333333335
+   BO6: =INDIRECT(ADDRESS(COLUMN(BK1)-4,ROW(BK1)+5))  => 1.1133333333333333
+   BP6: =INDIRECT(ADDRESS(COLUMN(BL1)-4,ROW(BL1)+5))  => 5.019243338360986
+   BQ6: =INDIRECT(ADDRESS(COLUMN(BM1)-4,ROW(BM1)+5))  => 1.3583333333333332
+   BR6: =INDIRECT(ADDRESS(COLUMN(BN1)-4,ROW(BN1)+5))  => 1.6749999999999998
+   BS6: =INDIRECT(ADDRESS(COLUMN(BO1)-4,ROW(BO1)+5))  => 2.15625
+   BT6: =INDIRECT(ADDRESS(COLUMN(BP1)-4,ROW(BP1)+5))  => 3.3562130177514793
+   BU6: =INDIRECT(ADDRESS(COLUMN(BQ1)-4,ROW(BQ1)+5))  => 0.4166666666666667
+   BV6: =INDIRECT(ADDRESS(COLUMN(BR1)-4,ROW(BR1)+5))  => 0.2916666666666667
+   BW6: =INDIRECT(ADDRESS(COLUMN(BS1)-4,ROW(BS1)+5))  => 0
+   BX6: =INDIRECT(ADDRESS(COLUMN(BT1)-4,ROW(BT1)+5))  => 2.2
+   BY6: =INDIRECT(ADDRESS(COLUMN(BU1)-4,ROW(BU1)+5))  => 0
+   BZ6: =INDIRECT(ADDRESS(COLUMN(BV1)-4,ROW(BV1)+5))  => 0.18518518518518517
+   CA6: =INDIRECT(ADDRESS(COLUMN(BW1)-4,ROW(BW1)+5))  => 0
+   CB6: =INDIRECT(ADDRESS(COLUMN(BX1)-4,ROW(BX1)+5))  => 0
+   CC6: =INDIRECT(ADDRESS(COLUMN(BY1)-4,ROW(BY1)+5))  => 0
+   CD6: =INDIRECT(ADDRESS(COLUMN(BZ1)-4,ROW(BZ1)+5))  => 0.18181818181818182
+   CE6: =INDIRECT(ADDRESS(COLUMN(CA1)-4,ROW(CA1)+5))  => 0
+   CF6: =INDIRECT(ADDRESS(COLUMN(CB1)-4,ROW(CB1)+5))  => 0.05952380952380952
+   CG6: =INDIRECT(ADDRESS(COLUMN(CC1)-4,ROW(CC1)+5))  => 2.6997198879551823
+   CH6: =INDIRECT(ADDRESS(COLUMN(CD1)-4,ROW(CD1)+5))  => 2.875
+   CI6: =INDIRECT(ADDRESS(COLUMN(CE1)-4,ROW(CE1)+5))  => 2.3631481481481478
+   CJ6: =INDIRECT(ADDRESS(COLUMN(CF1)-4,ROW(CF1)+5))  => 0.375
+   CK6: =INDIRECT(ADDRESS(COLUMN(CG1)-4,ROW(CG1)+5))  => 0.48000000000000004
+   CL6: =INDIRECT(ADDRESS(COLUMN(CH1)-4,ROW(CH1)+5))  => 0.6919642857142857
+[row 7]
+   A7: 6
+   B7: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A7,'Controle de Reposição'!$P:$P)  => 551
+   C7: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A7,'Controle de Reposição'!$AA:$AA)  => -28
+   D7: =IFERROR($C7/$B7,0)  => -0.050816696914700546
+   E7: 4
+   F7: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A7,'Controle de Reposição'!$O:$O),0)  => 1.8551136363636362
+   G7: =F7/E7  => 0.46377840909090906
+   I7: 'Porcentagem utilizada/Pallet'
+   J7: =INDIRECT(ADDRESS(COLUMN(G1)-5,ROW(G1)+6))  => 0
+   K7: =INDIRECT(ADDRESS(COLUMN(H1)-5,ROW(H1)+6))  => 0.020833333333333332
+   L7: =INDIRECT(ADDRESS(COLUMN(I1)-5,ROW(I1)+6))  => 0
+   M7: =INDIRECT(ADDRESS(COLUMN(J1)-5,ROW(J1)+6))  => 0
+   N7: =INDIRECT(ADDRESS(COLUMN(K1)-5,ROW(K1)+6))  => 0
+   O7: =INDIRECT(ADDRESS(COLUMN(L1)-5,ROW(L1)+6))  => 0.46377840909090906
+   P7: =INDIRECT(ADDRESS(COLUMN(M1)-5,ROW(M1)+6))  => 1.4822916666666666
+   Q7: =INDIRECT(ADDRESS(COLUMN(N1)-5,ROW(N1)+6))  => 0.9184981684981686
+   R7: =INDIRECT(ADDRESS(COLUMN(O1)-5,ROW(O1)+6))  => 0.8341991341991342
+   S7: =INDIRECT(ADDRESS(COLUMN(P1)-5,ROW(P1)+6))  => 1.081168831168831
+   T7: =INDIRECT(ADDRESS(COLUMN(Q1)-5,ROW(Q1)+6))  => 1.3073539886039884
+   U7: =INDIRECT(ADDRESS(COLUMN(R1)-5,ROW(R1)+6))  => 1.2618253968253967
+   V7: =INDIRECT(ADDRESS(COLUMN(S1)-5,ROW(S1)+6))  => 1.7411363636363635
+   W7: =INDIRECT(ADDRESS(COLUMN(T1)-5,ROW(T1)+6))  => 1.540503246753247
+   X7: =INDIRECT(ADDRESS(COLUMN(U1)-5,ROW(U1)+6))  => 1.3723958333333335
+   Y7: =INDIRECT(ADDRESS(COLUMN(V1)-5,ROW(V1)+6))  => 1.7994791666666665
+   Z7: =INDIRECT(ADDRESS(COLUMN(W1)-5,ROW(W1)+6))  => 0.6333333333333333
+   AA7: =INDIRECT(ADDRESS(COLUMN(X1)-5,ROW(X1)+6))  => 1.025
+   AB7: =INDIRECT(ADDRESS(COLUMN(Y1)-5,ROW(Y1)+6))  => 4.0679065499717675
+   AC7: =INDIRECT(ADDRESS(COLUMN(Z1)-5,ROW(Z1)+6))  => 0.6707142857142856
+   AD7: =INDIRECT(ADDRESS(COLUMN(AA1)-5,ROW(AA1)+6))  => 1.6173611111111112
+   AE7: =INDIRECT(ADDRESS(COLUMN(AB1)-5,ROW(AB1)+6))  => 1.1927083333333335
+   AF7: =INDIRECT(ADDRESS(COLUMN(AC1)-5,ROW(AC1)+6))  => 2.445138888888889
+   AG7: =INDIRECT(ADDRESS(COLUMN(AD1)-5,ROW(AD1)+6))  => 2.166666666666667
+   AH7: =INDIRECT(ADDRESS(COLUMN(AE1)-5,ROW(AE1)+6))  => 1.0480769230769231
+   AI7: =INDIRECT(ADDRESS(COLUMN(AF1)-5,ROW(AF1)+6))  => 0.7163461538461539
+   AJ7: =INDIRECT(ADDRESS(COLUMN(AG1)-5,ROW(AG1)+6))  => 0.6776923076923076
+   AK7: =INDIRECT(ADDRESS(COLUMN(AH1)-5,ROW(AH1)+6))  => 0.7597802197802197
+   AL7: =INDIRECT(ADDRESS(COLUMN(AI1)-5,ROW(AI1)+6))  => 0.7302197802197802
+   AM7: =INDIRECT(ADDRESS(COLUMN(AJ1)-5,ROW(AJ1)+6))  => 0.4142857142857143
+   AN7: =INDIRECT(ADDRESS(COLUMN(AK1)-5,ROW(AK1)+6))  => 1.3884081196581195
+   AO7: =INDIRECT(ADDRESS(COLUMN(AL1)-5,ROW(AL1)+6))  => 0.1
+   AP7: =INDIRECT(ADDRESS(COLUMN(AM1)-5,ROW(AM1)+6))  => 0.04
+   AQ7: =INDIRECT(ADDRESS(COLUMN(AN1)-5,ROW(AN1)+6))  => 0.2574074074074074
+   AR7: =INDIRECT(ADDRESS(COLUMN(AO1)-5,ROW(AO1)+6))  => 0.48412698412698413
+   AS7: =INDIRECT(ADDRESS(COLUMN(AP1)-5,ROW(AP1)+6))  => 0.6979166666666667
+   AT7: =INDIRECT(ADDRESS(COLUMN(AQ1)-5,ROW(AQ1)+6))  => 1.751962962962963
+   AU7: =INDIRECT(ADDRESS(COLUMN(AR1)-5,ROW(AR1)+6))  => 1.12987012987013
+   AV7: =INDIRECT(ADDRESS(COLUMN(AS1)-5,ROW(AS1)+6))  => 0.85
+   AW7: =INDIRECT(ADDRESS(COLUMN(AT1)-5,ROW(AT1)+6))  => 0.2777777777777778
+   AX7: =INDIRECT(ADDRESS(COLUMN(AU1)-5,ROW(AU1)+6))  => 0.7619047619047619
+   AY7: =INDIRECT(ADDRESS(COLUMN(AV1)-5,ROW(AV1)+6))  => 0.8
+   AZ7: =INDIRECT(ADDRESS(COLUMN(AW1)-5,ROW(AW1)+6))  => 0.9388888888888889
+   BA7: =INDIRECT(ADDRESS(COLUMN(AX1)-5,ROW(AX1)+6))  => 0.020833333333333332
+   BB7: =INDIRECT(ADDRESS(COLUMN(AY1)-5,ROW(AY1)+6))  => 0.5104166666666666
+   BC7: =INDIRECT(ADDRESS(COLUMN(AZ1)-5,ROW(AZ1)+6))  => 0.4083333333333333
+   BD7: =INDIRECT(ADDRESS(COLUMN(BA1)-5,ROW(BA1)+6))  => 2.980769230769231
+   BE7: =INDIRECT(ADDRESS(COLUMN(BB1)-5,ROW(BB1)+6))  => 1.33482905982906
+   BF7: =INDIRECT(ADDRESS(COLUMN(BC1)-5,ROW(BC1)+6))  => 0.5679945054945055
+   BG7: =INDIRECT(ADDRESS(COLUMN(BD1)-5,ROW(BD1)+6))  => 0.5617777777777778
+   BH7: =INDIRECT(ADDRESS(COLUMN(BE1)-5,ROW(BE1)+6))  => 0.3983333333333333
+   BI7: =INDIRECT(ADDRESS(COLUMN(BF1)-5,ROW(BF1)+6))  => 0.5144139194139195
+   BJ7: =INDIRECT(ADDRESS(COLUMN(BG1)-5,ROW(BG1)+6))  => 1.1184615384615384
+   BK7: =INDIRECT(ADDRESS(COLUMN(BH1)-5,ROW(BH1)+6))  => 1.1139089481946627
+   BL7: =INDIRECT(ADDRESS(COLUMN(BI1)-5,ROW(BI1)+6))  => 0.2703703703703703
+   BM7: =INDIRECT(ADDRESS(COLUMN(BJ1)-5,ROW(BJ1)+6))  => 0.2859259259259259
+   BN7: =INDIRECT(ADDRESS(COLUMN(BK1)-5,ROW(BK1)+6))  => 0.4416666666666667
+   BO7: =INDIRECT(ADDRESS(COLUMN(BL1)-5,ROW(BL1)+6))  => 0.22266666666666665
+   BP7: =INDIRECT(ADDRESS(COLUMN(BM1)-5,ROW(BM1)+6))  => 1.0038486676721972
+   BQ7: =INDIRECT(ADDRESS(COLUMN(BN1)-5,ROW(BN1)+6))  => 0.3395833333333333
+   BR7: =INDIRECT(ADDRESS(COLUMN(BO1)-5,ROW(BO1)+6))  => 0.33499999999999996
+   BS7: =INDIRECT(ADDRESS(COLUMN(BP1)-5,ROW(BP1)+6))  => 0.43125
+   BT7: =INDIRECT(ADDRESS(COLUMN(BQ1)-5,ROW(BQ1)+6))  => 0.6712426035502959
+   BU7: =INDIRECT(ADDRESS(COLUMN(BR1)-5,ROW(BR1)+6))  => 0.08333333333333334
+   BV7: =INDIRECT(ADDRESS(COLUMN(BS1)-5,ROW(BS1)+6))  => 0.058333333333333334
+   BW7: =INDIRECT(ADDRESS(COLUMN(BT1)-5,ROW(BT1)+6))  => 0
+   BX7: =INDIRECT(ADDRESS(COLUMN(BU1)-5,ROW(BU1)+6))  => 0.55
+   BY7: =INDIRECT(ADDRESS(COLUMN(BV1)-5,ROW(BV1)+6))  => 0
+   BZ7: =INDIRECT(ADDRESS(COLUMN(BW1)-5,ROW(BW1)+6))  => 0.046296296296296294
+   CA7: =INDIRECT(ADDRESS(COLUMN(BX1)-5,ROW(BX1)+6))  => 0
+   CB7: =INDIRECT(ADDRESS(COLUMN(BY1)-5,ROW(BY1)+6))  => 0
+   CC7: =INDIRECT(ADDRESS(COLUMN(BZ1)-5,ROW(BZ1)+6))  => 0
+   CD7: =INDIRECT(ADDRESS(COLUMN(CA1)-5,ROW(CA1)+6))  => 0.045454545454545456
+   CE7: =INDIRECT(ADDRESS(COLUMN(CB1)-5,ROW(CB1)+6))  => 0
+   CF7: =INDIRECT(ADDRESS(COLUMN(CC1)-5,ROW(CC1)+6))  => 0.01488095238095238
+   CG7: =INDIRECT(ADDRESS(COLUMN(CD1)-5,ROW(CD1)+6))  => 0.6749299719887956
+   CH7: =INDIRECT(ADDRESS(COLUMN(CE1)-5,ROW(CE1)+6))  => 0.71875
+   CI7: =INDIRECT(ADDRESS(COLUMN(CF1)-5,ROW(CF1)+6))  => 0.5907870370370369
+   CJ7: =INDIRECT(ADDRESS(COLUMN(CG1)-5,ROW(CG1)+6))  => 0.09375
+   CK7: =INDIRECT(ADDRESS(COLUMN(CH1)-5,ROW(CH1)+6))  => 0.12000000000000001
+   CL7: =INDIRECT(ADDRESS(COLUMN(CI1)-5,ROW(CI1)+6))  => 0.17299107142857142
+[row 8]
+   A8: 7
+   B8: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A8,'Controle de Reposição'!$P:$P)  => 527
+   C8: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A8,'Controle de Reposição'!$AA:$AA)  => 187
+   D8: =IFERROR($C8/$B8,0)  => 0.3548387096774194
+   E8: 4
+   F8: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A8,'Controle de Reposição'!$O:$O),0)  => 5.929166666666666
+   G8: =F8/E8  => 1.4822916666666666
+[row 9]
+   A9: 8
+   B9: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A9,'Controle de Reposição'!$P:$P)  => 562
+   C9: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A9,'Controle de Reposição'!$AA:$AA)  => 93
+   D9: =IFERROR($C9/$B9,0)  => 0.16548042704626334
+   E9: 4
+   F9: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A9,'Controle de Reposição'!$O:$O),0)  => 3.6739926739926743
+   G9: =F9/E9  => 0.9184981684981686
+[row 10]
+   A10: 9
+   B10: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A10,'Controle de Reposição'!$P:$P)  => 3881
+   C10: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A10,'Controle de Reposição'!$AA:$AA)  => -165
+   D10: =IFERROR($C10/$B10,0)  => -0.042514815769131666
+   E10: 5
+   F10: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A10,'Controle de Reposição'!$O:$O),0)  => 4.170995670995671
+   G10: =F10/E10  => 0.8341991341991342
+[row 11]
+   A11: 10
+   B11: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A11,'Controle de Reposição'!$P:$P)  => 3881
+   C11: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A11,'Controle de Reposição'!$AA:$AA)  => 98
+   D11: =IFERROR($C11/$B11,0)  => 0.02525122391136305
+   E11: 5
+   F11: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A11,'Controle de Reposição'!$O:$O),0)  => 5.4058441558441555
+   G11: =F11/E11  => 1.081168831168831
+[row 12]
+   A12: 11
+   B12: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A12,'Controle de Reposição'!$P:$P)  => 8946
+   C12: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A12,'Controle de Reposição'!$AA:$AA)  => 542
+   D12: =IFERROR($C12/$B12,0)  => 0.06058573664207467
+   E12: 5
+   F12: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A12,'Controle de Reposição'!$O:$O),0)  => 6.536769943019943
+   G12: =F12/E12  => 1.3073539886039884
+[row 13]
+   A13: 12
+   B13: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A13,'Controle de Reposição'!$P:$P)  => 9022
+   C13: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A13,'Controle de Reposição'!$AA:$AA)  => 317
+   D13: =IFERROR($C13/$B13,0)  => 0.03513633340722678
+   E13: 5
+   F13: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A13,'Controle de Reposição'!$O:$O),0)  => 6.3091269841269835
+   G13: =F13/E13  => 1.2618253968253967
+[row 14]
+   A14: 13
+   B14: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A14,'Controle de Reposição'!$P:$P)  => 1983
+   C14: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A14,'Controle de Reposição'!$AA:$AA)  => 277
+   D14: =IFERROR($C14/$B14,0)  => 0.13968734241048916
+   E14: 5
+   F14: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A14,'Controle de Reposição'!$O:$O),0)  => 8.705681818181818
+   G14: =F14/E14  => 1.7411363636363635
+[row 15]
+   A15: 14
+   B15: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A15,'Controle de Reposição'!$P:$P)  => 1778
+   C15: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A15,'Controle de Reposição'!$AA:$AA)  => 173
+   D15: =IFERROR($C15/$B15,0)  => 0.09730033745781777
+   E15: 5
+   F15: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A15,'Controle de Reposição'!$O:$O),0)  => 7.702516233766234
+   G15: =F15/E15  => 1.540503246753247
+[row 16]
+   A16: 15
+   B16: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A16,'Controle de Reposição'!$P:$P)  => 756
+   C16: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A16,'Controle de Reposição'!$AA:$AA)  => 152
+   D16: =IFERROR($C16/$B16,0)  => 0.20105820105820105
+   E16: 4
+   F16: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A16,'Controle de Reposição'!$O:$O),0)  => 5.489583333333334
+   G16: =F16/E16  => 1.3723958333333335
+[row 17]
+   A17: 16
+   B17: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A17,'Controle de Reposição'!$P:$P)  => 1230
+   C17: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A17,'Controle de Reposição'!$AA:$AA)  => 73
+   D17: =IFERROR($C17/$B17,0)  => 0.05934959349593496
+   E17: 4
+   F17: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A17,'Controle de Reposição'!$O:$O),0)  => 7.197916666666666
+   G17: =F17/E17  => 1.7994791666666665
+[row 18]
+   A18: 17
+   B18: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A18,'Controle de Reposição'!$P:$P)  => 125
+   C18: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A18,'Controle de Reposição'!$AA:$AA)  => 28
+   D18: =IFERROR($C18/$B18,0)  => 0.224
+   E18: 4
+   F18: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A18,'Controle de Reposição'!$O:$O),0)  => 2.533333333333333
+   G18: =F18/E18  => 0.6333333333333333
+[row 19]
+   A19: 18
+   B19: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A19,'Controle de Reposição'!$P:$P)  => 280
+   C19: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A19,'Controle de Reposição'!$AA:$AA)  => 71
+   D19: =IFERROR($C19/$B19,0)  => 0.25357142857142856
+   E19: 4
+   F19: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A19,'Controle de Reposição'!$O:$O),0)  => 4.1
+   G19: =F19/E19  => 1.025
+[row 20]
+   A20: 19
+   B20: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A20,'Controle de Reposição'!$P:$P)  => 8228
+   C20: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A20,'Controle de Reposição'!$AA:$AA)  => 350
+   D20: =IFERROR($C20/$B20,0)  => 0.0425376762275158
+   E20: 5
+   F20: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A20,'Controle de Reposição'!$O:$O),0)  => 20.339532749858837
+   G20: =F20/E20  => 4.0679065499717675
+[row 21]
+   A21: 20
+   B21: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A21,'Controle de Reposição'!$P:$P)  => 6864
+   C21: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A21,'Controle de Reposição'!$AA:$AA)  => 28
+   D21: =IFERROR($C21/$B21,0)  => 0.004079254079254079
+   E21: 5
+   F21: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A21,'Controle de Reposição'!$O:$O),0)  => 3.353571428571428
+   G21: =F21/E21  => 0.6707142857142856
+[row 22]
+   A22: 21
+   B22: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A22,'Controle de Reposição'!$P:$P)  => 892
+   C22: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A22,'Controle de Reposição'!$AA:$AA)  => 256
+   D22: =IFERROR($C22/$B22,0)  => 0.28699551569506726
+   E22: 4
+   F22: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A22,'Controle de Reposição'!$O:$O),0)  => 6.469444444444445
+   G22: =F22/E22  => 1.6173611111111112
+[row 23]
+   A23: 22
+   B23: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A23,'Controle de Reposição'!$P:$P)  => 730
+   C23: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A23,'Controle de Reposição'!$AA:$AA)  => 81
+   D23: =IFERROR($C23/$B23,0)  => 0.11095890410958904
+   E23: 4
+   F23: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A23,'Controle de Reposição'!$O:$O),0)  => 4.770833333333334
+   G23: =F23/E23  => 1.1927083333333335
+[row 24]
+   A24: 23
+   B24: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A24,'Controle de Reposição'!$P:$P)  => 554
+   C24: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A24,'Controle de Reposição'!$AA:$AA)  => 654
+   D24: =IFERROR($C24/$B24,0)  => 1.1805054151624548
+   E24: 4
+   F24: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A24,'Controle de Reposição'!$O:$O),0)  => 9.780555555555557
+   G24: =F24/E24  => 2.445138888888889
+[row 25]
+   A25: 24
+   B25: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A25,'Controle de Reposição'!$P:$P)  => 96
+   C25: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A25,'Controle de Reposição'!$AA:$AA)  => 184
+   D25: =IFERROR($C25/$B25,0)  => 1.9166666666666667
+   E25: 4
+   F25: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A25,'Controle de Reposição'!$O:$O),0)  => 8.666666666666668
+   G25: =F25/E25  => 2.166666666666667
+[row 26]
+   A26: 25
+   B26: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A26,'Controle de Reposição'!$P:$P)  => 320
+   C26: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A26,'Controle de Reposição'!$AA:$AA)  => -9
+   D26: =IFERROR($C26/$B26,0)  => -0.028125
+   E26: 4
+   F26: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A26,'Controle de Reposição'!$O:$O),0)  => 4.1923076923076925
+   G26: =F26/E26  => 1.0480769230769231
+[row 27]
+   A27: 26
+   B27: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A27,'Controle de Reposição'!$P:$P)  => 308
+   C27: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A27,'Controle de Reposição'!$AA:$AA)  => 55
+   D27: =IFERROR($C27/$B27,0)  => 0.17857142857142858
+   E27: 4
+   F27: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A27,'Controle de Reposição'!$O:$O),0)  => 2.8653846153846154
+   G27: =F27/E27  => 0.7163461538461539
+[row 28]
+   A28: 27
+   B28: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A28,'Controle de Reposição'!$P:$P)  => 1376
+   C28: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A28,'Controle de Reposição'!$AA:$AA)  => 39
+   D28: =IFERROR($C28/$B28,0)  => 0.028343023255813952
+   E28: 5
+   F28: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A28,'Controle de Reposição'!$O:$O),0)  => 3.388461538461538
+   G28: =F28/E28  => 0.6776923076923076
+[row 29]
+   A29: 28
+   B29: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A29,'Controle de Reposição'!$P:$P)  => 937
+   C29: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A29,'Controle de Reposição'!$AA:$AA)  => 71
+   D29: =IFERROR($C29/$B29,0)  => 0.07577374599786553
+   E29: 5
+   F29: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A29,'Controle de Reposição'!$O:$O),0)  => 3.7989010989010987
+   G29: =F29/E29  => 0.7597802197802197
+[row 30]
+   A30: 29
+   B30: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A30,'Controle de Reposição'!$P:$P)  => 2116
+   C30: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A30,'Controle de Reposição'!$AA:$AA)  => -44
+   D30: =IFERROR($C30/$B30,0)  => -0.020793950850661626
+   E30: 5
+   F30: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A30,'Controle de Reposição'!$O:$O),0)  => 3.651098901098901
+   G30: =F30/E30  => 0.7302197802197802
+[row 31]
+   A31: 30
+   B31: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A31,'Controle de Reposição'!$P:$P)  => 2095
+   C31: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A31,'Controle de Reposição'!$AA:$AA)  => 18
+   D31: =IFERROR($C31/$B31,0)  => 0.008591885441527447
+   E31: 5
+   F31: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A31,'Controle de Reposição'!$O:$O),0)  => 2.0714285714285716
+   G31: =F31/E31  => 0.4142857142857143
+[row 32]
+   A32: 31
+   B32: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A32,'Controle de Reposição'!$P:$P)  => 1606
+   C32: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A32,'Controle de Reposição'!$AA:$AA)  => 326
+   D32: =IFERROR($C32/$B32,0)  => 0.20298879202988793
+   E32: 5
+   F32: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A32,'Controle de Reposição'!$O:$O),0)  => 6.942040598290598
+   G32: =F32/E32  => 1.3884081196581195
+[row 33]
+   A33: 32
+   B33: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A33,'Controle de Reposição'!$P:$P)  => 975
+   C33: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A33,'Controle de Reposição'!$AA:$AA)  => 7
+   D33: =IFERROR($C33/$B33,0)  => 0.0071794871794871795
+   E33: 5
+   F33: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A33,'Controle de Reposição'!$O:$O),0)  => 0.5
+   G33: =F33/E33  => 0.1
+[row 34]
+   A34: 33
+   B34: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A34,'Controle de Reposição'!$P:$P)  => 2298
+   C34: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A34,'Controle de Reposição'!$AA:$AA)  => -2
+   D34: =IFERROR($C34/$B34,0)  => -0.0008703220191470844
+   E34: 5
+   F34: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A34,'Controle de Reposição'!$O:$O),0)  => 0.2
+   G34: =F34/E34  => 0.04
+[row 35]
+   A35: 34
+   B35: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A35,'Controle de Reposição'!$P:$P)  => 4247
+   C35: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A35,'Controle de Reposição'!$AA:$AA)  => 32
+   D35: =IFERROR($C35/$B35,0)  => 0.007534730397927949
+   E35: 5
+   F35: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A35,'Controle de Reposição'!$O:$O),0)  => 1.287037037037037
+   G35: =F35/E35  => 0.2574074074074074
+[row 36]
+   A36: 35
+   B36: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A36,'Controle de Reposição'!$P:$P)  => 613
+   C36: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A36,'Controle de Reposição'!$AA:$AA)  => 48
+   D36: =IFERROR($C36/$B36,0)  => 0.07830342577487764
+   E36: 4
+   F36: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A36,'Controle de Reposição'!$O:$O),0)  => 1.9365079365079365
+   G36: =F36/E36  => 0.48412698412698413
+[row 37]
+   A37: 36
+   B37: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A37,'Controle de Reposição'!$P:$P)  => 1404
+   C37: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A37,'Controle de Reposição'!$AA:$AA)  => 96
+   D37: =IFERROR($C37/$B37,0)  => 0.06837606837606838
+   E37: 4
+   F37: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A37,'Controle de Reposição'!$O:$O),0)  => 2.791666666666667
+   G37: =F37/E37  => 0.6979166666666667
+[row 38]
+   A38: 37
+   B38: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A38,'Controle de Reposição'!$P:$P)  => 612
+   C38: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A38,'Controle de Reposição'!$AA:$AA)  => 60
+   D38: =IFERROR($C38/$B38,0)  => 0.09803921568627451
+   E38: 5
+   F38: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A38,'Controle de Reposição'!$O:$O),0)  => 8.759814814814815
+   G38: =F38/E38  => 1.751962962962963
+[row 39]
+   A39: 38
+   B39: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A39,'Controle de Reposição'!$P:$P)  => 765
+   C39: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A39,'Controle de Reposição'!$AA:$AA)  => -61
+   D39: =IFERROR($C39/$B39,0)  => -0.07973856209150326
+   E39: 5
+   F39: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A39,'Controle de Reposição'!$O:$O),0)  => 5.64935064935065
+   G39: =F39/E39  => 1.12987012987013
+[row 40]
+   A40: 39
+   B40: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A40,'Controle de Reposição'!$P:$P)  => 294
+   C40: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A40,'Controle de Reposição'!$AA:$AA)  => 98
+   D40: =IFERROR($C40/$B40,0)  => 0.3333333333333333
+   E40: 4
+   F40: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A40,'Controle de Reposição'!$O:$O),0)  => 3.4
+   G40: =F40/E40  => 0.85
+[row 41]
+   A41: 40
+   B41: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A41,'Controle de Reposição'!$P:$P)  => 378
+   C41: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A41,'Controle de Reposição'!$AA:$AA)  => 8
+   D41: =IFERROR($C41/$B41,0)  => 0.021164021164021163
+   E41: 4
+   F41: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A41,'Controle de Reposição'!$O:$O),0)  => 1.1111111111111112
+   G41: =F41/E41  => 0.2777777777777778
+[row 42]
+   A42: 41
+   B42: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A42,'Controle de Reposição'!$P:$P)  => 265
+   C42: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A42,'Controle de Reposição'!$AA:$AA)  => 41
+   D42: =IFERROR($C42/$B42,0)  => 0.15471698113207547
+   E42: 4
+   F42: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A42,'Controle de Reposição'!$O:$O),0)  => 3.0476190476190474
+   G42: =F42/E42  => 0.7619047619047619
+[row 43]
+   A43: 42
+   B43: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A43,'Controle de Reposição'!$P:$P)  => 200
+   C43: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A43,'Controle de Reposição'!$AA:$AA)  => 76
+   D43: =IFERROR($C43/$B43,0)  => 0.38
+   E43: 4
+   F43: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A43,'Controle de Reposição'!$O:$O),0)  => 3.2
+   G43: =F43/E43  => 0.8
+[row 44]
+   A44: 43
+   B44: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A44,'Controle de Reposição'!$P:$P)  => 282
+   C44: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A44,'Controle de Reposição'!$AA:$AA)  => 172
+   D44: =IFERROR($C44/$B44,0)  => 0.6099290780141844
+   E44: 4
+   F44: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A44,'Controle de Reposição'!$O:$O),0)  => 3.7555555555555555
+   G44: =F44/E44  => 0.9388888888888889
+[row 45]
+   A45: 44
+   B45: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A45,'Controle de Reposição'!$P:$P)  => 282
+   C45: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A45,'Controle de Reposição'!$AA:$AA)  => 1
+   D45: =IFERROR($C45/$B45,0)  => 0.0035460992907801418
+   E45: 4
+   F45: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A45,'Controle de Reposição'!$O:$O),0)  => 0.08333333333333333
+   G45: =F45/E45  => 0.020833333333333332
+[row 46]
+   A46: 45
+   B46: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A46,'Controle de Reposição'!$P:$P)  => 444
+   C46: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A46,'Controle de Reposição'!$AA:$AA)  => 29
+   D46: =IFERROR($C46/$B46,0)  => 0.06531531531531531
+   E46: 4
+   F46: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A46,'Controle de Reposição'!$O:$O),0)  => 2.0416666666666665
+   G46: =F46/E46  => 0.5104166666666666
+[row 47]
+   A47: 46
+   B47: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A47,'Controle de Reposição'!$P:$P)  => 213
+   C47: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A47,'Controle de Reposição'!$AA:$AA)  => -18
+   D47: =IFERROR($C47/$B47,0)  => -0.08450704225352113
+   E47: 4
+   F47: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A47,'Controle de Reposição'!$O:$O),0)  => 1.6333333333333333
+   G47: =F47/E47  => 0.4083333333333333
+[row 48]
+   A48: 47
+   B48: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A48,'Controle de Reposição'!$P:$P)  => 624
+   C48: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A48,'Controle de Reposição'!$AA:$AA)  => 391
+   D48: =IFERROR($C48/$B48,0)  => 0.6266025641025641
+   E48: 4
+   F48: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A48,'Controle de Reposição'!$O:$O),0)  => 11.923076923076923
+   G48: =F48/E48  => 2.980769230769231
+[row 49]
+   A49: 48
+   B49: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A49,'Controle de Reposição'!$P:$P)  => 624
+   C49: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A49,'Controle de Reposição'!$AA:$AA)  => 190
+   D49: =IFERROR($C49/$B49,0)  => 0.30448717948717946
+   E49: 4
+   F49: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A49,'Controle de Reposição'!$O:$O),0)  => 5.33931623931624
+   G49: =F49/E49  => 1.33482905982906
+[row 50]
+   A50: 49
+   B50: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A50,'Controle de Reposição'!$P:$P)  => 1388
+   C50: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A50,'Controle de Reposição'!$AA:$AA)  => 17
+   D50: =IFERROR($C50/$B50,0)  => 0.012247838616714697
+   E50: 4
+   F50: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A50,'Controle de Reposição'!$O:$O),0)  => 2.271978021978022
+   G50: =F50/E50  => 0.5679945054945055
+[row 51]
+   A51: 50
+   B51: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A51,'Controle de Reposição'!$P:$P)  => 1056
+   C51: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A51,'Controle de Reposição'!$AA:$AA)  => 60
+   D51: =IFERROR($C51/$B51,0)  => 0.056818181818181816
+   E51: 5
+   F51: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A51,'Controle de Reposição'!$O:$O),0)  => 2.808888888888889
+   G51: =F51/E51  => 0.5617777777777778
+[row 52]
+   A52: 51
+   B52: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A52,'Controle de Reposição'!$P:$P)  => 2685
+   C52: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A52,'Controle de Reposição'!$AA:$AA)  => 32
+   D52: =IFERROR($C52/$B52,0)  => 0.011918063314711359
+   E52: 5
+   F52: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A52,'Controle de Reposição'!$O:$O),0)  => 1.9916666666666667
+   G52: =F52/E52  => 0.3983333333333333
+[row 53]
+   A53: 52
+   B53: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A53,'Controle de Reposição'!$P:$P)  => 3774
+   C53: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A53,'Controle de Reposição'!$AA:$AA)  => 64
+   D53: =IFERROR($C53/$B53,0)  => 0.01695813460519343
+   E53: 5
+   F53: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A53,'Controle de Reposição'!$O:$O),0)  => 2.5720695970695973
+   G53: =F53/E53  => 0.5144139194139195
+[row 54]
+   A54: 53
+   B54: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A54,'Controle de Reposição'!$P:$P)  => 607
+   C54: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A54,'Controle de Reposição'!$AA:$AA)  => 34
+   D54: =IFERROR($C54/$B54,0)  => 0.05601317957166392
+   E54: 5
+   F54: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A54,'Controle de Reposição'!$O:$O),0)  => 5.592307692307692
+   G54: =F54/E54  => 1.1184615384615384
+[row 55]
+   A55: 54
+   B55: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A55,'Controle de Reposição'!$P:$P)  => 877
+   C55: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A55,'Controle de Reposição'!$AA:$AA)  => 53
+   D55: =IFERROR($C55/$B55,0)  => 0.06043329532497149
+   E55: 5
+   F55: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A55,'Controle de Reposição'!$O:$O),0)  => 5.569544740973313
+   G55: =F55/E55  => 1.1139089481946627
+[row 56]
+   A56: 55
+   B56: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A56,'Controle de Reposição'!$P:$P)  => 4824
+   C56: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A56,'Controle de Reposição'!$AA:$AA)  => 21
+   D56: =IFERROR($C56/$B56,0)  => 0.004353233830845771
+   E56: 5
+   F56: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A56,'Controle de Reposição'!$O:$O),0)  => 1.3518518518518516
+   G56: =F56/E56  => 0.2703703703703703
+[row 57]
+   A57: 56
+   B57: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A57,'Controle de Reposição'!$P:$P)  => 2937
+   C57: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A57,'Controle de Reposição'!$AA:$AA)  => -58
+   D57: =IFERROR($C57/$B57,0)  => -0.01974804221995233
+   E57: 5
+   F57: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A57,'Controle de Reposição'!$O:$O),0)  => 1.4296296296296296
+   G57: =F57/E57  => 0.2859259259259259
+[row 58]
+   A58: 57
+   B58: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A58,'Controle de Reposição'!$P:$P)  => 777
+   C58: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A58,'Controle de Reposição'!$AA:$AA)  => 19
+   D58: =IFERROR($C58/$B58,0)  => 0.02445302445302445
+   E58: 5
+   F58: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A58,'Controle de Reposição'!$O:$O),0)  => 2.2083333333333335
+   G58: =F58/E58  => 0.4416666666666667
+[row 59]
+   A59: 58
+   B59: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A59,'Controle de Reposição'!$P:$P)  => 2357
+   C59: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A59,'Controle de Reposição'!$AA:$AA)  => 33
+   D59: =IFERROR($C59/$B59,0)  => 0.014000848536274925
+   E59: 5
+   F59: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A59,'Controle de Reposição'!$O:$O),0)  => 1.1133333333333333
+   G59: =F59/E59  => 0.22266666666666665
+[row 60]
+   A60: 59
+   B60: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A60,'Controle de Reposição'!$P:$P)  => 2628
+   C60: =SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A60,'Controle de Reposição'!$AA:$AA)  => 96
+   D60: =IFERROR($C60/$B60,0)  => 0.0365296803652968
+   E60: 5
+   F60: =IFERROR(SUMIF('Controle de Reposição'!$F:$F,'Consolidado Posições Projetado'!$A60,'Controle de Reposição'!$O:$O),0)  => 5.019243338360986
+   G60: =F60/E60  => 1.0038486676721972

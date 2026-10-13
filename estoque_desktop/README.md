@@ -1,0 +1,47 @@
+# Gestão de Estoque Desktop
+
+Aplicativo desktop completo para gestão de estoque, derivado da planilha Excel original. Desenvolvido em Python + PySide6 + SQLite, com regras de negócio 100% validadas contra a planilha.
+
+## Características
+- **Interface gráfica completa** (PySide6) com dashboard, CRUD, importação, reposição, normas, posições, giro/ABC, relatórios e backup
+- **Importação segura** (.xlsx/.xlsm) sem execução de macros VBA; prévia + estratégias de conflito + transacional
+- **Regras validadas**: todas as fórmulas reproduzidas e testadas contra valores cacheados (2.932 comparações)
+- **Persistência local**: SQLite em `%LOCALAPPDATA%\EstoqueDesktop\` (não perde dados ao atualizar executável)
+- **Relatórios**: exportação .XLSX/.CSV
+- **Backup automático/manual** via API SQLite
+- **Testes automatizados** (25 testes passando)
+
+## Início rápido (Windows)
+```cmd
+cd estoque_desktop
+pip install -r requirements.txt
+INICIAR_WINDOWS.bat
+```
+
+Na primeira execução, se não encontrar a planilha, use **Importação > Escolher arquivo** e selecione `PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm`.
+
+## Testes
+```cmd
+cd estoque_desktop
+set PYTHONUTF8=1
+python -m pytest tests -q
+```
+
+## Gerar executável (.exe)
+```cmd
+pip install pyinstaller
+pyinstaller estoque.spec
+# saída: dist/GestaoEstoque/GestaoEstoque.exe
+```
+
+## Documentação
+- [MANUAL_USO.md](MANUAL_USO.md) – Guia do usuário
+- [DOCUMENTACAO_TECNICA.md](DOCUMENTACAO_TECNICA.md) – Arquitetura, regras, migrações, testes
+
+## Estrutura
+Ver `DOCUMENTACAO_TECNICA.md` para detalhes completos de camadas, modelos, repositórios, serviços e UI.
+
+## Aviso
+- **Nunca modifique a planilha original**. Sempre trabalhe com cópias.
+- Os cálculos respeitam override manual da coluna T (estoque de segurança) quando digitado sem fórmula.
+- Produtos referenciados apenas em abas auxiliares são criados automaticamente para manter integridade com os totais.
