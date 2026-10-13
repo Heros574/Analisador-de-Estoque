@@ -1,0 +1,187 @@
+"""Importação segura da planilha Excel (.xlsx / .xlsm).
+
+Fluxo em duas etapas: primeiro uma **prévia** (não altera o banco) e só depois
+a aplicação transacional, com escolha explícita da estratégia de conflito.
+Nenhuma macro VBA é executada.
+"""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import (
+    QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QListWidget,
+    QMessageBox, QPushButton, QVBoxLayout,
+)
+
+from gestao_estoque.repositories import historico_repo
+from gestao_estoque.services import import_service
+from gestao_estoque.ui import tema
+from gestao_estoque.ui.contexto import Contexto
+from gestao_estoque.ui.pages.base import PaginaBase
+from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, fmt_num, item, legenda
+
+ESTRATEGIAS_ROTULO = [
+    ("preservar_manual", "Preservar edições manuais (recomendado)"),
+    ("atualizar", "Sobrescrever tudo com a planilha"),
+    ("manter", "Manter cadastros existentes (importar só novos)"),
+]
+
+
+class PaginaImportacao(PaginaBase):
+    titulo_pagina = "Importação"
+    subtitulo_pagina = "Carga da planilha Excel com prévia e controle de conflitos"
+
+    def __init__(self, ctx: Contexto, parent=None):
+        super().__init__(ctx, parent)
+        self._previa = None
+
+        # --- seleção de arquivo ---
+        cartao_arq = Cartao("Arquivo de origem",
+                            "Selecione a planilha .xlsx ou .xlsm (macros não são executadas)")
+        linha = QHBoxLayout()
+        self.caminho = QLabel("Nenhum arquivo selecionado.")
+        self.caminho.setObjectName("SubtituloCartao")
+        self.caminho.setWordWrap(True)
+        btn_abrir = QPushButton("Escolher arquivo…")
+        btn_abrir.clicked.connect(self._escolher)
+        linha.addWidget(self.caminho, 1)
+        linha.addWidget(btn_abrir)
+        cartao_arq.adicionar_layout(linha)
+        self.root.addWidget(cartao_arq)
+
+        # --- prévia ---
+        cartao_prev = Cartao("Prévia da importação",
+                             "Nenhum dado é gravado nesta etapa")
+        self.rotulo_resumo = QLabel("Escolha um arquivo para analisar.")
+        self.rotulo_resumo.setWordWrap(True)
+        cartao_prev.adicionar(self.rotulo_resumo)
+
+        self.lista_avisos = QListWidget()
+        self.lista_avisos.setMaximumHeight(120)
+        cartao_prev.adicionar(self.lista_avisos)
+
+        linha2 = QHBoxLayout()
+        self.combo_estrategia = QComboBox()
+        for _, rotulo in ESTRATEGIAS_ROTULO:
+            self.combo_estrategia.addItem(rotulo)
+        linha2.addWidget(QLabel("Estratégia de conflito:"))
+        linha2.addWidget(self.combo_estrategia, 1)
+        self.btn_analisar = QPushButton("Analisar")
+        self.btn_analisar.clicked.connect(self._analisar)
+        self.btn_importar = QPushButton("Importar agora")
+        self.btn_importar.setObjectName("Primario")
+        self.btn_importar.setEnabled(False)
+        self.btn_importar.clicked.connect(self._importar)
+        linha2.addWidget(self.btn_analisar)
+        linha2.addWidget(self.btn_importar)
+        cartao_prev.adicionar_layout(linha2)
+        self.root.addWidget(cartao_prev)
+
+        # --- histórico ---
+        cartao_hist = Cartao("Histórico de importações")
+        self.tabela = TabelaOrdenavel(
+            ["Data", "Arquivo", "Novos", "Atualizados", "Mantidos", "Inválidos", "Resumo"])
+        cartao_hist.adicionar(self.tabela)
+        self.root.addWidget(cartao_hist, 1)
+
+    # ------------------------------------------------------------------
+    def _escolher(self) -> None:
+        caminho, _ = QFileDialog.getOpenFileName(
+            self, "Selecionar planilha", "", "Planilhas Excel (*.xlsx *.xlsm)")
+        if caminho:
+            self.caminho.setText(caminho)
+            self._previa = None
+            self.btn_importar.setEnabled(False)
+            self._analisar()
+
+    def _analisar(self) -> None:
+        caminho = self.caminho.text()
+        if not caminho or caminho.startswith("Nenhum"):
+            QMessageBox.information(self, "Importação", "Escolha um arquivo primeiro.")
+            return
+        QGuiApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            previa = import_service.analisar(caminho, self.ctx.conn)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        self._previa = previa
+
+        if previa.problemas:
+            self.rotulo_resumo.setText(
+                "<b>Não foi possível validar a planilha.</b><br>" +
+                "<br>".join(previa.problemas))
+            self.lista_avisos.clear()
+            for p in previa.problemas:
+                self.lista_avisos.addItem("✖  " + p)
+            self.btn_importar.setEnabled(False)
+            return
+
+        self.rotulo_resumo.setText(
+            f"<b>Arquivo:</b> {previa.arquivo}<br>"
+            f"<b>Abas:</b> {', '.join(previa.abas)}<br>"
+            f"<b>Produtos:</b> {previa.total_produtos} na planilha "
+            f"({len(previa.novos)} novos, {len(previa.existentes)} já existentes, "
+            f"{len(previa.duplicados)} duplicados, {len(previa.invalidos)} inválidos)<br>"
+            f"<b>Posições:</b> {previa.total_posicoes} &nbsp;•&nbsp; "
+            f"<b>Normas:</b> {previa.total_normas} &nbsp;•&nbsp; "
+            f"<b>Giro:</b> {previa.total_giros} &nbsp;•&nbsp; "
+            f"<b>Carteira:</b> {previa.total_carteira}")
+        self.lista_avisos.clear()
+        for aviso in previa.avisos:
+            self.lista_avisos.addItem("⚠  " + aviso)
+        for cod in previa.duplicados[:50]:
+            self.lista_avisos.addItem(f"⚠  Código duplicado ignorado: {cod}")
+        for cod in previa.invalidos[:50]:
+            self.lista_avisos.addItem(f"⚠  Linha inválida (sem descrição): {cod}")
+        if not previa.avisos and not previa.duplicados and not previa.invalidos:
+            self.lista_avisos.addItem("✓  Nenhum problema encontrado na leitura.")
+        self.btn_importar.setEnabled(bool(previa.novos or previa.existentes))
+
+    def _importar(self) -> None:
+        if self._previa is None:
+            return
+        estrategia = ESTRATEGIAS_ROTULO[self.combo_estrategia.currentIndex()][0]
+        if QMessageBox.question(
+                self, "Confirmar importação",
+                f"Aplicar a importação com a estratégia:\n\n"
+                f"“{self.combo_estrategia.currentText()}”?\n\n"
+                "A operação é transacional: em caso de erro, nada é gravado."
+        ) != QMessageBox.Yes:
+            return
+        QGuiApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            resumo = import_service.aplicar(
+                self._previa, self.ctx.conn, estrategia=estrategia,
+                usuario=self.ctx.usuario)
+        except Exception as e:
+            QGuiApplication.restoreOverrideCursor()
+            QMessageBox.critical(self, "Erro na importação", str(e))
+            return
+        QGuiApplication.restoreOverrideCursor()
+        self.ctx.alteracoes += 1
+        self.ctx.status(f"Importação concluída: {resumo}")
+        QMessageBox.information(
+            self, "Importação concluída",
+            f"Novos: {resumo['novos']}\nAtualizados: {resumo['atualizados']}\n"
+            f"Mantidos: {resumo['mantidos']}\nPosições: {resumo['posicoes']}\n"
+            f"Normas: {resumo['normas']}\nGiro: {resumo['giros']}\n"
+            f"Carteira: {resumo['carteira']}")
+        self.btn_importar.setEnabled(False)
+        self._previa = None
+        self._analisar()
+        self.atualizar()
+
+    # ------------------------------------------------------------------
+    def atualizar(self) -> None:
+        linhas = []
+        for h in historico_repo.listar_importacoes(self.ctx.conn, limite=100):
+            linhas.append([
+                item(h["data"]),
+                item(h["arquivo"] or ""),
+                item(fmt_num(h["novos"]), numero=h["novos"], alinhar_direita=True),
+                item(fmt_num(h["atualizados"]), numero=h["atualizados"], alinhar_direita=True),
+                item(fmt_num(h["ignorados"]), numero=h["ignorados"], alinhar_direita=True),
+                item(fmt_num(h["invalidos"]), numero=h["invalidos"], alinhar_direita=True),
+                item(h["resumo"] or ""),
+            ])
+        self.tabela.preencher(linhas)

@@ -1,0 +1,27 @@
+# Bytecode / caches Python (não afeta arquivos já versionados)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Ambientes virtuais
+.venv/
+venv/
+ENV/
+
+# Banco de dados e logs locais
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Saídas de build futuras (os artefatos históricos já versionados são preservados)
+build/
+dist/
+*.egg-info/
+
+# Windows / editores
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
