@@ -126,7 +126,13 @@ def _es_formula(v: Any) -> bool:
 
 
 def ler(wb: openpyxl.Workbook, wb_formulas: Optional[openpyxl.Workbook] = None) -> ResultadoLeitura:
-    """Lê os dados relevantes do workbook para dicionários."""
+    """Lê os dados relevantes do workbook para dicionários.
+
+    As colunas de descrição/venda nas abas são fórmulas VLOOKUP sobre a
+    Entrada. Quando o arquivo foi (re)gerado sem passar pelo Excel, essas
+    células não têm valor cacheado (``None``); nesse caso o VLOOKUP é refeito
+    aqui em Python sobre os dados já lidos da Entrada.
+    """
     res = ResultadoLeitura(abas_encontradas=list(wb.sheetnames))
 
     # --- Entrada de Produtos -> produtos
@@ -151,6 +157,9 @@ def ler(wb: openpyxl.Workbook, wb_formulas: Optional[openpyxl.Workbook] = None) 
                 "reservfabalmgal": _num(ws.cell(r, 12).value) or 0.0,
             })
 
+    # Índice da Entrada para os fallbacks de VLOOKUP (descrição/faturado).
+    entrada_por_cod = {p["codigo"]: p for p in res.produtos}
+
     # --- Controle de Reposição -> posições
     if "Controle de Reposição" in wb.sheetnames:
         ws = wb["Controle de Reposição"]
@@ -167,7 +176,7 @@ def ler(wb: openpyxl.Workbook, wb_formulas: Optional[openpyxl.Workbook] = None) 
                 seg_manual = _num(ws.cell(r, 20).value)
             res.posicoes.append({
                 "codigo": cod,
-                "descricao": _txt(ws.cell(r, 2).value),
+                "descricao": _txt(ws.cell(r, 2).value) or entrada_por_cod.get(cod, {}).get("descricao", ""),
                 "und": _txt(ws.cell(r, 3).value),
                 "rua": _num(ws.cell(r, 4).value),
                 "nivel": _num(ws.cell(r, 5).value),
@@ -203,11 +212,14 @@ def ler(wb: openpyxl.Workbook, wb_formulas: Optional[openpyxl.Workbook] = None) 
             cod = _cod(ws.cell(r, 1).value)
             if not cod:
                 continue
+            venda = _num(ws.cell(r, 5).value)
+            if venda is None:
+                venda = entrada_por_cod.get(cod, {}).get("faturado", 0.0) or 0.0
             res.giros.append({
                 "codigo": cod,
-                "descricao": _txt(ws.cell(r, 2).value),
+                "descricao": _txt(ws.cell(r, 2).value) or entrada_por_cod.get(cod, {}).get("descricao", ""),
                 "dias_estoque": _num(ws.cell(r, 3).value) or 0.0,
-                "venda_media_mes": _num(ws.cell(r, 5).value) or 0.0,
+                "venda_media_mes": venda,
             })
 
     # --- Carteira

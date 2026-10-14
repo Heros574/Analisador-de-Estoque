@@ -17,19 +17,21 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
    ```
 
 ## Primeiro uso
-- Na primeira execução, o aplicativo procura automaticamente a planilha original para semear o banco. Caso não a encontre, vá em **Importação > Escolher arquivo** e selecione o arquivo `.xlsm`/`.xlsx`.
+- Na primeira execução, o aplicativo procura automaticamente a planilha com endereçamento
+  (`PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm`) para semear o banco, com fallback para a
+  planilha original. Caso não a encontre, vá em **Importação > Escolher arquivo** e selecione o arquivo `.xlsm`/`.xlsx`/`.xls`.
 - O banco fica em: `%LOCALAPPDATA%\EstoqueDesktop\estoque.db`
 - Backups ficam em: `%LOCALAPPDATA%\EstoqueDesktop\backups\`
 - Exportações: `%LOCALAPPDATA%\EstoqueDesktop\exportacoes\`
 
 ## Telas
-- **Painel:** KPIs, ABC, top 10 giro, alertas e histórico de importações
+- **Painel:** KPIs clicáveis (abrem a lista dos produtos/posições de cada indicador; passar o mouse mostra um balão explicando o indicador), ABC, top 10 giro, alertas e histórico de importações
 - **Produtos:** CRUD com marcação de "edição manual" (preservada ao reimportar)
 - **Importação:** análise prévia + escolha de estratégia de conflito (transacional)
-- **Reposição:** linhas calculadas conforme regras validadas + exportação
-- **Normas:** uso de norma personalizada x padrão
-- **Posições/Capacidade:** consolidados atual e projetado
-- **Giro/ABC:** classificação por venda média/mês
+- **Reposição:** linhas calculadas conforme regras validadas + exportação + filtro instantâneo
+- **Normas:** uso de norma personalizada x padrão + filtro instantâneo
+- **Posições/Capacidade:** consolidados atual e projetado + filtro instantâneo
+- **Giro/ABC:** classificação por venda média/mês + filtro instantâneo
 - **Relatórios/Backup:** exportações diversas e backup/restauração
 
 ## Importação da planilha

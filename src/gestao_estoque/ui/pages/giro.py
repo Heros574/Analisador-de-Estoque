@@ -7,7 +7,7 @@ from gestao_estoque.repositories import giro_repo, produto_repo
 from gestao_estoque.services import estoque_service
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.pages.base import PaginaBase
-from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, fmt_num, fmt_pct, item
+from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, criar_filtro, fmt_num, fmt_pct, item
 
 CABECALHOS = ["Código", "Descrição", "Dias estoque (Giro)", "Venda média/mês",
               "%", "Acumulado", "Classe ABC"]
@@ -31,6 +31,8 @@ class PaginaGiro(PaginaBase):
         self.tabela = TabelaOrdenavel(CABECALHOS)
         cartao.adicionar(self.tabela)
         self.root.addWidget(cartao, 1)
+        barra.addWidget(QLabel("Filtro:"))
+        barra.addWidget(criar_filtro(self.tabela))
 
     def atualizar(self) -> None:
         abc = estoque_service.classificacao_abc_por_produto(self.ctx.conn)

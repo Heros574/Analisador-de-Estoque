@@ -12,7 +12,7 @@ from gestao_estoque.services import estoque_service
 from gestao_estoque.ui import tema
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.pages.base import PaginaBase
-from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, fmt_num, fmt_pct, item, legenda
+from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, criar_filtro, fmt_num, fmt_pct, item, legenda
 
 CABECALHOS = [
     "Código", "Descrição", "Classe", "Posição", "Rua", "Nível", "Capacidade",
@@ -48,6 +48,8 @@ class PaginaReposicao(PaginaBase):
         self.tabela = TabelaOrdenavel(CABECALHOS)
         cartao.adicionar(self.tabela)
         splitter.addWidget(cartao)
+        barra.addWidget(QLabel("Filtro:"))
+        barra.addWidget(criar_filtro(self.tabela))
 
         cartao_hist = Cartao("Histórico de reposições registradas")
         self.tabela_hist = TabelaOrdenavel(

@@ -4,16 +4,26 @@ Também reúne funções utilitárias de formatação numérica no padrão brasi
 """
 from __future__ import annotations
 
-from typing import Iterable, Sequence
+import unicodedata
+from typing import Callable, Iterable, Sequence
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
-    QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QHeaderView,
+    QLabel, QLineEdit, QListWidget, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget,
 )
 
 from gestao_estoque.ui import tema
+
+
+def normalizar_busca(texto: str | None) -> str:
+    """Minúsculas sem acentos, para filtros tolerantes a digitação."""
+    if not texto:
+        return ""
+    base = unicodedata.normalize("NFD", str(texto))
+    return "".join(c for c in base if unicodedata.category(c) != "Mn").casefold()
 
 # ---------------------------------------------------------------------------
 # Formatação
@@ -95,10 +105,16 @@ class Cartao(QFrame):
 
 
 class Indicador(QFrame):
-    """Cartão de KPI: título pequeno, valor grande colorido e legenda."""
+    """Cartão de KPI: título pequeno, valor grande colorido e legenda.
+
+    Aceita ``dica`` (balão explicativo no hover) e ``ao_clicar`` para abrir o
+    detalhamento (drill-down) dos itens.
+    """
 
     def __init__(self, titulo: str, valor: str = "0", legenda: str = "",
-                 cor: str = tema.AZUL, parent=None):
+                 cor: str = tema.AZUL, parent=None,
+                 dica: str = "",
+                 ao_clicar: Callable[[], None] | None = None):
         super().__init__(parent)
         self.setObjectName("Cartao")
         lay = QVBoxLayout(self)
@@ -120,12 +136,34 @@ class Indicador(QFrame):
         lay.addWidget(self.valor)
         lay.addWidget(self.legenda)
 
+        self._dica = dica
+        self._ao_clicar: Callable[[], None] | None = None
+        self._atualizar_tooltip()
+        if ao_clicar is not None:
+            self.definir_clique(ao_clicar)
+
     def definir(self, valor: str, legenda: str = "", cor: str | None = None):
         self.valor.setText(valor)
         if legenda:
             self.legenda.setText(legenda)
         if cor:
             self.valor.setStyleSheet(f"color: {cor};")
+
+    def definir_clique(self, fn: Callable[[], None]) -> None:
+        self._ao_clicar = fn
+        self.setCursor(Qt.PointingHandCursor)
+        self._atualizar_tooltip()
+
+    def _atualizar_tooltip(self) -> None:
+        partes = [p for p in (self._dica,
+                              "Clique para ver os itens deste indicador"
+                              if self._ao_clicar else "") if p]
+        self.setToolTip("\n\n".join(partes))
+
+    def mousePressEvent(self, event) -> None:
+        if self._ao_clicar is not None and event.button() == Qt.LeftButton:
+            self._ao_clicar()
+        super().mousePressEvent(event)
 
 
 class BarraResumo(QFrame):
@@ -207,6 +245,81 @@ class TabelaOrdenavel(QTableWidget):
             for c, it in enumerate(valores):
                 self.setItem(r, c, it)
         self.setSortingEnabled(True)
+        for edit in getattr(self, "_filtros", []):
+            edit._reaplicar()
+
+
+def criar_filtro(tabela: QTableWidget, placeholder: str = "Filtrar…") -> QLineEdit:
+    """Caixa de filtro instantâneo (insensível a maiúsculas/acentos) para a tabela.
+
+    O filtro sobrevive a recargas: é reaplicado a cada ``preencher()``.
+    """
+    edit = QLineEdit()
+    edit.setPlaceholderText(placeholder)
+    edit.setClearButtonEnabled(True)
+    edit.setMinimumWidth(220)
+
+    def aplicar() -> None:
+        alvo = normalizar_busca(edit.text())
+        for r in range(tabela.rowCount()):
+            if not alvo:
+                tabela.setRowHidden(r, False)
+                continue
+            visivel = any(
+                alvo in normalizar_busca(
+                    tabela.item(r, c).text() if tabela.item(r, c) else "")
+                for c in range(tabela.columnCount()))
+            tabela.setRowHidden(r, not visivel)
+
+    edit.textChanged.connect(lambda _t: aplicar())
+    edit._reaplicar = aplicar  # type: ignore[attr-defined]
+    filtros = getattr(tabela, "_filtros", None)
+    if filtros is None:
+        filtros = tabela._filtros = []  # type: ignore[attr-defined]
+    filtros.append(edit)
+    return edit
+
+
+class DialogoLista(QDialog):
+    """Diálogo de drill-down: lista rolável de itens com filtro próprio."""
+
+    def __init__(self, titulo: str, itens: Sequence[str], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(titulo)
+        self.resize(560, 440)
+        lay = QVBoxLayout(self)
+
+        self.rotulo = QLabel("")
+        self.rotulo.setObjectName("SubtituloCartao")
+        lay.addWidget(self.rotulo)
+
+        self.filtro = QLineEdit()
+        self.filtro.setPlaceholderText("Filtrar…")
+        self.filtro.setClearButtonEnabled(True)
+        self.filtro.textChanged.connect(lambda _t: self._filtrar())
+        lay.addWidget(self.filtro)
+
+        self.lista = QListWidget()
+        for texto in itens:
+            self.lista.addItem(texto)
+        lay.addWidget(self.lista, 1)
+
+        botoes = QDialogButtonBox(QDialogButtonBox.Close)
+        botoes.setCenterButtons(True)
+        botoes.rejected.connect(self.reject)
+        lay.addWidget(botoes)
+        self._filtrar()
+
+    def _filtrar(self) -> None:
+        alvo = normalizar_busca(self.filtro.text())
+        visiveis = 0
+        for i in range(self.lista.count()):
+            it = self.lista.item(i)
+            ok = not alvo or alvo in normalizar_busca(it.text())
+            it.setHidden(not ok)
+            visiveis += ok
+        total = self.lista.count()
+        self.rotulo.setText(f"Exibindo {visiveis} de {total} item(ns)")
 
 
 # ---------------------------------------------------------------------------

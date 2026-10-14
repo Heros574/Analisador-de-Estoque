@@ -42,7 +42,7 @@ src/gestao_estoque/   # código-fonte (config, main, database, domain, repositor
                       # services, importers, exports, ui)
 tests/                # testes automatizados + golden fixtures (tests/fixtures)
 scripts/diagnostics/  # utilitários de diagnóstico da planilha + dumps de referência
-data/samples/         # cópia da planilha para bootstrap/carga inicial
+data/samples/         # planilha original + cópia com endereçamento (seed do app)
 docs/                 # manual do usuário + documentação técnica
 ```
 Ver `docs/DOCUMENTACAO_TECNICA.md` para detalhes completos de camadas, modelos, repositórios, serviços e UI.

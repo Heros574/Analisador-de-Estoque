@@ -11,7 +11,7 @@ from gestao_estoque.services import estoque_service
 from gestao_estoque.ui import tema
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.pages.base import PaginaBase
-from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, fmt_num, fmt_pct, item
+from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, criar_filtro, fmt_num, fmt_pct, item
 
 CABECALHO_ATUAL = ["Posição", "Produtos", "Capacidade total", "Uso atual",
                    "Ocupação atual (%)", "Pallets em uso", "Média por produto"]
@@ -46,6 +46,8 @@ class PaginaPosicoes(PaginaBase):
         self.tabela = TabelaOrdenavel(CABECALHO_ATUAL)
         cartao.adicionar(self.tabela)
         self.root.addWidget(cartao, 1)
+        barra.addWidget(QLabel("Filtro:"))
+        barra.addWidget(criar_filtro(self.tabela))
         self._projetado = False
 
     def _carregar(self, projetado: bool) -> None:

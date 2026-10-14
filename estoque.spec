@@ -6,8 +6,12 @@ block_cipher = None
 
 RAIZ = Path(SPECPATH).resolve()
 
-# Recursos: ícones/opcionais (não existem agora, mas estrutura preparada)
-added_files = []
+# Recursos embutidos no pacote: planilha de seed para a primeira execução
+# em máquinas que não têm o repositório (cai em sys._MEIPASS no .exe).
+added_files = [
+    ('data/samples/PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm',
+     'data/samples'),
+]
 
 a = Analysis(
     ['src\\gestao_estoque\\main.py'],

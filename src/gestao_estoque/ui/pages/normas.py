@@ -12,7 +12,7 @@ from gestao_estoque.repositories import norma_repo, produto_repo
 from gestao_estoque.domain.models import NormaTransferencia
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.pages.base import PaginaBase
-from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, fmt_num, item
+from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, criar_filtro, fmt_num, item
 
 CABECALHOS = ["Código", "Descrição", "Usa personalizada?", "Norma personalizada"]
 
@@ -39,6 +39,8 @@ class PaginaNormas(PaginaBase):
         self.tabela.itemSelectionChanged.connect(self._selecionar)
         cartao.adicionar(self.tabela)
         splitter.addWidget(cartao)
+        barra.addWidget(QLabel("Filtro:"))
+        barra.addWidget(criar_filtro(self.tabela))
 
         cartao_form = Cartao("Configuração da norma")
         form = QFormLayout()

@@ -19,7 +19,7 @@ src/gestao_estoque/
 └── ui/            # PySide6 (tema, widgets, páginas, janela)
 tests/             # testes automatizados + golden fixtures (tests/fixtures)
 scripts/diagnostics/  # utilitários de diagnóstico da planilha + dumps de referência
-data/samples/      # cópia da planilha para bootstrap
+data/samples/      # planilha original (golden) + cópia com endereçamento (bootstrap)
 docs/              # manual do usuário + documentação técnica
 INICIAR_WINDOWS.bat
 estoque.spec      # PyInstaller
@@ -75,7 +75,11 @@ Tabelas: `config`, `produtos`, `posicoes`, `normas`, `giro`, `carteira`, `histor
 - `import_service`: análise+aplicação com união de códigos e placeholders.
 - `export_service`: `.xlsx`/.csv` com cabeçalho estilizado (openpyxl). CSV usa `utf-8-sig` e separador `;`.
 - `backup_service`: backup via `conn.backup()` SQLite.
-- `bootstrap`: inicializa esquema + carga inicial se banco vazio.
+- `bootstrap`: inicializa esquema + carga inicial se banco vazio (prefere a cópia com
+  endereçamento, com fallback para a original). A cópia é gerada por
+  `scripts/diagnostics/aplicar_enderecamento.py` a partir da original +
+  `Testes_PLanilhas/ENDEREÇAMENTO PICKING.xlsx` (atualiza Controle/Entrada, replica
+  fórmulas, preserva a original; testes golden continuam na original).
 
 ## 7) Testes
 Testes localizados em `tests/` com fixtures isoladas (banco temporário). Golden fixtures em `tests/fixtures/*.csv` exportados da planilha original.
@@ -88,6 +92,8 @@ Execução (a partir da raiz do repo): `$env:PYTHONUTF8=1; python -m pytest test
 
 ## 8) UI (PySide6)
 Tema centralizado (`ui/tema.py`) com paleta sóbria. Componentes reutilizáveis (`ui/widgets.py`): cartões, indicadores, tabelas ordenáveis com `Qt.UserRole` para valores numéricos. Contexto compartilhado (`ui/contexto.py`). Páginas: Dashboard, Produtos, Importação, Reposição, Normas, Posições/Capacidade, Giro/ABC, Relatórios/Backup. MainWindow com sidebar + topo + stacked pages. Matplotlib embutido para gráficos ABC e top 10.
+KPIs do Painel são clicáveis (drill-down com a lista dos produtos/posições + filtro próprio).
+Tabelas de Reposição, Normas, Posições e Giro têm filtro instantâneo (insensível a maiúsculas/acentos), reaplicado a cada recarga.
 
 ## 9) Empacotamento
 `estoque.spec`: Analysis+EXE+COLLECT, console=False (janela), UPX habilitado. Gerar: `pyinstaller estoque.spec` → `dist/GestaoEstoque/`. Dependências: PySide6, openpyxl, pandas, matplotlib.

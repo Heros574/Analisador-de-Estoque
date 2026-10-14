@@ -9,12 +9,14 @@ from PySide6.QtWidgets import (
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
-from gestao_estoque.repositories import historico_repo
+from gestao_estoque.repositories import historico_repo, produto_repo
 from gestao_estoque.services import estoque_service
 from gestao_estoque.ui import tema
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.pages.base import PaginaBase
-from gestao_estoque.ui.widgets import BarraResumo, Cartao, Indicador, fmt_num, fmt_pct
+from gestao_estoque.ui.widgets import (
+    BarraResumo, Cartao, DialogoLista, Indicador, fmt_num, fmt_pct,
+)
 
 
 class PaginaDashboard(PaginaBase):
@@ -24,13 +26,30 @@ class PaginaDashboard(PaginaBase):
     def __init__(self, ctx: Contexto, parent=None):
         super().__init__(ctx, parent)
 
-        # --- Linha de KPIs ---
+        # --- Linha de KPIs (hover explica; clique abre o detalhamento) ---
         self.indicadores = BarraResumo()
-        self.ind_produtos = Indicador("Produtos cadastrados", "0", cor=tema.AZUL)
-        self.ind_repor = Indicador("Necessitam reposição", "0", cor=tema.LARANJA)
-        self.ind_negativo = Indicador("Disponibilidade negativa", "0", cor=tema.VERMELHO)
-        self.ind_sem_norma = Indicador("Sem norma válida", "0", cor=tema.ROXO)
-        self.ind_ocupacao = Indicador("Ocupação das posições", "0 %", cor=tema.VERDE)
+        self.ind_produtos = Indicador(
+            "Produtos cadastrados", "0", cor=tema.AZUL,
+            dica="Total de produtos no banco. O detalhe mostra quantos têm estoque positivo.",
+            ao_clicar=lambda: self._detalhar("produtos"))
+        self.ind_repor = Indicador(
+            "Necessitam reposição", "0", cor=tema.LARANJA,
+            dica="Produtos com déficit de estoque ou sugestão de pallet maior que zero. "
+                 "O detalhe mostra quantos têm estoque excedente.",
+            ao_clicar=lambda: self._detalhar("reposicao"))
+        self.ind_negativo = Indicador(
+            "Disponibilidade negativa", "0", cor=tema.VERMELHO,
+            dica="Produtos com estoque virtual (disponível) abaixo de zero: a demanda supera o que há.",
+            ao_clicar=lambda: self._detalhar("negativa"))
+        self.ind_sem_norma = Indicador(
+            "Sem norma válida", "0", cor=tema.ROXO,
+            dica="Produtos cuja norma de transferência é zero ou inválida (sem laço × altura nem personalizada). "
+                 "O detalhe mostra também quem está sem localização.",
+            ao_clicar=lambda: self._detalhar("norma"))
+        self.ind_ocupacao = Indicador(
+            "Ocupação das posições", "0 %", cor=tema.VERDE,
+            dica="Uso total ÷ capacidade total das posições (e a projeção com os pedidos confirmados).",
+            ao_clicar=lambda: self._detalhar("ocupacao"))
         for i in (self.ind_produtos, self.ind_repor, self.ind_negativo,
                   self.ind_sem_norma, self.ind_ocupacao):
             i.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -117,6 +136,39 @@ class PaginaDashboard(PaginaBase):
             self.lista_eventos.addItem(
                 f"{h['data']} — {h['arquivo']}: +{h['novos']} novos, "
                 f"{h['atualizados']} atualizados")
+
+    # ------------------------------------------------------------------
+    def _detalhar(self, chave: str) -> None:
+        """Abre o drill-down do KPI: quais produtos/posições compõem o número."""
+        linhas = estoque_service.calcular_reposicao(self.ctx.conn)
+        if chave == "produtos":
+            itens = [f"{p.codigo} — {p.descricao or '(sem descrição)'}"
+                     for p in produto_repo.listar(self.ctx.conn, limite=100000)]
+            titulo = "Produtos cadastrados"
+        elif chave == "reposicao":
+            sel = [l for l in linhas if l.sugestao_pallet > 0 or l.deficit_pallet > 0]
+            itens = [f"{l.codigo} — {l.descricao} "
+                     f"(déficit {fmt_num(l.deficit_pallet, 2)} pl • "
+                     f"sugestão {fmt_num(l.sugestao_pallet, 2)} pl)" for l in sel]
+            titulo = "Produtos que necessitam reposição"
+        elif chave == "negativa":
+            sel = [l for l in linhas if l.estoque_virtual < 0]
+            itens = [f"{l.codigo} — {l.descricao} "
+                     f"(virtual {fmt_num(l.estoque_virtual, 2)})" for l in sel]
+            titulo = "Produtos com disponibilidade negativa"
+        elif chave == "norma":
+            sel = [l for l in linhas if not l.possui_norma]
+            itens = [f"{l.codigo} — {l.descricao or '(sem descrição)'}"
+                     + ("" if l.possui_localizacao else " • sem localização")
+                     for l in sel]
+            titulo = "Produtos sem norma válida"
+        else:  # ocupacao
+            itens = [f"Posição {c.posicao} — uso {fmt_num(c.uso_total, 2)} / "
+                     f"cap {fmt_num(c.capacidade_total, 2)} "
+                     f"({fmt_pct(c.ocupacao)}) • {c.n_produtos} produto(s)"
+                     for c in estoque_service.consolidar_posicoes(self.ctx.conn)]
+            titulo = "Ocupação por posição"
+        DialogoLista(f"{titulo} ({len(itens)})", itens, self).exec()
 
     # ------------------------------------------------------------------
     def _desenhar_abc(self) -> None:

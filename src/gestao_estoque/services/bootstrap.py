@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -15,14 +16,31 @@ from gestao_estoque.database import schema
 from gestao_estoque.repositories import config_repo, produto_repo
 from gestao_estoque.services import import_service
 
-# Locais onde procurar a planilha inicial.
-CANDIDATOS = [
-    os.environ.get("ESTOQUE_EXCEL_INICIAL", ""),
-    str(Path(__file__).resolve().parents[3] / "data" / "samples" /
-        "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm"),
-    str(Path.home() / "Desktop" /
-        "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm"),
+
+def _dir_recursos() -> Optional[Path]:
+    """Diretório de recursos embutidos (sys._MEIPASS no executável PyInstaller)."""
+    base = getattr(sys, "_MEIPASS", None)
+    return Path(base) if base else None
+
+
+# Locais onde procurar a planilha inicial (cópia com endereçamento primeiro,
+# original como fallback).
+_CANDIDATOS_NOMES = [
+    "PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm",
+    "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm",
 ]
+_CANDIDATOS_EMBUTIDOS = (
+    [str(_dir_recursos() / "data" / "samples" / _CANDIDATOS_NOMES[0])]
+    if _dir_recursos() else []
+)
+CANDIDATOS = (
+    [os.environ.get("ESTOQUE_EXCEL_INICIAL", "")] +
+    _CANDIDATOS_EMBUTIDOS +
+    [str(Path(__file__).resolve().parents[3] / "data" / "samples" / n)
+     for n in _CANDIDATOS_NOMES] +
+    [str(Path.home() / "Desktop" /
+        "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm")]
+)
 
 
 def localizar_planilha() -> Optional[str]:

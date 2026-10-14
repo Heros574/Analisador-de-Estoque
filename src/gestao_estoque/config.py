@@ -48,8 +48,10 @@ EXPORT_DIR: Path = DATA_DIR / "exportacoes"
 for _d in (BACKUP_DIR, LOG_DIR, EXPORT_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
-# Nome do arquivo Excel original usado para semear o banco na primeira execução.
+# Arquivos Excel usados para semear o banco na primeira execução, em ordem de
+# preferência (a cópia com endereçamento primeiro; a original como fallback).
 EXCEL_PADRAO_NOMES = [
+    "PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm",
     "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm",
 ]
 

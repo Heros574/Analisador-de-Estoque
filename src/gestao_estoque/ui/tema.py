@@ -216,4 +216,10 @@ QProgressBar {{
     text-align: center; height: 18px;
 }}
 QProgressBar::chunk {{ background: {AZUL}; border-radius: 5px; }}
+
+QToolTip {{
+    background: {AZUL_ESCURO}; color: {BRANCO};
+    border: 1px solid {AZUL_ESCURO_2}; border-radius: 6px;
+    padding: 8px 10px; font-size: 9pt;
+}}
 """
