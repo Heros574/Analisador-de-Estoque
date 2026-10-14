@@ -9,8 +9,6 @@ import io
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-import openpyxl
-
 # Rótulos (e coluna onde aparecem) usados para localizar o cabeçalho de cada aba.
 # A aba 'Entrada de Produtos' tem o código do produto na coluna C; as demais na A.
 CABECALHOS = {
@@ -50,6 +48,8 @@ class ResultadoLeitura:
 
 def abrir(caminho_ou_bytes) -> openpyxl.Workbook:
     """Abre o workbook em modo somente-dados, sem executar macros."""
+    import openpyxl  # lazy: acelera a abertura do aplicativo
+
     if isinstance(caminho_ou_bytes, (bytes, bytearray)):
         return openpyxl.load_workbook(io.BytesIO(caminho_ou_bytes), data_only=True)
     return openpyxl.load_workbook(caminho_ou_bytes, data_only=True)
@@ -61,6 +61,8 @@ def abrir_formulas(caminho: str) -> Optional[openpyxl.Workbook]:
     Usado apenas para identificar quais células são fórmulas e quais foram
     digitadas manualmente. Nunca avalia nem executa macros.
     """
+    import openpyxl  # lazy: acelera a abertura do aplicativo
+
     try:
         return openpyxl.load_workbook(caminho, data_only=False)
     except Exception:

@@ -3,7 +3,7 @@
 ## 1) Visão geral
 Aplicativo desktop (PySide6) para gestão de estoque derivado da planilha Excel fornecida. Arquitetura em camadas: UI → services → repositories → domain → database/importers/exports. Banco SQLite persistente no perfil do usuário. Sem execução de macros VBA.
 
-Stack: Python 3.12, PySide6 6.12+, openpyxl 3.1+, pandas 2.0+, matplotlib 3.8+, pytest 9.1+.
+Stack: Python 3.12, PySide6 6.12+, openpyxl 3.1+, matplotlib 3.8+, xlrd 2.0+, pytest 9.1+.
 
 ## 2) Estrutura de pastas
 ```
@@ -96,7 +96,7 @@ KPIs do Painel são clicáveis (drill-down com a lista dos produtos/posições +
 Tabelas de Reposição, Normas, Posições e Giro têm filtro instantâneo (insensível a maiúsculas/acentos), reaplicado a cada recarga.
 
 ## 9) Empacotamento
-`estoque.spec`: Analysis+EXE+COLLECT, console=False (janela), UPX habilitado. Gerar: `pyinstaller estoque.spec` → `dist/GestaoEstoque/`. Dependências: PySide6, openpyxl, pandas, matplotlib.
+`estoque.spec`: Analysis+EXE+COLLECT, console=False (janela), UPX habilitado. Gerar: `pyinstaller estoque.spec` → `dist/GestaoEstoque/`. Dependências: PySide6, openpyxl, matplotlib, xlrd.
 
 ## 10) Riscos/limitações conhecidas
 - UI é funcional e completa; testes cobrem backend/regras. Não há testes automatizados da UI (fora escopo).

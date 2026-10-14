@@ -65,27 +65,23 @@ class PreviaImportacao:
         return not self.problemas and bool(self.novos or self.existentes)
 
 
+def _tem_ancoras_sankhya(wb) -> bool:
+    """Procura as âncoras CODPROD+DESCRPROD nas primeiras linhas das abas."""
+    for nome in wb.sheetnames:
+        ws = wb[nome]
+        for i, linha in enumerate(ws.iter_rows(values_only=True)):
+            if i >= sankhya_reader.MAX_LINHAS_CABECALHO:
+                break
+            if sankhya_reader._e_linha_cabecalho(list(linha)):
+                return True
+    return False
+
+
 def _e_sankhya(caminho: str, ext: str) -> bool:
-    """Detecta o padrão Sankhya (a planilha padrão tem prioridade)."""
+    """Detecta o padrão Sankhya em arquivos que têm leitor próprio (.csv/.xls)."""
     if ext in (".csv", ".xls"):
         return True  # só existem no fluxo Sankhya; as âncoras são validadas depois
-    try:
-        wb = excel_reader.abrir(caminho)
-    except Exception:
-        return False
-    try:
-        if "Entrada de Produtos" in wb.sheetnames:
-            return False
-        for nome in wb.sheetnames:
-            ws = wb[nome]
-            for i, linha in enumerate(ws.iter_rows(values_only=True)):
-                if i >= sankhya_reader.MAX_LINHAS_CABECALHO:
-                    break
-                if sankhya_reader._e_linha_cabecalho(list(linha)):
-                    return True
-        return False
-    finally:
-        wb.close()
+    return False  # .xlsx/.xlsm: decide com o workbook já aberto em analisar()
 
 
 def _carregar_sankhya(caminho: str, ext: str, previa: PreviaImportacao) -> bool:
@@ -162,29 +158,49 @@ def analisar(caminho: str, conn: sqlite3.Connection) -> PreviaImportacao:
         _classificar(conn, previa)
         return previa
 
+    # .xlsx/.xlsm: abre uma única vez e reaproveita o workbook na
+    # detecção de formato, na validação e na leitura.
     try:
         wb = excel_reader.abrir(caminho)
     except Exception as e:  # arquivo corrompido etc.
         previa.problemas.append(f"Não foi possível abrir o arquivo: {e}")
         return previa
 
-    previa.abas = list(wb.sheetnames)
-    previa.problemas.extend(excel_reader.validar_estrutura(wb))
-    # Segunda leitura em modo-fórmula: usada apenas para detectar células
-    # digitadas manualmente (ex.: estoque de segurança com valor fixo).
-    wb_formulas = excel_reader.abrir_formulas(caminho)
     try:
-        leitura = excel_reader.ler(wb, wb_formulas)
-    except Exception as e:
-        previa.problemas.append(f"Erro ao ler os dados: {e}")
+        previa.abas = list(wb.sheetnames)
+        if ("Entrada de Produtos" not in wb.sheetnames
+                and _tem_ancoras_sankhya(wb)):
+            previa.origem = "Sankhya"
+            produtos, avisos, aba = sankhya_reader.ler_workbook(wb)
+            if not aba:
+                previa.problemas.append(
+                    "Padrão Sankhya não reconhecido: cabeçalho com as colunas "
+                    "CODPROD e DESCRPROD não foi localizado no arquivo.")
+                return previa
+            previa._leitura = excel_reader.ResultadoLeitura(
+                produtos=produtos, avisos=avisos, abas_encontradas=previa.abas)
+            previa.avisos = list(avisos)
+            _classificar(conn, previa)
+            return previa
+
+        previa.problemas.extend(excel_reader.validar_estrutura(wb))
+        # Segunda leitura em modo-fórmula: usada apenas para detectar células
+        # digitadas manualmente (ex.: estoque de segurança com valor fixo).
+        # Só é aberta quando há Controle de Reposição a inspecionar.
+        wb_formulas = (excel_reader.abrir_formulas(caminho)
+                       if "Controle de Reposição" in wb.sheetnames else None)
+        try:
+            leitura = excel_reader.ler(wb, wb_formulas)
+        except Exception as e:
+            previa.problemas.append(f"Erro ao ler os dados: {e}")
+            return previa
+        previa._leitura = leitura
+        previa.avisos = list(leitura.avisos)
+
+        _classificar(conn, previa)
         return previa
     finally:
         wb.close()
-    previa._leitura = leitura
-    previa.avisos = list(leitura.avisos)
-
-    _classificar(conn, previa)
-    return previa
 
 
 def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
