@@ -83,6 +83,12 @@ def contar(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM produtos").fetchone()[0]
 
 
+def ultima_atualizacao(conn: sqlite3.Connection) -> Optional[str]:
+    """Retorna o carimbo de tempo mais recente em ``produtos.atualizado_em``."""
+    row = conn.execute("SELECT MAX(atualizado_em) FROM produtos").fetchone()
+    return (row[0] or None) if row else None
+
+
 def upsert(conn: sqlite3.Connection, p: Produto, marcar_manual: Sequence[str] = ()) -> None:
     campos = list(CAMPOS)
     manual = set(p.manual_set) | set(marcar_manual)

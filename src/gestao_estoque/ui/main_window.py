@@ -1,14 +1,15 @@
 """Janela principal do aplicativo: barra lateral, topo e área de páginas."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPropertyAnimation, Qt
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton,
     QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from gestao_estoque import config
-from gestao_estoque.ui import tema
+from gestao_estoque.ui import recursos, tema
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.pages.dashboard import PaginaDashboard
 from gestao_estoque.ui.pages.produtos import PaginaProdutos
@@ -33,13 +34,34 @@ class MainWindow(QMainWindow):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.setSpacing(0)
 
-        # --- Barra lateral ---
+        # --- Barra lateral (retrátil) ---
         barra = QFrame()
         barra.setObjectName("BarraLateral")
-        barra.setFixedWidth(260)
+        self._barra_largura = 260
+        self._barra_aberta = True
+        barra.setMinimumWidth(0)
+        barra.setMaximumWidth(self._barra_largura)
+        self.barra_lateral = barra
         lay_barra = QVBoxLayout(barra)
         lay_barra.setContentsMargins(0, 0, 0, 0)
         lay_barra.setSpacing(0)
+
+        # Logotipo da empresa (preserva a identidade visual) em um selo claro.
+        caminho_logo = recursos.caminho_recurso("logo.png")
+        if caminho_logo is not None:
+            chip = QFrame()
+            chip.setObjectName("LogoFundo")
+            chip_layout = QVBoxLayout(chip)
+            chip_layout.setContentsMargins(14, 12, 14, 12)
+            imagem = QLabel()
+            imagem.setAlignment(Qt.AlignCenter)
+            imagem.setPixmap(
+                QPixmap(str(caminho_logo)).scaledToHeight(54, Qt.SmoothTransformation))
+            chip_layout.addWidget(imagem)
+            margem = QHBoxLayout()
+            margem.setContentsMargins(18, 18, 18, 4)
+            margem.addWidget(chip)
+            lay_barra.addLayout(margem)
 
         self.logo = QLabel(config.APP_TITULO)
         self.logo.setObjectName("Logotipo")
@@ -89,6 +111,11 @@ class MainWindow(QMainWindow):
 
         raiz.addWidget(barra)
 
+        # Animação de recolher/expandir da barra lateral.
+        self._anim_barra = QPropertyAnimation(self.barra_lateral, b"maximumWidth", self)
+        self._anim_barra.setDuration(160)
+        self._anim_barra.finished.connect(self._fim_animacao_barra)
+
         # --- Área de conteúdo ---
         area = QVBoxLayout()
         area.setContentsMargins(0, 0, 0, 0)
@@ -105,6 +132,16 @@ class MainWindow(QMainWindow):
         self.titulo_top.setObjectName("TituloPagina")
         self.subtitulo_top = QLabel(self.pagina_dashboard.subtitulo_pagina)
         self.subtitulo_top.setObjectName("SubtituloPagina")
+
+        # Botão para recolher/expandir a navegação (barra lateral retrátil).
+        self.btn_barra = QPushButton("\u2630")  # ☰
+        self.btn_barra.setObjectName("BotaoBarra")
+        self.btn_barra.setToolTip("Recolher a navegação")
+        self.btn_barra.setCursor(Qt.PointingHandCursor)
+        self.btn_barra.setFixedSize(38, 38)
+        self.btn_barra.clicked.connect(self._alternar_barra)
+        lay_topo.addWidget(self.btn_barra, alignment=Qt.AlignVCenter)
+        lay_topo.addSpacing(6)
 
         vtop = QVBoxLayout()
         vtop.addWidget(self.titulo_top)
@@ -136,6 +173,23 @@ class MainWindow(QMainWindow):
         b.setCursor(Qt.PointingHandCursor)
         b.setMinimumHeight(44)
         return b
+
+    def _alternar_barra(self) -> None:
+        """Recolhe ou expande a barra lateral (navegação retrátil)."""
+        self._barra_aberta = not self._barra_aberta
+        if self._barra_aberta:
+            self.barra_lateral.setVisible(True)
+        destino = self._barra_largura if self._barra_aberta else 0
+        self._anim_barra.stop()
+        self._anim_barra.setStartValue(self.barra_lateral.maximumWidth())
+        self._anim_barra.setEndValue(destino)
+        self._anim_barra.start()
+        self.btn_barra.setToolTip("Recolher a navegação" if self._barra_aberta
+                                  else "Expandir a navegação")
+
+    def _fim_animacao_barra(self) -> None:
+        if not self._barra_aberta:
+            self.barra_lateral.setVisible(False)
 
     def _mudar_pagina(self, idx: int) -> None:
         for i, b in enumerate(self.botoes_menu):

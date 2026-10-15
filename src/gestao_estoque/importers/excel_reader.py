@@ -9,6 +9,8 @@ import io
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from gestao_estoque.importers.numeros import limpar_texto as _txt, parse_numero as _num
+
 # Rótulos (e coluna onde aparecem) usados para localizar o cabeçalho de cada aba.
 # A aba 'Entrada de Produtos' tem o código do produto na coluna C; as demais na A.
 CABECALHOS = {
@@ -75,21 +77,6 @@ def _achar_cabecalho(ws, rotulo, coluna: int = 1, max_linhas: int = 12) -> Optio
         if v is not None and str(v).strip() == rotulo:
             return r
     return None
-
-
-def _txt(v: Any) -> str:
-    return "" if v is None else str(v).strip()
-
-
-def _num(v: Any) -> Optional[float]:
-    if v is None or v == "":
-        return None
-    if isinstance(v, (int, float)):
-        return float(v)
-    try:
-        return float(str(v).replace(",", "."))
-    except ValueError:
-        return None
 
 
 def _cod(v: Any) -> Optional[str]:

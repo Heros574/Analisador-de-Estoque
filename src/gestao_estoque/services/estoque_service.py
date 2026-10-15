@@ -9,6 +9,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Optional
 
+from gestao_estoque import config
 from gestao_estoque.domain import rules as R
 from gestao_estoque.domain.models import LinhaReposicao, PosicaoConsolidada
 from gestao_estoque.repositories import (
@@ -111,6 +112,7 @@ def _linha(produto, posicao, norma, giro, classif, campos_abc) -> LinhaReposicao
         overloading=R.overloading(nivel, cap, estoque, norma_palete),
         pallets_n0=R.pallets_n0(estoque, cap, norma_palete),
         estoque_excedente=R.estoque_excedente(estoque, cap),
+        estoque_acima_demanda=R.estoque_acima_demanda(estoque_virtual, estoque_seg),
         classificacao=cls,
         dias_estoque=dias,
         giro_diario=gdiario,
@@ -179,11 +181,20 @@ class Indicadores:
     sem_norma: int = 0
     sem_localizacao: int = 0
     com_excedente: int = 0
+    # Produtos cujo estoque virtual ultrapassa a demanda de cobertura
+    # (estoque de segurança). Métrica do indicador "Estoque excedente".
+    com_excedente_demanda: int = 0
     capacidade_total: float = 0.0
     uso_total: float = 0.0
     uso_projetado: float = 0.0
     n_posicoes: int = 0
     total_venda_mes: float = 0.0
+    # Capacidade física operacional do armazém (paletes), informada pela
+    # operação. É distinta de ``capacidade_total`` (capacidade calculada das
+    # posições, Controle!P = Capacidade + Norma * 3, em unidades de produto).
+    paletes_capacidade_fisica: float = float(config.CAPACIDADE_FISICA_PALLETS)
+    # Paletes efetivamente ocupados = soma de ``pallets_n0`` (Controle!O).
+    paletes_ocupados: float = 0.0
     inconsistencias: list[str] = None  # type: ignore
 
     @property
@@ -197,6 +208,17 @@ class Indicadores:
     @property
     def capacidade_disponivel(self) -> float:
         return max(self.capacidade_total - self.uso_total, 0.0)
+
+    @property
+    def paletes_disponiveis(self) -> float:
+        """Capacidade física em paletes ainda livre (nunca negativa)."""
+        return max(self.paletes_capacidade_fisica - self.paletes_ocupados, 0.0)
+
+    @property
+    def ocupacao_fisica(self) -> float:
+        """Ocupação dos paletes físicos = ocupados / capacidade física."""
+        cap = self.paletes_capacidade_fisica
+        return self.paletes_ocupados / cap if cap else 0.0
 
 
 def indicadores_dashboard(conn: sqlite3.Connection) -> Indicadores:
@@ -219,9 +241,12 @@ def indicadores_dashboard(conn: sqlite3.Connection) -> Indicadores:
             ind.sem_localizacao += 1
         if l.estoque_excedente > 0:
             ind.com_excedente += 1
+        if l.estoque_acima_demanda > 0:
+            ind.com_excedente_demanda += 1
         ind.capacidade_total += l.capacidade_total_posicao
         ind.uso_total += l.estoque
         ind.uso_projetado += l.projecao_estoque
+        ind.paletes_ocupados += l.pallets_n0
 
     posicoes = {l.posicao for l in linhas if l.posicao is not None}
     ind.n_posicoes = len(posicoes)
@@ -233,4 +258,7 @@ def indicadores_dashboard(conn: sqlite3.Connection) -> Indicadores:
         ind.inconsistencias.append(f"{ind.disponibilidade_negativa} produto(s) com disponibilidade negativa.")
     if ind.ocupacao > 1:
         ind.inconsistencias.append("A ocupação total das posições ultrapassa a capacidade configurada.")
+    if ind.paletes_ocupados > ind.paletes_capacidade_fisica:
+        ind.inconsistencias.append(
+            "Os paletes ocupados ultrapassam a capacidade física do armazém.")
     return ind

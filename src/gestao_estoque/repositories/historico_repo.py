@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime
+from typing import Optional
 
 
 def registrar_importacao(conn: sqlite3.Connection, arquivo: str, novos: int,
@@ -22,6 +23,13 @@ def listar_importacoes(conn: sqlite3.Connection, limite: int = 50) -> list[sqlit
     return conn.execute(
         "SELECT * FROM historico_importacoes ORDER BY id DESC LIMIT ?", (limite,)
     ).fetchall()
+
+
+def ultima_importacao(conn: sqlite3.Connection) -> Optional[sqlite3.Row]:
+    """Retorna o registro da importação mais recente, ou ``None`` se não houver."""
+    return conn.execute(
+        "SELECT * FROM historico_importacoes ORDER BY id DESC LIMIT 1"
+    ).fetchone()
 
 
 def registrar_reposicao(conn: sqlite3.Connection, codigo: str, descricao: str,

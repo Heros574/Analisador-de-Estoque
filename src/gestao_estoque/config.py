@@ -71,3 +71,13 @@ CAP_POSICAO_MULT = 3   # Capacidade total/Posição (P) = Capacidade + Norma * 3
 USO_POSICAO_PALLET = 4 # Capacidade total/Posição/Pallet (Q) = 4 (valor fixo da planilha)
 LIMITE_ABC_A = 0.50    # Acumulado < 50%  -> Classe A
 LIMITE_ABC_B = 0.80    # Acumulado < 80%  -> Classe B (resto -> C)
+
+# ---------------------------------------------------------------------------
+# Capacidade física operacional do armazém (paletes)
+# ---------------------------------------------------------------------------
+# Valores informados pela operação. NÃO são derivados da planilha: representam
+# a capacidade física real do armazém, distinta da "capacidade das posições"
+# calculada (Controle!P = Capacidade + Norma * 3, em unidades de cada produto).
+CAPACIDADE_PISO_PALLETS = 90       # piso (chão)
+CAPACIDADE_GONDOLAS_PALLETS = 558  # gôndolas
+CAPACIDADE_FISICA_PALLETS = CAPACIDADE_PISO_PALLETS + CAPACIDADE_GONDOLAS_PALLETS  # 648

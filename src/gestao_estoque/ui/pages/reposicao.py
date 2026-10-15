@@ -67,7 +67,7 @@ class PaginaReposicao(PaginaBase):
         for l in linhas:
             cor_alert = None
             if l.sugestao_pallet > 0 or l.deficit_pallet > 0:
-                cor_alert = tema.LARANJA
+                cor_alert = tema.AMBAR
             if l.alertas:
                 cor_alert = tema.VERMELHO
             dados.append([

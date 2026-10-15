@@ -120,3 +120,44 @@ def test_consolidado_conferindo_totais(conexao):
             conferidos += 1
             assert _isclose(p.uso_total, uso), (pos, p.uso_total, uso)
     assert conferidos > 100
+
+
+def test_indicadores_capacidade_fisica(conexao):
+    """Capacidade física (paletes) distinta da capacidade das posições."""
+    from gestao_estoque import config
+    ind = estoque_service.indicadores_dashboard(conexao)
+    linhas = estoque_service.calcular_reposicao(conexao)
+
+    soma_pallets = sum(l.pallets_n0 for l in linhas)
+
+    assert ind.paletes_capacidade_fisica == config.CAPACIDADE_FISICA_PALLETS == 648
+    assert _isclose(ind.paletes_ocupados, soma_pallets)
+    assert _isclose(ind.paletes_disponiveis,
+                    max(648 - soma_pallets, 0.0))
+    assert _isclose(ind.ocupacao_fisica, ind.paletes_ocupados / 648)
+
+    # As duas noções de capacidade são independentes: a capacidade calculada
+    # das posições (unidades) não é a capacidade física (paletes).
+    assert ind.capacidade_total != ind.paletes_capacidade_fisica
+    # Paletes ocupados não podem ser negativos.
+    assert ind.paletes_ocupados >= 0
+    assert ind.paletes_disponiveis >= 0
+
+
+def test_indicador_estoque_excedente_demanda(conexao):
+    """'Estoque excedente' = produtos com estoque virtual acima da demanda."""
+    from gestao_estoque.domain import rules as R
+    ind = estoque_service.indicadores_dashboard(conexao)
+    linhas = estoque_service.calcular_reposicao(conexao)
+
+    esperado = sum(1 for l in linhas if l.estoque_acima_demanda > 0)
+    assert ind.com_excedente_demanda == esperado
+
+    for l in linhas:
+        assert _isclose(
+            l.estoque_acima_demanda,
+            R.estoque_acima_demanda(l.estoque_virtual, l.estoque_seguranca))
+
+    # É uma métrica distinta do excesso sobre a capacidade da posição.
+    sobre_capacidade = sum(1 for l in linhas if l.estoque_excedente > 0)
+    assert ind.com_excedente == sobre_capacidade

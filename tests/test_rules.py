@@ -1,6 +1,7 @@
 """Testes unitários das regras de negócio extraídas da planilha."""
 import math
 
+from gestao_estoque import config
 from gestao_estoque.domain import rules as R
 
 
@@ -57,6 +58,19 @@ def test_capacidade_total_posicao():
     assert R.capacidade_total_posicao(30, 136) == 30 + 136 * 3
 
 
+def test_estoque_acima_demanda():
+    # Sobra sobre a demanda de cobertura = MAX(V - T, 0); complementa o déficit.
+    assert R.estoque_acima_demanda(100, 40) == 60
+    assert R.estoque_acima_demanda(40, 100) == 0
+    assert R.estoque_acima_demanda(40, 40) == 0
+    # Sem demanda configurada (T=0), qualquer estoque positivo é sobra.
+    assert R.estoque_acima_demanda(5, 0) == 5
+    assert R.estoque_acima_demanda(0, 0) == 0
+    # Estoque virtual negativo nunca é sobra.
+    assert R.estoque_acima_demanda(-5, 0) == 0
+    assert R.estoque_acima_demanda(None, None) == 0
+
+
 def test_overloading():
     # Nível 0 -> excesso sobre capacidade
     assert R.overloading(0, 24, 30, 720) == 6
@@ -105,3 +119,12 @@ def test_tratamento_valores_invalidos_none():
     assert R.norma_palete(None, None) == 0
     assert R.estoque_excedente(None, None) == 0
     assert R.sugestao_pallet(None, "", None, None, None) == 0
+
+
+def test_capacidade_fisica_armazem():
+    # Capacidade física operacional: piso 90 + gôndolas 558 = 648 paletes.
+    assert config.CAPACIDADE_PISO_PALLETS == 90
+    assert config.CAPACIDADE_GONDOLAS_PALLETS == 558
+    assert config.CAPACIDADE_FISICA_PALLETS == 648
+    assert (config.CAPACIDADE_PISO_PALLETS + config.CAPACIDADE_GONDOLAS_PALLETS
+            == config.CAPACIDADE_FISICA_PALLETS)

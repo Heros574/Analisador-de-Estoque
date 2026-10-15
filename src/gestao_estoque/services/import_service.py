@@ -29,6 +29,7 @@ from datetime import datetime
 from gestao_estoque.database.connection import transacao
 from gestao_estoque.domain.models import GiroProduto, NormaTransferencia, PosicaoEstoque, Produto
 from gestao_estoque.importers import excel_reader, sankhya_reader
+from gestao_estoque.importers.numeros import limpar_texto
 from gestao_estoque.services import backup_service
 from gestao_estoque.repositories import (
     carteira_repo, config_repo, giro_repo, historico_repo, norma_repo,
@@ -115,24 +116,93 @@ def _carregar_sankhya(caminho: str, ext: str, previa: PreviaImportacao) -> bool:
     return True
 
 
-def _classificar(conn: sqlite3.Connection, previa: PreviaImportacao) -> None:
-    """Separa os produtos lidos em novos/existentes/duplicados/inválidos."""
-    leitura = previa._leitura
-    assert leitura is not None
-    vistos = set()
+def _descricoes_auxiliares(leitura) -> dict[str, str]:
+    """Descrições vindas das abas auxiliares, por prioridade crescente.
+
+    Prioridade (a última não vazia prevalece):
+    Carteira < Posição < Norma < Giro < Plan1. Sentinelas de erro de fórmula do
+    Excel (``#N/A``, ``#REF!`` etc.) são tratadas como vazias.
+    """
+    mapa: dict[str, str] = {}
+    for fonte in (leitura.carteira, leitura.posicoes, leitura.normas, leitura.giros):
+        for item in fonte:
+            d = limpar_texto(item.get("descricao"))
+            if d:
+                mapa[item["codigo"]] = d
+    for cod, info in leitura.plan1.items():
+        d = limpar_texto(info.get("descricao"))
+        if d:
+            mapa[cod] = d
+    return mapa
+
+
+def _produtos_efetivos(leitura) -> dict[str, dict]:
+    """Produtos da Entrada que serão realmente importados.
+
+    Regras (alinhadas à inserção manual, que exige código **e** descrição):
+
+    * a **primeira ocorrência** de um código prevalece; linhas duplicadas são
+      ignoradas (contabilizadas na prévia);
+    * descrição vazia/erro do Excel é recuperada das abas auxiliares;
+    * sem descrição em lugar nenhum, a linha é **inválida** e não é importada.
+    """
+    extras = _descricoes_auxiliares(leitura)
+    efetivos: dict[str, dict] = {}
     for p in leitura.produtos:
         cod = p["codigo"]
-        if not p.get("descricao"):
-            previa.invalidos.append(cod)
-            continue
+        if cod in efetivos:
+            continue  # duplicado: a primeira ocorrência vence
+        desc = limpar_texto(p.get("descricao")) or extras.get(cod, "")
+        if not desc:
+            continue  # inválido: sem descrição em nenhuma aba
+        dado = dict(p)
+        dado["descricao"] = desc
+        efetivos[cod] = dado
+    return efetivos
+
+
+def _codigos_auxiliares(leitura) -> dict[str, str]:
+    """Códigos só referenciados em abas auxiliares, com descrição disponível."""
+    extras = _descricoes_auxiliares(leitura)
+    codigos = set(extras)
+    for fonte in (leitura.posicoes, leitura.normas, leitura.giros, leitura.carteira):
+        codigos.update(item["codigo"] for item in fonte)
+    return {c: extras[c] for c in codigos if extras.get(c)}
+
+
+def _classificar(conn: sqlite3.Connection, previa: PreviaImportacao) -> None:
+    """Separa os produtos lidos em novos/existentes/duplicados/inválidos.
+
+    A classificação espelha exatamente o que ``aplicar`` fará: as mesmas linhas
+    válidas/duplicadas/inválidas, incluindo os produtos que só aparecem nas
+    abas auxiliares.
+    """
+    leitura = previa._leitura
+    assert leitura is not None
+    efetivos = _produtos_efetivos(leitura)
+
+    # Duplicados e inválidos da aba Entrada (na ordem das linhas).
+    vistos: set[str] = set()
+    for p in leitura.produtos:
+        cod = p["codigo"]
         if cod in vistos:
             previa.duplicados.append(cod)
             continue
         vistos.add(cod)
+        if cod not in efetivos:
+            previa.invalidos.append(cod)
+
+    def classificar_cod(cod: str) -> None:
         if produto_repo.existe(conn, cod):
             previa.existentes.append(cod)
         else:
             previa.novos.append(cod)
+
+    for cod in efetivos:
+        classificar_cod(cod)
+    for cod in sorted(_codigos_auxiliares(leitura)):
+        if cod not in efetivos:
+            classificar_cod(cod)
 
     previa.total_produtos = len(leitura.produtos)
     previa.total_posicoes = len(leitura.posicoes)
@@ -219,34 +289,13 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
     resumo = {"novos": 0, "atualizados": 0, "mantidos": 0, "posicoes": 0,
               "normas": 0, "giros": 0, "carteira": 0}
 
-    produtos_planilha = {p["codigo"]: p for p in leitura.produtos}
+    produtos_planilha = _produtos_efetivos(leitura)
     plan1 = leitura.plan1
 
     # Descrição de fallback para produtos que aparecem somente nas abas
-    # auxiliares (Controle de Reposição, Giro, Norma, Carteira). Prioridade:
-    # Plan1 > Giro > Norma > Posição > Carteira (processadas da menor para a
-    # maior prioridade, sobrescrevendo quando há descrição não vazia).
-    codigos_extra: dict[str, str] = {}
-    for item in leitura.carteira:
-        d = item.get("descricao")
-        if d:
-            codigos_extra[item["codigo"]] = d
-    for item in leitura.posicoes:
-        d = item.get("descricao")
-        if d:
-            codigos_extra[item["codigo"]] = d
-    for item in leitura.normas:
-        d = item.get("descricao")
-        if d:
-            codigos_extra[item["codigo"]] = d
-    for item in leitura.giros:
-        d = item.get("descricao")
-        if d:
-            codigos_extra[item["codigo"]] = d
-    for cod, info in plan1.items():
-        d = info.get("descricao")
-        if d:
-            codigos_extra[cod] = d
+    # auxiliares (Controle de Reposição, Giro, Norma, Carteira). A prioridade é
+    # definida em _descricoes_auxiliares (Carteira < Posição < Norma < Giro < Plan1).
+    codigos_extra = _descricoes_auxiliares(leitura)
 
     def _novo_ou_atualizar(base: Produto, existente) -> None:
         base.origem = previa.origem
@@ -305,10 +354,9 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
         # (a descrição vem da aba de maior prioridade disponível). Isso garante
         # que posições/giro/normas/carteira não sejam descartadas e que os
         # totais (ex.: Consolidação de Posições) confiram com a planilha.
-        codigos_referenciados = set(codigos_extra)
-        for fonte in (leitura.posicoes, leitura.normas, leitura.giros):
-            codigos_referenciados.update(item["codigo"] for item in fonte)
-        for cod in sorted(codigos_referenciados):
+        # Códigos sem nenhuma descrição não são criados (mesma regra da
+        # inserção manual: descrição é obrigatória).
+        for cod in sorted(_codigos_auxiliares(leitura)):
             if cod in produtos_planilha:
                 continue
             existente = produto_repo.obter(conn, cod)

@@ -30,6 +30,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from gestao_estoque.importers.numeros import limpar_texto as _txt, parse_numero as _num_br
+
 # Índices de coluna resolvidos na linha de cabeçalho.
 @dataclass
 class ColunasSankhya:
@@ -76,10 +78,6 @@ def normalizar_rotulo(valor: Any) -> str:
     return re.sub(r"[\s_\-.]+", "", texto).upper()
 
 
-def _txt(v: Any) -> str:
-    return "" if v is None else str(v).strip()
-
-
 def _txt_compacto(v: Any) -> str:
     """Texto curto para campos como empresa (4.0 -> "4")."""
     if v is None:
@@ -97,34 +95,6 @@ def _cod(v: Any) -> Optional[str]:
         return str(int(v))
     s = str(v).strip()
     return s or None
-
-
-_NUM_TOKEN = re.compile(r"[+-]?[\d.,]+")
-
-
-def _num_br(v: Any) -> Optional[float]:
-    """Converte número no padrão brasileiro ("1.234,56", "2,00000", "0,00 UN").
-
-    Extrai o primeiro token numérico (ignora sufixos como a unidade) e resolve
-    o separador decimal: com '.' e ',' usa a convenção BR (ponto = milhar);
-    só com ',' assume decimal brasileiro; só com '.' assume decimal ponto.
-    """
-    if v is None or v == "":
-        return None
-    if isinstance(v, (int, float)):
-        return float(v)
-    m = _NUM_TOKEN.search(str(v).strip())
-    if not m:
-        return None
-    token = m.group(0)
-    try:
-        if "." in token and "," in token:
-            return float(token.replace(".", "").replace(",", "."))
-        if "," in token:
-            return float(token.replace(",", "."))
-        return float(token)
-    except ValueError:
-        return None
 
 
 def _extrair_unidade(v: Any) -> str:

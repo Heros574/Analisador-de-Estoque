@@ -25,7 +25,7 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
 - Exportações: `%LOCALAPPDATA%\EstoqueDesktop\exportacoes\`
 
 ## Telas
-- **Painel:** KPIs clicáveis (abrem a lista dos produtos/posições de cada indicador; passar o mouse mostra um balão explicando o indicador), ABC, top 10 giro, alertas e histórico de importações
+- **Painel:** barra lateral retrátil (botão ☰ no topo) e **9 indicadores** — cada cartão mostra **um único dado** (Produtos cadastrados, Ocupação atual, Ocupação projetada, Paletes ocupados, Paletes disponíveis, Venda média/mês, Estoque excedente, Disponibilidade negativa e Ocupação física). Todos os cartões são clicáveis e abrem uma **janela dedicada** com o valor, os critérios do cálculo e a tabela dos registros reais (com pesquisa, ordenação e filtro); passar o mouse mostra um balão explicativo. Traz também o gráfico **ABC** (clicar em A/B/C abre um painel interno só com os nomes dos produtos da categoria), o **top 10 de vendas** (passe o mouse na barra para ver o nome completo do produto e a quantidade vendida), o cartão **Alertas** (somente situações que exigem atenção, agrupadas por gravidade) e o histórico de importações
 - **Produtos:** CRUD com marcação de "edição manual" (preservada ao reimportar)
 - **Importação:** análise prévia + escolha de estratégia de conflito (transacional)
 - **Reposição:** linhas calculadas conforme regras validadas + exportação + filtro instantâneo
@@ -34,6 +34,11 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
 - **Giro/ABC:** classificação por venda média/mês + filtro instantâneo
 - **Relatórios/Backup:** exportações diversas e backup/restauração
 
+## Capacidade e ocupação (não confundir)
+O painel separa **duas** medidas de capacidade:
+- **Capacidade física do armazém** (em paletes): **648** paletes = **90** no piso (chão) + **558** nas gôndolas. Os cartões **Paletes ocupados** (soma dos paletes usados pelas posições), **Paletes disponíveis** (648 − ocupado) e **Ocupação física** (ocupado ÷ 648) usam essa base.
+- **Capacidade das posições** (métrica da planilha, em unidades de produto: capacidade + norma×3): base dos cartões **Ocupação atual** e **Ocupação projetada**. É um número diferente e serve a outra finalidade.
+
 ## Importação da planilha
 - **Nunca** executa macros. Lê valores via `openpyxl` (data_only).
 - Estratégias:
@@ -41,6 +46,17 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
   - *Sobrescrever tudo*: substitui valores pela planilha
   - *Manter existentes*: só importa novos produtos
 - É transacional: se ocorrer erro, nada é gravado.
+- **Regras de leitura (iguais às da inserção manual):**
+  - **Código** e **descrição** são obrigatórios. Linha sem código é ignorada;
+    linha sem descrição em nenhuma aba é **inválida** e não é importada.
+  - **Código repetido**: vale apenas a **primeira** ocorrência (as demais vão para "duplicados").
+  - Descrição ausente na Entrada pode ser recuperada nas abas auxiliares
+    (prioridade: Carteira < Controle < Norma < Giro < Plan1).
+  - Campos numéricos vazios viram **0**; valor unitário/cubagem vazios ficam **não informados**.
+  - Sentinelas de erro do Excel (`#N/A`, `#REF!`, `#DIV/0!`…) são tratadas como **vazio**.
+  - Números são aceitos em BR e US (`1.234,56` ou `1234,56`).
+- O documento completo do padrão de dados está em
+  [`docs/padrao_insercao_importacao_dados.pdf`](padrao_insercao_importacao_dados.pdf).
 
 ## Importação do estoque virtual Sankhya
 - Na tela **Importação**, escolha o arquivo exportado do Sankhya (`.xls`, `.xlsx` ou `.csv`).

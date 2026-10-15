@@ -14,13 +14,14 @@ src/gestao_estoque/
 ├── domain/        # modelos + regras puras (rules.py)
 ├── repositories/  # CRUD por entidade
 ├── services/      # orquestração (estoque/import/export/bootstrap/backup)
-├── importers/     # leitura controlada Excel
+├── importers/     # leitura controlada Excel/Sankhya + normalização (numeros.py)
 ├── exports/       # exportação xlsx/csv
 └── ui/            # PySide6 (tema, widgets, páginas, janela)
 tests/             # testes automatizados + golden fixtures (tests/fixtures)
 scripts/diagnostics/  # utilitários de diagnóstico da planilha + dumps de referência
+scripts/gerar_padrao_dados.py  # gera o PDF normativo de inserção/importação
 data/samples/      # planilha original (golden) + cópia com endereçamento (bootstrap)
-docs/              # manual do usuário + documentação técnica
+docs/              # manual do usuário + documentação técnica + PDF do padrão de dados
 INICIAR_WINDOWS.bat
 estoque.spec      # PyInstaller
 requirements.txt
@@ -34,6 +35,7 @@ Funções puras extraídas e validadas contra a planilha:
 - `giro_diario(venda_media_mes)` = venda/30
 - `estoque_seguranca(dias, giro_diario)` = dias×giro_diario (respeita override manual vindo de T sem fórmula)
 - `estoque_deficitario_pallet(seg, virtual, norma)` = MAX(T-V,0)/norma
+- `estoque_acima_demanda(estoque_virtual, estoque_seguranca)` = MAX(V-T,0) — sobra de estoque sobre a demanda de cobertura (estoque de segurança); complementa o déficit e alimenta o indicador **"Estoque excedente"**
 - `sugestao_pallet(u, classe, norma_palete, seg, virtual)` conforme lógica aninhada da planilha
 - `capacidade_total_posicao(cap, norma)` = cap + norma×3
 - `overloading(nivel, cap, estoque, norma)` = Nível==0 ? MAX(estoque-cap,0) : MAX(estoque-norma,0)
@@ -41,13 +43,42 @@ Funções puras extraídas e validadas contra a planilha:
 - `volumes_pedido(conf_pallet, norma_palete)` = conf×norma_palete
 - `cubagem_pedido(conf_pallet, norma_palete, cubagem_unit)` = conf×norma_palete×cubagem_unit (arredondado p/ 2)
 
+## 3b) Capacidade e ocupação — dois conceitos distintos
+O sistema representa **duas noções de capacidade** que não devem ser confundidas:
+
+1. **Capacidade calculada das posições** (derivada da planilha): `Controle!P = capacidade + norma×3`
+   (`capacidade_total_posicao`), na **unidade de cada produto**. Em `indicadores_dashboard`,
+   `capacidade_total` = Σ P, `uso_total` = Σ `Controle!K` (estoque) e `ocupacao = uso_total/capacidade_total`
+   (métrica da coluna D de *Consolidado Posições*). No dashboard aparece como **"Capacidade das posições"** e
+   **"Ocupação atual/projetada"**.
+2. **Capacidade física do armazém** (informada pela operação), em **paletes** — constantes em `config.py`:
+   - piso (chão): **90** paletes (`CAPACIDADE_PISO_PALLETS`);
+   - gôndolas: **558** paletes (`CAPACIDADE_GONDOLAS_PALLETS`);
+   - total: **648** paletes (`CAPACIDADE_FISICA_PALLETS` = soma das duas).
+   - Ocupação em paletes = Σ `Controle!O` (`pallets_n0`) → `Indicador.paletes_ocupados`.
+   - Disponível = 648 − ocupado → `Indicador.paletes_disponiveis` (nunca negativo).
+   - Ocupação física = ocupados/648 → `Indicador.ocupacao_fisica`.
+   No dashboard aparecem como **"Paletes ocupados"**, **"Paletes disponíveis"** e
+   **"Ocupação física"**.
+
+> A planilha assume 4 paletes por posição (*Consolidado Posições Projetado*, coluna E = 4). O valor de 648
+> vem da operação e **não** é derivado desse cálculo; por isso é exibido separadamente da capacidade das
+> posições. Nenhuma regra de negócio existente foi alterada: os 648 apenas alimentam os novos indicadores físicos.
+
 ## 4) Importação segura
 - Não executa macros VBA. Usa `openpyxl.load_workbook(..., data_only=True/False)`.
 - `abrir_formulas()` abre em `data_only=False` para detectar se célula é fórmula (`startswith('=')`). Coluna T (20) de Controle: se **não** for fórmula → valor manual → persistido em `posicoes.estoque_seguranca_manual` e usado no cálculo.
-- Prévia (`analisar`): valida estrutura, conta novos/existentes/duplicados/inválidos, retorna `PreviaImportacao`.
-- Aplicação (`aplicar`): transacional (`transacao` com commit/rollback). Cria placeholders para códigos presentes em abas auxiliares (prioridade: Plan1>Giro>Norma>Posição>Carteira) com descrição mínima.
+- **Normalização compartilhada** (`importers/numeros.py`): `parse_numero` (BR/US, sufixo de unidade, vazio→`None`), `limpar_texto` (strip) e `eh_erro_excel` (sentinela `#N/A`, `#REF!`, `#DIV/0!`… → vazio). Usados por `excel_reader`, `sankhya_reader` e pela tela de Produtos (`_opcional`), garantindo que importar e digitar interpretem o mesmo valor da mesma forma.
+- Prévia (`analisar`): valida estrutura e classifica em novos/existentes/duplicados/inválidos com as **mesmas regras** de `aplicar` (ver abaixo), retornando `PreviaImportacao`.
+- Aplicação (`aplicar`): transacional (`transacao` com commit/rollback). Helpers `_produtos_efetivos`, `_descricoes_auxiliares` e `_codigos_auxiliares` compartilhados entre prévia e aplicação.
+- **Regras de efetivação (alinhadas à inserção manual, que exige código *e* descrição):**
+  - A **primeira ocorrência** de um código na Entrada prevalece; linhas repetidas viram "duplicados".
+  - Descrição vazia/erro é recuperada das abas auxiliares; prioridade (a última não vazia prevalece): **Carteira < Controle < Norma < Giro < Plan1**.
+  - Sem descrição em lugar algum ⇒ linha **inválida** (não importada).
+  - Produtos só presentes em abas auxiliares (com descrição) são criados como cadastro mínimo para não descartar posições/giro/normas/carteira.
 - Estratégias: `preservar_manual` (padrão), `atualizar`, `manter`. Campos marcados manualmente em `produtos.manual_fields` são preservados na primeira estratégia.
 - Banco: `user_version=2`. Migração adiciona `estoque_seguranca_manual` em `posicoes`.
+- Padrão oficial documentado em `docs/padrao_insercao_importacao_dados.pdf` (gerado por `scripts/gerar_padrao_dados.py`).
 
 ## 4b) Importação do estoque virtual Sankhya
 - Detecção em `import_service.analisar`: a planilha padrão tem prioridade
@@ -72,7 +103,7 @@ Tabelas: `config`, `produtos`, `posicoes`, `normas`, `giro`, `carteira`, `histor
 
 ## 6) Serviços
 - `estoque_service`: `calcular_reposicao`, `consolidar_posicoes`, `classificacao_abc_por_produto`, `indicadores_dashboard`. Usa override de estoque de segurança quando presente.
-- `import_service`: análise+aplicação com união de códigos e placeholders.
+- `import_service`: análise+aplicação com regras compartilhadas (`_produtos_efetivos`, `_descricoes_auxiliares`, `_codigos_auxiliares`) — primeira ocorrência vence, descrição obrigatória com fallback nas abas auxiliares e placeholders para códigos só de abas auxiliares.
 - `export_service`: `.xlsx`/.csv` com cabeçalho estilizado (openpyxl). CSV usa `utf-8-sig` e separador `;`.
 - `backup_service`: backup via `conn.backup()` SQLite.
 - `bootstrap`: inicializa esquema + carga inicial se banco vazio (prefere a cópia com
@@ -83,24 +114,29 @@ Tabelas: `config`, `produtos`, `posicoes`, `normas`, `giro`, `carteira`, `histor
 
 ## 7) Testes
 Testes localizados em `tests/` com fixtures isoladas (banco temporário). Golden fixtures em `tests/fixtures/*.csv` exportados da planilha original.
-- `test_rules.py`: 17 fórmulas validadas
-- `test_reposicao.py`: 2932 comparações (Controle), ABC (Giro), consolidados (atual/projetado)
+- `test_rules.py`: fórmulas validadas + capacidade física do armazém (90/558/648) + sobra de estoque sobre a demanda (`estoque_acima_demanda`)
+- `test_reposicao.py`: 2932 comparações (Controle), ABC (Giro), consolidados (atual/projetado) e indicadores de capacidade física em paletes
 - `test_import_and_db.py`: importação, validação, rollback, preservação manual, integridade
+- `test_sankhya.py`: estoque virtual (xlsx/csv; xls BIFF quando `xlwt` disponível)
+- `test_leitura.py`: normalização numérica/texto, sentinelas de erro do Excel, duplicados (primeira ocorrência), linha sem descrição (inválida) e recuperação de descrição em abas auxiliares
 - `test_export.py`: exportação xlsx/csv + backup
+- `test_dashboard.py`: UI offscreen (`QT_QPA_PLATFORM=offscreen`) — o painel expõe exatamente os nove indicadores na ordem definida e todos são clicáveis com unidade; cada detalhe é consistente com o valor do painel (produtos, excedente e disponibilidade negativa); o tooltip do top 10 traz o nome completo e a quantidade; o clique no ABC abre o modal com apenas os nomes da categoria (e trata categoria vazia); o painel funciona sem dados
 
-Execução (a partir da raiz do repo): `$env:PYTHONUTF8=1; python -m pytest tests -q` → **25 passed**.
+Execução (a partir da raiz do repo): `$env:PYTHONUTF8=1; python -m pytest tests -q` → **60 passed, 1 skipped** (o skip é o teste .xls BIFF que depende da dependência opcional `xlwt`).
 
 ## 8) UI (PySide6)
-Tema centralizado (`ui/tema.py`) com paleta sóbria. Componentes reutilizáveis (`ui/widgets.py`): cartões, indicadores, tabelas ordenáveis com `Qt.UserRole` para valores numéricos. Contexto compartilhado (`ui/contexto.py`). Páginas: Dashboard, Produtos, Importação, Reposição, Normas, Posições/Capacidade, Giro/ABC, Relatórios/Backup. MainWindow com sidebar + topo + stacked pages. Matplotlib embutido para gráficos ABC e top 10.
-KPIs do Painel são clicáveis (drill-down com a lista dos produtos/posições + filtro próprio).
+Tema centralizado (`ui/tema.py`) com paleta sóbria. Componentes reutilizáveis (`ui/widgets.py`): cartões, indicadores, tabelas ordenáveis com `Qt.UserRole` para valores numéricos. Contexto compartilhado (`ui/contexto.py`). Páginas: Dashboard, Produtos, Importação, Reposição, Normas, Posições/Capacidade, Giro/ABC, Relatórios/Backup. MainWindow com **sidebar retrátil** (botão ☰ anima `maximumWidth` via `QPropertyAnimation`) + topo + stacked pages. Matplotlib embutido para gráficos ABC e top 10.
+
+**Painel:** apresenta **exclusivamente nove indicadores**, na ordem: Produtos cadastrados; Ocupação atual; Ocupação projetada; Paletes ocupados; Paletes disponíveis; Venda média/mês; Estoque excedente; Disponibilidade negativa; Ocupação física. Cada cartão exibe **um único dado** (título, valor, unidade e descrição contextual) e é clicável: abre uma **janela dedicada, não modal** (`ui/pages/detalhe.py`, `JanelaDetalheIndicador`) montada a partir de **uma única especificação parametrizada** (`especificacao(ctx, chave)`) — valor consolidado, critérios do cálculo e a tabela dos registros reais com busca/ordenação/filtro. Os indicadores físicos usam a capacidade do armazém de **648 paletes** (piso 90 + gôndolas 558) e a ocupação em paletes (Σ `Controle!O`); "Ocupação atual/projetada" continuam na métrica calculada da planilha (unidades) — ver §3b. "Estoque excedente" conta os produtos cujo estoque virtual supera a demanda de cobertura (estoque de segurança, `estoque_acima_demanda`). O cartão **Alertas** apresenta apenas situações que exigem atenção, agrupadas por gravidade (Críticos/Atenção), com drill-down pela mesma janela de detalhe.
+Gráficos: o **ABC** (barras A/B/C) abre um **modal interno** (`JanelaCategoriaABC`) que lista **apenas os nomes** dos produtos da categoria clicada (categoria vazia mostra "Nenhum produto nesta categoria"); o **top 10 de vendas** mostra, ao passar o mouse/toque sobre a barra, um balão com o **nome completo** do produto e a quantidade vendida.
 Tabelas de Reposição, Normas, Posições e Giro têm filtro instantâneo (insensível a maiúsculas/acentos), reaplicado a cada recarga.
 
 ## 9) Empacotamento
 `estoque.spec`: Analysis+EXE+COLLECT, console=False (janela), UPX habilitado. Gerar: `pyinstaller estoque.spec` → `dist/GestaoEstoque/`. Dependências: PySide6, openpyxl, matplotlib, xlrd.
 
 ## 10) Riscos/limitações conhecidas
-- UI é funcional e completa; testes cobrem backend/regras. Não há testes automatizados da UI (fora escopo).
-- PDF (solicitado "PDF if possible" em requisitos gerais) não foi implementado — exportações focam em `.xlsx`/`.csv`. Poderia ser adicionado via `reportlab`/`weasyhtml` se desejado.
+- Testes de UI são feitos em modo **offscreen** (`tests/test_dashboard.py`), cobrindo os nove indicadores, as janelas de detalhe, o tooltip do top 10 e o modal da classificação ABC; a verificação visual fina ainda é feita por smoke test offscreen manual.
+- PDF normativo implementado: `scripts/gerar_padrao_dados.py` gera `docs/padrao_insercao_importacao_dados.pdf` (A4, via `QTextDocument`+`QPrinter`). Exportações operacionais seguem em `.xlsx`/`.csv`.
 - `estoque.spec` não embute ícone (none). Pode-se adicionar `icon='icone.ico'` se houver.
 - Em modo script, matplotlib usa backend `qtagg` (ok). No .exe, PyInstaller cuida de `hiddenimports`.
 

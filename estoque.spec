@@ -11,6 +11,9 @@ RAIZ = Path(SPECPATH).resolve()
 added_files = [
     ('data/samples/PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm',
      'data/samples'),
+    # Logotipo da marca (lido por gestao_estoque.ui.recursos).
+    ('src/gestao_estoque/ui/assets',
+     'gestao_estoque/ui/assets'),
 ]
 
 a = Analysis(

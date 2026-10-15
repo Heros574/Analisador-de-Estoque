@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QFileDialog, QHBoxLayout, QLabel, QPushButton, QSplitter,
 )
 
+from gestao_estoque import config
 from gestao_estoque.exports import export_service
 from gestao_estoque.services import estoque_service
 from gestao_estoque.ui import tema
@@ -66,7 +67,7 @@ class PaginaPosicoes(PaginaBase):
                 item(fmt_num(p.capacidade_total), numero=p.capacidade_total, alinhar_direita=True),
                 item(fmt_num(uso), numero=uso, alinhar_direita=True),
                 item(fmt_pct(ocup, 1), numero=ocup, alinhar_direita=True,
-                     cor=tema.VERMELHO if ocup > 1.0 else (tema.LARANJA if ocup > 0.8 else tema.VERDE)),
+                     cor=tema.VERMELHO if ocup > 1.0 else (tema.AMBAR if ocup > 0.8 else tema.VERDE)),
                 item(fmt_num(p.pallets_uso), numero=p.pallets_uso, alinhar_direita=True),
                 item(fmt_num(uso / p.n_produtos if p.n_produtos else 0, 1),
                      numero=(uso / p.n_produtos if p.n_produtos else 0), alinhar_direita=True),
@@ -74,10 +75,20 @@ class PaginaPosicoes(PaginaBase):
         self.tabela.preencher(dados)
         total_cap = sum(c.capacidade_total for c in cons)
         total_uso = sum((c.uso_projetado if projetado else c.uso_total) for c in cons)
+        # Duas noções de capacidade, explicitamente separadas:
+        #  - das posições (planilha, em unidades): total_cap / total_uso;
+        #  - física do armazém (paletes): config.CAPACIDADE_FISICA_PALLETS.
+        cap_fis = float(config.CAPACIDADE_FISICA_PALLETS)
+        total_pallets = sum(c.pallets_uso for c in cons)
+        disp_fis = max(cap_fis - total_pallets, 0.0)
         self.rotulo.setText(
-            f"{len(cons)} posições • Capacidade total: {fmt_num(total_cap)} • "
+            f"{len(cons)} posições • Capacidade das posições: {fmt_num(total_cap)} • "
             f"Uso {'projetado' if projetado else 'atual'}: {fmt_num(total_uso)} • "
-            f"Ocupação: {fmt_pct(total_uso/total_cap if total_cap else 0, 1)}")
+            f"Ocupação das posições: {fmt_pct(total_uso/total_cap if total_cap else 0, 1)}\n"
+            f"Capacidade física: {fmt_num(cap_fis, 0)} paletes • "
+            f"Paletes em uso: {fmt_num(total_pallets, 2)} • "
+            f"Disponíveis: {fmt_num(disp_fis, 2)} • "
+            f"Ocupação física: {fmt_pct(total_pallets/cap_fis if cap_fis else 0, 1)}")
 
     def _exportar(self) -> None:
         cons = estoque_service.consolidar_posicoes(self.ctx.conn, projetado=self._projetado)

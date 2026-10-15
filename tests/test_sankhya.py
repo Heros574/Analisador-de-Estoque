@@ -71,7 +71,7 @@ def test_analisar_e_aplicar_soma_por_produto(conexao_vazia, tmp_path):
     assert "103" in previa.invalidos  # sem descrição
 
     resumo = import_service.aplicar(previa, conexao_vazia, estrategia="atualizar")
-    assert resumo["novos"] == 3
+    assert resumo["novos"] == 2  # 103 (sem descrição) não é importado
 
     p = produto_repo.obter(conexao_vazia, "780")
     assert p.estoque == 15  # 10 + 5 somados
@@ -85,6 +85,7 @@ def test_analisar_e_aplicar_soma_por_produto(conexao_vazia, tmp_path):
     assert (p101.estoque, p101.reservado, p101.unidade) == (7, 1, "PC")
 
     assert produto_repo.obter(conexao_vazia, "102") is None  # SITUACAO ignorada
+    assert produto_repo.obter(conexao_vazia, "103") is None  # sem descrição
     assert any("não pertence" in a for a in previa.avisos)
 
 
@@ -108,7 +109,8 @@ def test_csv_sem_padrao_sankhya_e_rejeitado(conexao_vazia, tmp_path):
 
 def _gravar_xls(caminho: Path) -> Path:
     """Gera um .xls BIFF (como a exportação real do Sankhya) via xlwt."""
-    import xlwt
+    import pytest
+    xlwt = pytest.importorskip("xlwt", reason="xlwt é dependência opcional só de teste")
     wb = xlwt.Workbook()
     ws = wb.add_sheet("new sheet")
     ws.write(0, 0, "arquivo")
@@ -129,7 +131,7 @@ def test_xls_biff_com_layout_real(conexao_vazia, tmp_path):
     assert previa.origem == "Sankhya"
     assert previa.valido, previa.problemas
     resumo = import_service.aplicar(previa, conexao_vazia, estrategia="atualizar")
-    assert resumo["novos"] == 3
+    assert resumo["novos"] == 2  # 103 (sem descrição) não é importado
     p = produto_repo.obter(conexao_vazia, "780")
     assert (p.estoque, p.reservado, p.unidade) == (15, 2, "UN")
     assert produto_repo.obter(conexao_vazia, "102") is None

@@ -99,6 +99,7 @@ class LinhaReposicao:
     overloading: float = 0.0
     pallets_n0: float = 0.0
     estoque_excedente: float = 0.0
+    estoque_acima_demanda: float = 0.0
     classificacao: str = ""
     dias_estoque: float = 0.0
     giro_diario: float = 0.0

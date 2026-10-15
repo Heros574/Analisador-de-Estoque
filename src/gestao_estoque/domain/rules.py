@@ -95,6 +95,21 @@ def estoque_excedente(estoque: Num, capacidade: Num) -> float:
     return max(_n(estoque) - _n(capacidade), 0.0)
 
 
+def estoque_acima_demanda(estoque_virtual: Num, estoque_seguranca: Num) -> float:
+    """Sobra de estoque sobre a demanda de cobertura (estoque de segurança).
+
+    É o complemento de ``estoque_deficitario_pallet``: enquanto o déficit mede
+    quanto **falta** para cobrir a demanda (``MAX(T - V, 0)``), este valor mede
+    quanto **sobra** (``MAX(V - T, 0)``). Aqui ``T`` é o estoque de segurança
+    (*Controle!T* = dias de estoque × giro diário), a demanda que se deseja
+    cobrir, e ``V`` é o estoque virtual disponível (*Controle!V*).
+
+    Um produto com valor maior que zero tem estoque acima do que a demanda
+    exige para o horizonte configurado.
+    """
+    return max(_n(estoque_virtual) - _n(estoque_seguranca), 0.0)
+
+
 def pallets_excedente(estoque: Num, capacidade: Num, norma: Num) -> float:
     """Pallets - N0 (Controle!M) = (Estoque - N0) / Norma p/ palete."""
     n = _n(norma)

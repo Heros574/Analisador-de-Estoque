@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from gestao_estoque.exports import export_service
+from gestao_estoque.importers.numeros import parse_numero
 from gestao_estoque.repositories import produto_repo
 from gestao_estoque.domain.models import Produto
 from gestao_estoque.ui import tema
@@ -274,13 +275,12 @@ class PaginaProdutos(PaginaBase):
 
 
 def _opcional(texto: str):
-    texto = texto.strip().replace(",", ".")
-    if not texto:
-        return None
-    try:
-        return float(texto)
-    except ValueError:
-        return None
+    """Converte um campo opcional digitado (vazio ou inválido => None).
+
+    Usa a mesma normalização numérica da importação (aceita ``12.5`` e
+    ``12,5``; vazio ou texto não numérico resulta em ``None``).
+    """
+    return parse_numero(texto)
 
 
 def _mudou(a, b) -> bool:
