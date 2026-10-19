@@ -1,26 +1,31 @@
 {
   // Configuração específica do projeto "Analisador de Estoque".
   // Carregada quando o OpenCode é aberto neste diretório (ou em subpastas).
-  // Fonte: https://opencode.ai/v2/docs/config
+  // Fonte: https://opencode.ai/docs/config/
   "$schema": "https://opencode.ai/config.json",
+
+  // Modelo padrão (mesmo usado na sessão atual).
+  "model": "opencode/big-pickle",
 
   // Formatação automática de Python via ruff (se instalado no ambiente).
   "formatter": true,
 
   // Proteções específicas deste projeto. Regras globais continuam valendo;
   // estas são avaliadas depois (a última regra que casa vence).
-  "permissions": [
+  "permission": {
     // Planilhas originais / de referência: leitura livre, edição sob aprovação.
-    { "action": "read", "resource": "data/samples/**", "effect": "allow" },
-    { "action": "edit", "resource": "data/samples/**", "effect": "ask" },
-    { "action": "edit", "resource": "**/*.xlsm", "effect": "ask" },
-    { "action": "edit", "resource": "**/*.xlsx", "effect": "ask" },
-    { "action": "edit", "resource": "**/*.xls", "effect": "ask" },
-    // Artefatos de diagnóstico gerados por script.
-    { "action": "edit", "resource": "scripts/diagnostics/dumps/**", "effect": "ask" },
-
+    "read": { "data/samples/**": "allow" },
+    "edit": {
+      "data/samples/**": "ask",
+      "**/*.xlsm": "ask",
+      "**/*.xlsx": "ask",
+      "**/*.xls": "ask",
+      "scripts/diagnostics/dumps/**": "ask"
+    },
     // Testes do projeto: rotina de baixo risco.
-    { "action": "shell", "resource": "python -m pytest *", "effect": "allow" },
-    { "action": "shell", "resource": "python -m ruff *", "effect": "allow" }
-  ]
+    "bash": {
+      "python -m pytest *": "allow",
+      "python -m ruff *": "allow"
+    }
+  }
 }
