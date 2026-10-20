@@ -1,0 +1,3 @@
+A planilha informações Produtos diz o código e o nome de todos os produtos acompanhada da norma de palete de cada um, devemos considerar apenas "AEREO" e "Planilha2" desconsiderando o picking e ela também é um mapa do galpão que indica onde as coisas estão pelo sistema usando de ruas e etc
+
+A planilha PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Original tem toda a logica de como o projeto funciona ela não deve ser alterada em nenhuma situação 

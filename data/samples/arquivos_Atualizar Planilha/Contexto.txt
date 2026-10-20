@@ -1,0 +1,14 @@
+Segue a relação entre os nomes das colunas e o que elas representam, as com irrelevante é porque as informações delas não importam
+
+Cód. Emp. -> Código da empresa
+Empresa	 -> Nome da Empresa
+Cód. Prod. -> Código do Produto	
+Produto	 -> Nome do Produto
+Estoque	-> Quantidade estocada no galpão
+ESTQFABALMGAL -> Irrelevante
+RESERVADO_OC -> Irrelevante	
+RESERVADO -> Reservado para algum pedido	
+Produzir -> Irrelevante	
+Disponível -> Quantidade disponivel (Estoque - Reservado)	
+FATURADO -> Quantidade Vendida no periodo determinado
+RESERVFABALMGAL -> irrelevante
