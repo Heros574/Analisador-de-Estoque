@@ -63,3 +63,17 @@ def parse_numero(valor: Any) -> Optional[float]:
         return float(token)
     except ValueError:
         return None
+
+
+def celula_vazia(valor: Any) -> bool:
+    """Indica se a célula está de fato vazia (e não apenas com valor zero).
+
+    Difere de ``parse_numero(...) is None`` no caso de texto não numérico: aqui
+    "sem saldo" exige ausência de conteúdo, enquanto um texto ilegível é
+    tratado como erro de leitura (e não como saldo zerado).
+    """
+    if valor is None:
+        return True
+    if isinstance(valor, str):
+        return not valor.strip()
+    return False

@@ -18,7 +18,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 RAIZ = Path(__file__).resolve().parents[2]
-PLANILHA_PADRAO = RAIZ / "data" / "samples" / "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm"
+PLANILHA_PADRAO = RAIZ / "data" / "samples" / "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Original.xlsm"
 
 
 def resolver_planilha(arg: str | None) -> Path:

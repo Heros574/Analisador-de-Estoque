@@ -23,23 +23,19 @@ def _dir_recursos() -> Optional[Path]:
     return Path(base) if base else None
 
 
-# Locais onde procurar a planilha inicial (cópia com endereçamento primeiro,
-# original como fallback).
-_CANDIDATOS_NOMES = [
-    "PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm",
-    "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm",
-]
+# Locais onde procurar a planilha inicial. A lista de nomes vem de
+# ``config.EXCEL_PADRAO_NOMES`` (fonte única de verdade, compartilhada com os
+# testes e o empacotador).
 _CANDIDATOS_EMBUTIDOS = (
-    [str(_dir_recursos() / "data" / "samples" / _CANDIDATOS_NOMES[0])]
+    [str(_dir_recursos() / "data" / "samples" / config.EXCEL_PADRAO_NOMES[0])]
     if _dir_recursos() else []
 )
 CANDIDATOS = (
     [os.environ.get("ESTOQUE_EXCEL_INICIAL", "")] +
     _CANDIDATOS_EMBUTIDOS +
     [str(Path(__file__).resolve().parents[3] / "data" / "samples" / n)
-     for n in _CANDIDATOS_NOMES] +
-    [str(Path.home() / "Desktop" /
-        "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm")]
+     for n in config.EXCEL_PADRAO_NOMES] +
+    [str(Path.home() / "Desktop" / n) for n in config.EXCEL_PADRAO_NOMES]
 )
 
 

@@ -24,7 +24,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 RAIZ = Path(__file__).resolve().parents[2]
-BASE_PADRAO = RAIZ / "data" / "samples" / "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm"
+BASE_PADRAO = RAIZ / "data" / "samples" / "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Original.xlsm"
 ENDERECO_PADRAO = RAIZ / "Testes_PLanilhas" / "ENDEREÇAMENTO PICKING.xlsx"
 SAIDA_PADRAO = RAIZ / "data" / "samples" / "PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm"
 

@@ -25,7 +25,9 @@ import os
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Optional
 
+from gestao_estoque import config
 from gestao_estoque.database.connection import transacao
 from gestao_estoque.domain.models import GiroProduto, NormaTransferencia, PosicaoEstoque, Produto
 from gestao_estoque.importers import excel_reader, sankhya_reader
@@ -59,6 +61,8 @@ class PreviaImportacao:
     total_normas: int = 0
     total_giros: int = 0
     total_carteira: int = 0
+    # data/hora de emissao do extrato do ERP (vintage dos dados)
+    data_emissao: Optional[datetime] = None
     _leitura: excel_reader.ResultadoLeitura | None = None
 
     @property
@@ -91,28 +95,30 @@ def _carregar_sankhya(caminho: str, ext: str, previa: PreviaImportacao) -> bool:
     try:
         if ext == ".csv":
             previa.abas = ["csv"]
-            produtos, avisos, aba = sankhya_reader.ler_csv(caminho)
+            leitura = sankhya_reader.ler_csv(caminho)
         elif ext == ".xls":
             previa.abas = ["xls"]
-            produtos, avisos, aba = sankhya_reader.ler_xls(caminho)
+            leitura = sankhya_reader.ler_xls(caminho)
         else:
             wb = excel_reader.abrir(caminho)
             previa.abas = list(wb.sheetnames)
             try:
-                produtos, avisos, aba = sankhya_reader.ler_workbook(wb)
+                leitura = sankhya_reader.ler_workbook(wb)
             finally:
                 wb.close()
     except Exception as e:  # arquivo corrompido etc.
         previa.problemas.append(f"Não foi possível abrir o arquivo: {e}")
         return False
-    if not aba:
+    if not leitura.detectado:
         previa.problemas.append(
             "Padrão Sankhya não reconhecido: cabeçalho com as colunas "
             "CODPROD e DESCRPROD não foi localizado no arquivo.")
         return False
     previa._leitura = excel_reader.ResultadoLeitura(
-        produtos=produtos, avisos=avisos, abas_encontradas=previa.abas)
-    previa.avisos = list(avisos)
+        produtos=leitura.produtos, avisos=leitura.avisos,
+        abas_encontradas=previa.abas)
+    previa.avisos = list(leitura.avisos)
+    previa.data_emissao = leitura.emissao
     return True
 
 
@@ -210,6 +216,57 @@ def _classificar(conn: sqlite3.Connection, previa: PreviaImportacao) -> None:
     previa.total_giros = len(leitura.giros)
     previa.total_carteira = len(leitura.carteira)
 
+    # Regra de negócio: estoque vazio = produto sem saldo no galpão. Sem venda
+    # registrada, ele fica fora das contas (indicadores e reposição).
+    vendas = {g["codigo"]: (g.get("venda_media_mes") or 0.0) for g in leitura.giros}
+    for cod, g in giro_repo.mapa(conn).items():
+        vendas.setdefault(cod, g.venda_media_mes)
+    sem_saldo = [cod for cod, p in efetivos.items() if p.get("sem_saldo")]
+    # mesmo critério da regra (rules.fora_das_contas): sem faturado e sem giro.
+    sem_saldo_sem_venda = [
+        c for c in sem_saldo
+        if not (efetivos[c].get("faturado") or 0) and not vendas.get(c)
+    ]
+    if sem_saldo:
+        previa.avisos.append(
+            f"{len(sem_saldo)} produto(s) vieram sem saldo no galpão "
+            "(célula de estoque vazia).")
+    if sem_saldo_sem_venda:
+        previa.avisos.append(
+            f"{len(sem_saldo_sem_venda)} desses produto(s) não têm venda "
+            "registrada e ficarão fora das contas (indicadores e reposição).")
+
+    # Vintage: avisa quando o extrato é mais antigo que os dados já carregados.
+    _avisar_vintage(conn, previa)
+
+
+def _formatar_emissao(momento: datetime) -> str:
+    """Data/hora de emissão em texto amigável (dd/mm/aaaa às hh:mm)."""
+    return momento.strftime("%d/%m/%Y às %H:%M")
+
+
+def _avisar_vintage(conn: sqlite3.Connection, previa: PreviaImportacao) -> None:
+    """Avisa quando o extrato é mais antigo que os dados já carregados.
+
+    O *vintage* é a data/hora de emissão do relatório do ERP. Importar um
+    extrato mais antigo substitui os dados atuais por dados anteriores.
+    """
+    if previa.data_emissao is None:
+        return
+    atual = config_repo.obter(conn, config.CHAVE_VINTAGE)
+    if not atual:
+        return
+    try:
+        data_atual = datetime.fromisoformat(atual)
+    except ValueError:
+        return
+    if previa.data_emissao < data_atual:
+        previa.avisos.append(
+            f"Atenção: este relatório foi emitido em "
+            f"{_formatar_emissao(previa.data_emissao)}, mas os dados atuais são "
+            f"de {_formatar_emissao(data_atual)}. Importar substitui os dados "
+            "mais novos por dados mais antigos.")
+
 
 def analisar(caminho: str, conn: sqlite3.Connection) -> PreviaImportacao:
     """Lê o arquivo e monta uma prévia (não altera o banco)."""
@@ -241,15 +298,17 @@ def analisar(caminho: str, conn: sqlite3.Connection) -> PreviaImportacao:
         if ("Entrada de Produtos" not in wb.sheetnames
                 and _tem_ancoras_sankhya(wb)):
             previa.origem = "Sankhya"
-            produtos, avisos, aba = sankhya_reader.ler_workbook(wb)
-            if not aba:
+            leitura = sankhya_reader.ler_workbook(wb)
+            if not leitura.detectado:
                 previa.problemas.append(
                     "Padrão Sankhya não reconhecido: cabeçalho com as colunas "
                     "CODPROD e DESCRPROD não foi localizado no arquivo.")
                 return previa
             previa._leitura = excel_reader.ResultadoLeitura(
-                produtos=produtos, avisos=avisos, abas_encontradas=previa.abas)
-            previa.avisos = list(avisos)
+                produtos=leitura.produtos, avisos=leitura.avisos,
+                abas_encontradas=previa.abas)
+            previa.avisos = list(leitura.avisos)
+            previa.data_emissao = leitura.emissao
             _classificar(conn, previa)
             return previa
 
@@ -331,6 +390,8 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
                     valor_unitario=base.valor_unitario,
                     cubagem_unitaria=base.cubagem_unitaria,
                     dias_estoque=base.dias_estoque,
+                    # "sem saldo" vem da célula de estoque vazia na origem
+                    sem_saldo=bool(dado.get("sem_saldo", base.sem_saldo)),
                 )
                 # enriquecer com Plan1
                 pl = plan1.get(cod)
@@ -345,6 +406,9 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
                     for campo in manual:
                         if hasattr(base, campo):
                             novos_valores[campo] = getattr(base, campo)
+                    if "estoque" in manual:
+                        # estoque informado à mão => produto no galpão
+                        novos_valores["sem_saldo"] = False
 
                 for k, v in novos_valores.items():
                     setattr(base, k, v)
@@ -410,12 +474,18 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
             if produto_repo.existe(conn, cod):
                 produto_repo.atualizar_campo(conn, cod, "carteira", valor)
 
+        emissao = (previa.data_emissao.isoformat(timespec="minutes")
+                   if previa.data_emissao else None)
         historico_repo.registrar_importacao(
             conn, previa.arquivo, resumo["novos"], resumo["atualizados"],
             resumo["mantidos"], len(previa.invalidos),
             f"Posições:{resumo['posicoes']} Normas:{resumo['normas']} "
             f"Giro:{resumo['giros']} Carteira:{resumo['carteira']}",
+            data_emissao=emissao,
         )
+        if emissao:
+            # vintage dos dados: de quando é o extrato importado por último
+            config_repo.definir(conn, config.CHAVE_VINTAGE, emissao)
         config_repo.registrar_log(conn, "INFO", "Importação concluída",
                                   f"{previa.arquivo} :: {resumo}")
 

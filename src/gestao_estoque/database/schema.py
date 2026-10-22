@@ -6,7 +6,7 @@ from typing import Optional
 
 from gestao_estoque.database.connection import connect, transacao
 
-SCHEMA_VERSAO = 2
+SCHEMA_VERSAO = 4
 
 DDL = """
 CREATE TABLE IF NOT EXISTS config (
@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS produtos (
     dias_estoque      REAL DEFAULT 0,
     manual_fields     TEXT DEFAULT '',
     origem            TEXT DEFAULT 'Excel',
-    atualizado_em     TEXT DEFAULT ''
+    atualizado_em     TEXT DEFAULT '',
+    -- 1 = veio do ERP/planilha sem saldo no galpão (célula de estoque vazia)
+    sem_saldo         INTEGER DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_produtos_descricao ON produtos(descricao);
 
@@ -85,7 +87,9 @@ CREATE TABLE IF NOT EXISTS historico_importacoes (
     atualizados    INTEGER DEFAULT 0,
     ignorados      INTEGER DEFAULT 0,
     invalidos      INTEGER DEFAULT 0,
-    resumo         TEXT
+    resumo         TEXT,
+    -- data/hora de emissao do extrato importado (vintage); vazio p/ planilha
+    data_emissao   TEXT
 );
 
 CREATE TABLE IF NOT EXISTS historico_reposicoes (
@@ -129,5 +133,16 @@ def _migrar(conn: sqlite3.Connection) -> None:
             cols = [r[1] for r in conn.execute("PRAGMA table_info(posicoes)").fetchall()]
             if "estoque_seguranca_manual" not in cols:
                 conn.execute("ALTER TABLE posicoes ADD COLUMN estoque_seguranca_manual REAL")
+        if versao < 3:
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(produtos)").fetchall()]
+            if "sem_saldo" not in cols:
+                conn.execute(
+                    "ALTER TABLE produtos ADD COLUMN sem_saldo INTEGER NOT NULL DEFAULT 0")
+        if versao < 4:
+            cols = [r[1] for r in conn.execute(
+                "PRAGMA table_info(historico_importacoes)").fetchall()]
+            if "data_emissao" not in cols:
+                conn.execute(
+                    "ALTER TABLE historico_importacoes ADD COLUMN data_emissao TEXT")
         if versao < SCHEMA_VERSAO:
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSAO}")

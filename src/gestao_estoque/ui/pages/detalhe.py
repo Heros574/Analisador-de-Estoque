@@ -61,7 +61,7 @@ def especificacao(ctx: Contexto, chave: str, ind=None) -> EspecificacaoDetalhe:
         ind = estoque_service.indicadores_dashboard(ctx.conn)
 
     if chave == "produtos":
-        produtos = list(produto_repo.listar(ctx.conn, limite=100000))
+        produtos = estoque_service.produtos_que_entram_nas_contas(ctx.conn)
         linhas = [[
             (p.codigo, None),
             (p.descricao or "(sem descrição)", None),
@@ -71,7 +71,9 @@ def especificacao(ctx: Contexto, chave: str, ind=None) -> EspecificacaoDetalhe:
         ] for p in produtos]
         return EspecificacaoDetalhe(
             chave, "Produtos cadastrados", fmt_num(ind.total_produtos), "produtos",
-            "Total de produtos no cadastro (tabela 'produtos'). Um registro por produto.",
+            "Total de produtos que entram nas contas do estoque (tabela "
+            "'produtos'). Produtos sem saldo no galpão e sem venda registrada "
+            "ficam de fora. Um registro por produto.",
             ("Código", "Descrição", "Unidade", "Estoque", "Disponível"),
             linhas,
         )
@@ -166,7 +168,7 @@ def especificacao(ctx: Contexto, chave: str, ind=None) -> EspecificacaoDetalhe:
         )
 
     if chave == "excedente":
-        linhas_repo = estoque_service.calcular_reposicao(ctx.conn)
+        linhas_repo = estoque_service.calcular_reposicao(ctx.conn, incluir_sem_saldo=False)
         sel = [l for l in linhas_repo if l.estoque_acima_demanda > 0]
         sel.sort(key=lambda l: l.estoque_acima_demanda, reverse=True)
         linhas = [[
@@ -189,7 +191,7 @@ def especificacao(ctx: Contexto, chave: str, ind=None) -> EspecificacaoDetalhe:
         )
 
     if chave == "negativa":
-        linhas_repo = estoque_service.calcular_reposicao(ctx.conn)
+        linhas_repo = estoque_service.calcular_reposicao(ctx.conn, incluir_sem_saldo=False)
         sel = [l for l in linhas_repo if l.estoque_virtual < 0]
         sel.sort(key=lambda l: l.estoque_virtual)
         linhas = [[

@@ -86,7 +86,8 @@ class PaginaRelatorios(PaginaBase):
             self.lista_bkp.addItem(p.name + " — " + datetime.fromtimestamp(p.stat().st_mtime).strftime("%d/%m/%Y %H:%M"))
 
     def _exp_reposicao(self) -> None:
-        linhas = estoque_service.calcular_reposicao(self.ctx.conn)
+        linhas = [l for l in estoque_service.calcular_reposicao(self.ctx.conn)
+                  if not l.fora_das_contas]
         cab, dados = export_service.linhas_reposicao(linhas)
         self._salvar("reposicao", cab, dados)
 

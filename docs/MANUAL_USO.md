@@ -17,9 +17,8 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
    ```
 
 ## Primeiro uso
-- Na primeira execução, o aplicativo procura automaticamente a planilha com endereçamento
-  (`PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm`) para semear o banco, com fallback para a
-  planilha original. Caso não a encontre, vá em **Importação > Escolher arquivo** e selecione o arquivo `.xlsm`/`.xlsx`/`.xls`.
+- Na primeira execução, o aplicativo procura automaticamente a planilha original
+  (`PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Original.xlsm`) para semear o banco. Caso não a encontre, vá em **Importação > Escolher arquivo** e selecione o arquivo `.xlsm`/`.xlsx`/`.xls`.
 - O banco fica em: `%LOCALAPPDATA%\EstoqueDesktop\estoque.db`
 - Backups ficam em: `%LOCALAPPDATA%\EstoqueDesktop\backups\`
 - Exportações: `%LOCALAPPDATA%\EstoqueDesktop\exportacoes\`
@@ -62,7 +61,8 @@ O painel separa **duas** medidas de capacidade:
 - Na tela **Importação**, escolha o arquivo exportado do Sankhya (`.xls`, `.xlsx` ou `.csv`).
   O formato é detectado automaticamente (cabeçalho com `CODPROD` + `DESCRPROD`).
 - Mapeamento: `CODPROD`→código, `DESCRPROD`→descrição, `CODEMP`→empresa,
-  coluna de quantidade→estoque, `RESERVADO`→reservado, `CODVOL`→unidade.
+  coluna de quantidade→estoque, `RESERVADO`→reservado, `FATURADO`→faturado
+  (quantidade vendida no período), `CODVOL`→unidade.
 - Linhas do mesmo produto (várias empresas/locais) são **somadas**.
 - Linhas cuja `SITUACAO` indica que o estoque não pertence à empresa são ignoradas
   (aparecem nos avisos da prévia).
@@ -72,6 +72,32 @@ O painel separa **duas** medidas de capacidade:
 - Estão refletidas em `src/gestao_estoque/domain/rules.py` e validadas por testes com 2.932 comparações contra a planilha.
 - Quando a coluna **T (Estoque de segurança)** foi digitada manualmente na planilha (sem fórmula), o valor fixo é respeitado.
 - Produtos referenciados somente em abas auxiliares (Controle/Giro/Norma/Carteira/Plan1) são criados automaticamente com descrição mínima para não quebrar totais.
+
+## Estoque vazio (produtos fora das contas)
+Célula de estoque **vazia** na planilha ou no relatório do ERP significa que o
+produto **não está no galpão** — não é o mesmo que estoque zero (zero explícito
+segue contando normalmente).
+- Produto **sem saldo e sem venda** registrada: fica **fora das contas** — não
+  entra na contagem dos indicadores (Produtos cadastrados, com estoque,
+  excedentes, etc.) nem na lista de Reposição. Continua salvo no banco e pode
+  ser consultado na tela de Produtos.
+- Produto **sem saldo mas com venda** registrada: é mantido, com estoque zerado
+  (é ele que alimenta a sugestão de reposição).
+- A prévia da importação avisa quantos produtos vieram sem saldo e quantos
+  ficarão fora das contas.
+- Informar o estoque à mão (tela de Produtos) faz o produto voltar a contar.
+
+## Dados do ERP (vintage do extrato)
+Os relatórios do Sankhya trazem no cabeçalho a data/hora em que foram
+gerados (`Emissão:20/10/2026 11:42:16`). O aplicativo guarda essa data:
+- **Importação > Prévia**: mostra o campo **Emitido em**;
+- **Importação > Histórico**: a coluna **Emitido em** mostra a data de cada
+  importação (vazia para a planilha padrão);
+- **Painel**: a faixa de atualização informa "extrato de 20/10/2026 às 11:39".
+- Se você importar um relatório **mais antigo** que o extrato já carregado, a
+  prévia avisa: *"este relatório foi emitido em …, mas os dados atuais são de
+  …; importar substitui os dados mais novos por dados mais antigos"*.
+  A importação **não é bloqueada** — a decisão é sua.
 
 ## Backup
 - Use **Relatórios/Backup > Criar backup do banco** ou copie `estoque.db` manualmente.

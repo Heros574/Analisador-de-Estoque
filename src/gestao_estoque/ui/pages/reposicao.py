@@ -62,7 +62,9 @@ class PaginaReposicao(PaginaBase):
         self.root.addWidget(splitter, 1)
 
     def atualizar(self) -> None:
-        linhas = estoque_service.calcular_reposicao(self.ctx.conn)
+        todas = estoque_service.calcular_reposicao(self.ctx.conn)
+        linhas = [l for l in todas if not l.fora_das_contas]
+        fora = len(todas) - len(linhas)
         dados = []
         for l in linhas:
             cor_alert = None
@@ -95,7 +97,9 @@ class PaginaReposicao(PaginaBase):
                 item("; ".join(l.alertas) if l.alertas else ""),
             ])
         self.tabela.preencher(dados)
-        self.rotulo_total.setText(f"{len(linhas)} linha(s) calculada(s)")
+        self.rotulo_total.setText(
+            f"{len(linhas)} linha(s) calculada(s)"
+            + (f" — {fora} fora das contas (sem saldo e sem venda)" if fora else ""))
 
         hlin = []
         for h in historico_repo.listar_reposicoes(self.ctx.conn, limite=100):
@@ -114,7 +118,8 @@ class PaginaReposicao(PaginaBase):
         self.tabela_hist.preencher(hlin)
 
     def _exportar(self) -> None:
-        linhas = estoque_service.calcular_reposicao(self.ctx.conn)
+        linhas = [l for l in estoque_service.calcular_reposicao(self.ctx.conn)
+                  if not l.fora_das_contas]
         cab, dados = export_service.linhas_reposicao(linhas)
         caminho, _ = QFileDialog.getSaveFileName(
             self, "Exportar controle de reposição", "reposicao.xlsx",

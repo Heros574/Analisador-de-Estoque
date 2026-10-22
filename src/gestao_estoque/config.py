@@ -49,10 +49,11 @@ for _d in (BACKUP_DIR, LOG_DIR, EXPORT_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 # Arquivos Excel usados para semear o banco na primeira execução, em ordem de
-# preferência (a cópia com endereçamento primeiro; a original como fallback).
+# preferência. Fonte única de verdade: o bootstrap, os testes e o empacotador
+# (estoque.spec) usam sempre esta lista — manter o nome do golden aqui evita que
+# a carga inicial e a suíte de testes apontem para arquivos diferentes.
 EXCEL_PADRAO_NOMES = [
-    "PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm",
-    "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm",
+    "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Original.xlsm",
 ]
 
 # Abas esperadas na planilha de importação.
@@ -64,6 +65,10 @@ ABAS_ESPERADAS = {
     "carteira": ["Carteira"],
     "plan1": ["Plan1"],
 }
+
+# Chave (tabela ``config``) com a data/hora de emissão do último extrato do
+# ERP importado — o "vintage" dos dados atuais (ver ``import_service``).
+CHAVE_VINTAGE = "vintage_dados"
 
 # Fatores e constantes de negócio extraídos da planilha.
 DIAS_MES = 30          # "Estoque / dia" = Venda média/mês / 30 (coluna Giro!D)

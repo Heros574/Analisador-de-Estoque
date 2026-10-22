@@ -150,7 +150,9 @@ def test_indicador_estoque_excedente_demanda(conexao):
     ind = estoque_service.indicadores_dashboard(conexao)
     linhas = estoque_service.calcular_reposicao(conexao)
 
-    esperado = sum(1 for l in linhas if l.estoque_acima_demanda > 0)
+    # Produtos fora das contas (sem saldo e sem venda) nao entram na contagem.
+    esperado = sum(1 for l in linhas
+                   if not l.fora_das_contas and l.estoque_acima_demanda > 0)
     assert ind.com_excedente_demanda == esperado
 
     for l in linhas:
@@ -159,5 +161,6 @@ def test_indicador_estoque_excedente_demanda(conexao):
             R.estoque_acima_demanda(l.estoque_virtual, l.estoque_seguranca))
 
     # É uma métrica distinta do excesso sobre a capacidade da posição.
-    sobre_capacidade = sum(1 for l in linhas if l.estoque_excedente > 0)
+    sobre_capacidade = sum(1 for l in linhas
+                           if not l.fora_das_contas and l.estoque_excedente > 0)
     assert ind.com_excedente == sobre_capacidade

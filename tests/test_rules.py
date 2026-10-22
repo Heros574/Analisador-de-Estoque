@@ -20,6 +20,18 @@ def test_norma_transferencia_precedencia_personalizada():
     assert R.norma_transferencia_usada(True, None, 253) == 0
 
 
+def test_fora_das_contas_somente_sem_saldo_e_sem_venda():
+    # Estoque vazio (sem_saldo) e sem venda => fora das contas.
+    assert R.fora_das_contas(True, 0, 0) is True
+    assert R.fora_das_contas(True, None, None) is True
+    # Estoque vazio, mas com venda => continua contando (alimenta a reposição).
+    assert R.fora_das_contas(True, 3, 0) is False
+    assert R.fora_das_contas(True, 0, 2.5) is False
+    # Estoque preenchido (inclusive zero explícito) => sempre conta.
+    assert R.fora_das_contas(False, 0, 0) is False
+    assert R.fora_das_contas(False, 0, 0) is False
+
+
 def test_estoque_seguranca():
     # Controle!T = Dias de estoque * Estoque/dia
     assert R.estoque_seguranca(20, 165.8) == 20 * 165.8

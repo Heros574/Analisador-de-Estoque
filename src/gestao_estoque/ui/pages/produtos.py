@@ -228,6 +228,11 @@ class PaginaProdutos(PaginaBase):
                           "cubagem_unitaria"] + [c for c, _ in CAMPOS_NUM]:
                 if _mudou(getattr(original, campo), getattr(novo, campo)):
                     manuais.append(campo)
+        # A marca "sem saldo" vem da origem: só é removida quando o estoque
+        # é informado à mão (aí o produto está no galpão).
+        novo.sem_saldo = original.sem_saldo if original is not None else False
+        if original is not None and _mudou(original.estoque, novo.estoque):
+            novo.sem_saldo = False
         novo.origem = "Manual"
         from datetime import datetime
         novo.atualizado_em = datetime.now().isoformat(timespec="seconds")

@@ -8,9 +8,13 @@ RAIZ = Path(SPECPATH).resolve()
 
 # Recursos embutidos no pacote: planilha de seed para a primeira execução
 # em máquinas que não têm o repositório (cai em sys._MEIPASS no .exe).
+# O nome do arquivo NÃO é fixado aqui: qualquer .xlsm de data/samples é
+# embutido, e o bootstrap procura pelo nome declarado em
+# src/gestao_estoque/config.py (EXCEL_PADRAO_NOMES).
 added_files = [
-    ('data/samples/PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm',
-     'data/samples'),
+    (str(p.relative_to(RAIZ)).replace(os.sep, '/'), 'data/samples')
+    for p in sorted((RAIZ / 'data' / 'samples').glob('*.xlsm'))
+] + [
     # Logotipo da marca (lido por gestao_estoque.ui.recursos).
     ('src/gestao_estoque/ui/assets',
      'gestao_estoque/ui/assets'),

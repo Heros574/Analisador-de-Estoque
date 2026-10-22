@@ -20,7 +20,7 @@ pip install -r requirements.txt
 INICIAR_WINDOWS.bat
 ```
 
-Na primeira execução, se não encontrar a planilha, use **Importação > Escolher arquivo** e selecione `PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm`.
+Na primeira execução, se não encontrar a planilha, use **Importação > Escolher arquivo** e selecione `PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Original.xlsm`.
 
 ## Testes
 ```cmd

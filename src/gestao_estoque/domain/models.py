@@ -26,6 +26,9 @@ class Produto:
     manual_fields: str = ""
     origem: str = "Excel"
     atualizado_em: str = ""
+    # True quando o produto veio do ERP/planilha sem saldo no galpão
+    # (célula de estoque vazia). Não é um zero: é "sem saldo".
+    sem_saldo: bool = False
 
     @property
     def manual_set(self) -> set[str]:
@@ -106,6 +109,9 @@ class LinhaReposicao:
     possui_norma: bool = True
     possui_localizacao: bool = True
     alertas: list[str] = field(default_factory=list)
+    # True quando o produto não entra nas contas do estoque (sem saldo e sem
+    # venda): fica registrado, mas não é contado nos indicadores/reposição.
+    fora_das_contas: bool = False
 
 
 @dataclass

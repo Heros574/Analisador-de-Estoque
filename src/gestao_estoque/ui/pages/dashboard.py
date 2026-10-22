@@ -26,8 +26,9 @@ from PySide6.QtWidgets import (
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 
+from gestao_estoque import config
 from gestao_estoque.repositories import (
-    giro_repo, historico_repo, produto_repo,
+    config_repo, giro_repo, historico_repo, produto_repo,
 )
 from gestao_estoque.services import estoque_service
 from gestao_estoque.ui import tema
@@ -90,7 +91,9 @@ class PaginaDashboard(PaginaBase):
         self.ind_produtos = Indicador(
             "Produtos cadastrados", "0", unidade="produtos",
             legenda="Total no cadastro", cor=tema.MARCA,
-            dica="Total de produtos no banco de dados.",
+            dica="Total de produtos que entram nas contas do estoque. "
+                 "Produtos sem saldo no galpão e sem venda registrada são "
+                 "desconsiderados.",
             ao_clicar=lambda: self._detalhar("produtos"))
         self.ind_ocupacao = Indicador(
             "Ocupação atual", "0 %", unidade="%",
@@ -227,18 +230,21 @@ class PaginaDashboard(PaginaBase):
                 "Importe uma planilha para começar")
             return
 
-        detalhe = ""
+        partes = []
         if registro is not None:
             arquivo = registro["arquivo"] or ""
-            partes = []
             if registro["novos"]:
                 partes.append(f"+{registro['novos']} novos")
             if registro["atualizados"]:
                 partes.append(f"{registro['atualizados']} atualizados")
             if arquivo:
                 partes.append(os.path.basename(arquivo))
-            detalhe = " • ".join(partes)
-        self.faixa_atualizacao.definir(quando, detalhe)
+        # vintage: de quando é o extrato do ERP que originou os dados atuais
+        vintage = config_repo.obter(self.ctx.conn, config.CHAVE_VINTAGE)
+        quando_vintage = _formatar_data_hora(vintage) if vintage else None
+        if quando_vintage:
+            partes.append(f"extrato de {quando_vintage}")
+        self.faixa_atualizacao.definir(quando, " • ".join(partes))
 
     # ------------------------------------------------------------------
     def _alertas(self, ind) -> list[_Alerta]:

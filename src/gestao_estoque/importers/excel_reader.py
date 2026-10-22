@@ -9,6 +9,7 @@ import io
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from gestao_estoque.importers.numeros import celula_vazia as _vazia
 from gestao_estoque.importers.numeros import limpar_texto as _txt, parse_numero as _num
 
 # Rótulos (e coluna onde aparecem) usados para localizar o cabeçalho de cada aba.
@@ -132,11 +133,14 @@ def ler(wb: openpyxl.Workbook, wb_formulas: Optional[openpyxl.Workbook] = None) 
             cod = _cod(ws.cell(r, 3).value)
             if not cod:
                 continue
+            estoque_bruto = ws.cell(r, 5).value
             res.produtos.append({
                 "codigo": cod,
                 "empresa": _txt(ws.cell(r, 2).value),
                 "descricao": _txt(ws.cell(r, 4).value),
-                "estoque": _num(ws.cell(r, 5).value) or 0.0,
+                "estoque": _num(estoque_bruto) or 0.0,
+                # célula de estoque vazia = produto sem saldo no galpão
+                "sem_saldo": _vazia(estoque_bruto),
                 "estoque_fabalmgal": _num(ws.cell(r, 6).value) or 0.0,
                 "reservado_oc": _num(ws.cell(r, 7).value) or 0.0,
                 "reservado": _num(ws.cell(r, 8).value) or 0.0,

@@ -42,6 +42,7 @@ Funções puras extraídas e validadas contra a planilha:
 - `projecao_estoque(conf_pallet, norma_transf, virtual)` = conf×norma_transf + virtual
 - `volumes_pedido(conf_pallet, norma_palete)` = conf×norma_palete
 - `cubagem_pedido(conf_pallet, norma_palete, cubagem_unit)` = conf×norma_palete×cubagem_unit (arredondado p/ 2)
+- `fora_das_contas(sem_saldo, faturado, venda_media_mes)` = regra de **estoque vazio**: produto que veio da planilha/ERP sem saldo no galpão (célula de estoque vazia) **e** sem venda registrada não entra nas contas do estoque (indicadores e reposição); com venda, é mantido com estoque zerado.
 
 ## 3b) Capacidade e ocupação — dois conceitos distintos
 O sistema representa **duas noções de capacidade** que não devem ser confundidas:
@@ -77,7 +78,8 @@ O sistema representa **duas noções de capacidade** que não devem ser confundi
   - Sem descrição em lugar algum ⇒ linha **inválida** (não importada).
   - Produtos só presentes em abas auxiliares (com descrição) são criados como cadastro mínimo para não descartar posições/giro/normas/carteira.
 - Estratégias: `preservar_manual` (padrão), `atualizar`, `manter`. Campos marcados manualmente em `produtos.manual_fields` são preservados na primeira estratégia.
-- Banco: `user_version=2`. Migração adiciona `estoque_seguranca_manual` em `posicoes`.
+- **Estoque vazio ≠ estoque zero**: a célula de estoque vazia na origem marca `produtos.sem_saldo = 1` (`importers/numeros.celula_vazia` distingue vazio de 0 explícito). A prévia avisa quantos produtos vieram sem saldo e quantos deles ficarão fora das contas. Estoque informado à mão (campo manual) remove a marca.
+- Banco: `user_version=4`. Migrações: `estoque_seguranca_manual` em `posicoes` (v2), `sem_saldo` em `produtos` (v3) e `data_emissao` em `historico_importacoes` (v4).
 - Padrão oficial documentado em `docs/padrao_insercao_importacao_dados.pdf` (gerado por `scripts/gerar_padrao_dados.py`).
 
 ## 4b) Importação do estoque virtual Sankhya
@@ -92,17 +94,41 @@ O sistema representa **duas noções de capacidade** que não devem ser confundi
   empresas/locais/parceiros) e descarte de linhas com `SITUACAO` de estoque de
   outra empresa (contabilizadas nos avisos).
 - Mapeamento: `CODPROD`→codigo, `DESCRPROD`→descricao, `CODEMP`→empresa,
-  quantidade→estoque, `RESERVADO`→reservado, virtual→disponivel, `CODVOL`→unidade.
+  quantidade→estoque, `RESERVADO`→reservado, virtual→disponivel,
+  `FATURADO`→faturado, `CODVOL`→unidade.
   Coluna ausente no relatório = campo preservado (não zerado). `origem` do
   produto passa a `Sankhya` e o histórico registra a importação normalmente.
-- Testes em `tests/test_sankhya.py` (xls BIFF + xlsx + csv + rejeição de arquivo fora do padrão).
+  No relatório "Produtos Faturados" as colunas `ESTQFABALMGAL`, `RESERVADO_OC`,
+  `Produzir` e `RESERVFABALMGAL` são irrelevantes (ver `Contexto.txt`) e por isso
+  não são mapeadas.
+- **Vintage do extrato**: a data/hora de emissão do relatório (cabeçalho
+  `Emissão:20/10/2026 11:42:16`) é extraída por
+  `sankhya_reader.extrair_emissao` (regex tolerante a acentos e à hora
+  ausente) e devolvida em `LeituraSankhya.emissao`. A prévia expõe
+  `PreviaImportacao.data_emissao`; ao aplicar, o valor é gravado em
+  `historico_importacoes.data_emissao` e em `config["vintage_dados"]`
+  (`config.CHAVE_VINTAGE`). A planilha padrão **não** tem vintage.
+  Se o extrato for **mais antigo** que o vintage já carregado, a prévia
+  avisa (`_avisar_vintage`) que a importação substituirá dados mais novos por
+  dados mais antigos. A tela de Importação mostra "Emitido em" (prévia e
+  histórico) e o painel mostra "extrato de ..." na faixa de atualização.
+- **Dimensão incorreta do ERP**: a exportação do Sankhya grava
+  `<dimension ref="A1"/>` (dimensão inválida). Em modo `read_only` o openpyxl
+  passa a ler **uma única linha**, e o cabeçalho nunca era encontrado;
+  `sankhya_reader.detectar` agora chama `ws.reset_dimensions()` e limita a
+  varredura a `MAX_LINHAS_CABECALHO` linhas. A importação (modo normal) nunca
+  foi afetada.
+- Testes em `tests/test_sankhya.py` (xls BIFF + xlsx + csv + rejeição de arquivo fora do padrão + dimensão quebrada + vintage).
 
 ## 5) Persistência
 Diretório persistente: `%LOCALAPPDATA%\EstoqueDesktop\` (Windows). Sobrescrito por `ESTOQUE_DATA_DIR` e `ESTOQUE_DB_PATH` (testes).
 Tabelas: `config`, `produtos`, `posicoes`, `normas`, `giro`, `carteira`, `historico_importacoes`, `historico_reposicoes`, `log_operacoes`. FKs com `ON DELETE CASCADE`. WAL + `synchronous=NORMAL`.
+`produtos.sem_saldo` (0/1) registra que o produto veio da origem sem saldo no galpão (célula de estoque vazia).
+`historico_importacoes.data_emissao` guarda a data/hora de emissão do extrato importado (vintage; vazio para a planilha padrão). A chave `config["vintage_dados"]` mantém o vintage do último extrato do ERP importado — é a referência usada para avisar que um novo extrato é mais antigo que os dados atuais.
 
 ## 6) Serviços
-- `estoque_service`: `calcular_reposicao`, `consolidar_posicoes`, `classificacao_abc_por_produto`, `indicadores_dashboard`. Usa override de estoque de segurança quando presente.
+- `estoque_service`: `calcular_reposicao(conn, incluir_sem_saldo=True)`, `consolidar_posicoes`, `classificacao_abc_por_produto`, `indicadores_dashboard`, `produtos_que_entram_nas_contas`. Usa override de estoque de segurança quando presente.
+  Os **contadores de produtos** dos indicadores (produtos cadastrados, com estoque, disponibilidade negativa, precisam de reposição, sem norma, sem localização, excedentes) desconsideram quem está fora das contas (`rules.fora_das_contas`); os **agregados de posição** (capacidade, uso, uso projetado, paletes ocupados) consideram todas as posições, como a planilha. A tela de Reposição e os relatórios listam apenas as linhas que entram nas contas.
 - `import_service`: análise+aplicação com regras compartilhadas (`_produtos_efetivos`, `_descricoes_auxiliares`, `_codigos_auxiliares`) — primeira ocorrência vence, descrição obrigatória com fallback nas abas auxiliares e placeholders para códigos só de abas auxiliares.
 - `export_service`: `.xlsx`/.csv` com cabeçalho estilizado (openpyxl). CSV usa `utf-8-sig` e separador `;`.
 - `backup_service`: backup via `conn.backup()` SQLite.
@@ -117,12 +143,12 @@ Testes localizados em `tests/` com fixtures isoladas (banco temporário). Golden
 - `test_rules.py`: fórmulas validadas + capacidade física do armazém (90/558/648) + sobra de estoque sobre a demanda (`estoque_acima_demanda`)
 - `test_reposicao.py`: 2932 comparações (Controle), ABC (Giro), consolidados (atual/projetado) e indicadores de capacidade física em paletes
 - `test_import_and_db.py`: importação, validação, rollback, preservação manual, integridade
-- `test_sankhya.py`: estoque virtual (xlsx/csv; xls BIFF quando `xlwt` disponível)
+- `test_sankhya.py`: estoque virtual (xlsx/csv; xls BIFF quando `xlwt` disponível), xlsx do ERP com `<dimension ref="A1"/>` quebrada e vintage (extração, registro no histórico/`config` e aviso de extrato mais antigo)
 - `test_leitura.py`: normalização numérica/texto, sentinelas de erro do Excel, duplicados (primeira ocorrência), linha sem descrição (inválida) e recuperação de descrição em abas auxiliares
 - `test_export.py`: exportação xlsx/csv + backup
 - `test_dashboard.py`: UI offscreen (`QT_QPA_PLATFORM=offscreen`) — o painel expõe exatamente os nove indicadores na ordem definida e todos são clicáveis com unidade; cada detalhe é consistente com o valor do painel (produtos, excedente e disponibilidade negativa); o tooltip do top 10 traz o nome completo e a quantidade; o clique no ABC abre o modal com apenas os nomes da categoria (e trata categoria vazia); o painel funciona sem dados
 
-Execução (a partir da raiz do repo): `$env:PYTHONUTF8=1; python -m pytest tests -q` → **60 passed, 1 skipped** (o skip é o teste .xls BIFF que depende da dependência opcional `xlwt`).
+Execução (a partir da raiz do repo): `$env:PYTHONUTF8=1; python -m pytest tests -q` → **79 passed**. Em ambientes que bloqueiam arquivos iniciados por `aux` (sandbox), o único teste que falha é `test_leitura.py::test_produto_so_em_aba_auxiliar_e_criado` (o mesmo arquivo renomeado passa).
 
 ## 8) UI (PySide6)
 Tema centralizado (`ui/tema.py`) com paleta sóbria. Componentes reutilizáveis (`ui/widgets.py`): cartões, indicadores, tabelas ordenáveis com `Qt.UserRole` para valores numéricos. Contexto compartilhado (`ui/contexto.py`). Páginas: Dashboard, Produtos, Importação, Reposição, Normas, Posições/Capacidade, Giro/ABC, Relatórios/Backup. MainWindow com **sidebar retrátil** (botão ☰ anima `maximumWidth` via `QPropertyAnimation`) + topo + stacked pages. Matplotlib embutido para gráficos ABC e top 10.

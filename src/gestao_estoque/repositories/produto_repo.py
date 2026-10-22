@@ -10,7 +10,7 @@ CAMPOS = [
     "codigo", "descricao", "unidade", "empresa", "estoque", "reservado_oc",
     "reservado", "produzir", "disponivel", "faturado", "estoque_fabalmgal",
     "reservfabalmgal", "carteira", "valor_unitario", "cubagem_unitaria",
-    "dias_estoque", "manual_fields", "origem", "atualizado_em",
+    "dias_estoque", "manual_fields", "origem", "atualizado_em", "sem_saldo",
 ]
 
 
@@ -35,6 +35,7 @@ def _row_para_produto(row: sqlite3.Row) -> Produto:
         manual_fields=row["manual_fields"] or "",
         origem=row["origem"] or "",
         atualizado_em=row["atualizado_em"] or "",
+        sem_saldo=bool(row["sem_saldo"]) if "sem_saldo" in row.keys() else False,
     )
 
 
@@ -98,6 +99,7 @@ def upsert(conn: sqlite3.Connection, p: Produto, marcar_manual: Sequence[str] = 
         p.reservado, p.produzir, p.disponivel, p.faturado, p.estoque_fabalmgal,
         p.reservfabalmgal, p.carteira, p.valor_unitario, p.cubagem_unitaria,
         p.dias_estoque, p.manual_fields, p.origem, p.atualizado_em,
+        int(bool(p.sem_saldo)),
     ]
     placeholders = ",".join("?" * len(campos))
     update = ",".join(f"{c}=excluded.{c}" for c in campos if c != "codigo")

@@ -154,6 +154,29 @@ def overloading(nivel: Num, capacidade: Num, estoque: Num, norma: Num) -> float:
 
 
 # ---------------------------------------------------------------------------
+# Contagem do estoque (regra do "sem saldo")
+# ---------------------------------------------------------------------------
+
+def fora_das_contas(sem_saldo: bool, faturado: Num, venda_media_mes: Num) -> bool:
+    """Indica se o produto deve ser desconsiderado nas contas do estoque.
+
+    Regra de negócio: estoque **vazio** na origem (planilha ou relatório do ERP)
+    significa que o produto não está no galpão — não é o mesmo que estoque zero.
+
+    * Sem saldo **e** sem venda (faturado e giro zerados) => fica **fora** das
+      contas: não conta nos indicadores nem aparece na reposição.
+    * Sem saldo **com** venda => é mantido (estoque zerado): é ele que alimenta
+      a sugestão de reposição.
+    * Produto com saldo (inclusive zero explícito) => sempre conta.
+    """
+    if not sem_saldo:
+        return False
+    if _n(faturado) > 0:
+        return False
+    return _n(venda_media_mes) <= 0
+
+
+# ---------------------------------------------------------------------------
 # Reposição
 # ---------------------------------------------------------------------------
 

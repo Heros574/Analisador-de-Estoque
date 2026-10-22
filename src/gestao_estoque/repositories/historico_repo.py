@@ -8,13 +8,16 @@ from typing import Optional
 
 def registrar_importacao(conn: sqlite3.Connection, arquivo: str, novos: int,
                          atualizados: int, ignorados: int, invalidos: int,
-                         resumo: str) -> int:
+                         resumo: str, data_emissao: Optional[str] = None) -> int:
+    """Registra uma importação. ``data_emissao`` é a data/hora de emissão do
+    extrato do ERP (vintage); fica vazia para a planilha padrão."""
     cur = conn.execute(
         """INSERT INTO historico_importacoes
-           (data, arquivo, novos, atualizados, ignorados, invalidos, resumo)
-           VALUES (?,?,?,?,?,?,?)""",
+           (data, arquivo, novos, atualizados, ignorados, invalidos, resumo,
+            data_emissao)
+           VALUES (?,?,?,?,?,?,?,?)""",
         (datetime.now().isoformat(timespec="seconds"), arquivo, novos, atualizados,
-         ignorados, invalidos, resumo),
+         ignorados, invalidos, resumo, data_emissao),
     )
     return cur.lastrowid
 

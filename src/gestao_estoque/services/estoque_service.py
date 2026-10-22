@@ -43,7 +43,17 @@ def classificacao_abc_por_produto(conn: sqlite3.Connection) -> dict[str, tuple[f
 # Controle de reposição
 # ---------------------------------------------------------------------------
 
-def _linha(produto, posicao, norma, giro, classif, campos_abc) -> LinhaReposicao:
+def _fora_das_contas(produto, giro) -> bool:
+    """Indica se o produto fica fora das contas do estoque (regra em ``rules``)."""
+    return R.fora_das_contas(
+        produto.sem_saldo,
+        produto.faturado,
+        giro.venda_media_mes if giro else 0.0,
+    )
+
+
+def _linha(produto, posicao, norma, giro, classif, campos_abc,
+           fora_das_contas: bool = False) -> LinhaReposicao:
     pct, acc, cls = campos_abc
     laco = posicao.laco if posicao else 0.0
     altura = posicao.altura if posicao else 0.0
@@ -119,11 +129,18 @@ def _linha(produto, posicao, norma, giro, classif, campos_abc) -> LinhaReposicao
         possui_norma=norma_transf > 0,
         possui_localizacao=bool(posicao and posicao.posicao is not None),
         alertas=alertas,
+        fora_das_contas=fora_das_contas,
     )
 
 
-def calcular_reposicao(conn: sqlite3.Connection) -> list[LinhaReposicao]:
-    """Calcula todas as linhas de reposição (uma por produto/posição)."""
+def calcular_reposicao(conn: sqlite3.Connection,
+                       incluir_sem_saldo: bool = True) -> list[LinhaReposicao]:
+    """Calcula todas as linhas de reposição (uma por produto/posição).
+
+    ``incluir_sem_saldo``: quando ``False``, omite os produtos que ficaram
+    fora das contas (sem saldo no galpão e sem venda registrada). O padrão
+    (``True``) mantém o cálculo completo, que é o validado contra a planilha.
+    """
     produtos = {p.codigo: p for p in produto_repo.listar(conn, limite=100000)}
     posicoes = {p.codigo: p for p in posicao_repo.listar(conn)}
     normas = norma_repo.mapa(conn)
@@ -140,9 +157,24 @@ def calcular_reposicao(conn: sqlite3.Connection) -> list[LinhaReposicao]:
             continue
         pos = posicoes.get(cod)
         campos = abc.get(cod, (0.0, 0.0, ""))
-        linhas.append(_linha(prod, pos, normas.get(cod), giros.get(cod), campos[2], campos))
+        giro = giros.get(cod)
+        fora = _fora_das_contas(prod, giro)
+        if fora and not incluir_sem_saldo:
+            continue
+        linhas.append(_linha(prod, pos, normas.get(cod), giro, campos[2], campos, fora))
     linhas.sort(key=lambda l: l.codigo)
     return linhas
+
+
+def produtos_que_entram_nas_contas(conn: sqlite3.Connection) -> list:
+    """Produtos que compõem os indicadores do painel.
+
+    Produtos sem saldo no galpão **e** sem venda registrada ficam de fora
+    (mesma regra de ``_fora_das_contas``).
+    """
+    giros = giro_repo.mapa(conn)
+    return [p for p in produto_repo.listar(conn, limite=100000)
+            if not _fora_das_contas(p, giros.get(p.codigo))]
 
 
 # ---------------------------------------------------------------------------
@@ -224,25 +256,30 @@ class Indicadores:
 def indicadores_dashboard(conn: sqlite3.Connection) -> Indicadores:
     linhas = calcular_reposicao(conn)
     ind = Indicadores()
-    ind.total_produtos = produto_repo.contar(conn)
     ind.total_venda_mes = giro_repo.total_venda_mes(conn)
     ind.inconsistencias = []
 
     for l in linhas:
-        if l.estoque > 0:
-            ind.com_estoque += 1
-        if l.estoque_virtual < 0:
-            ind.disponibilidade_negativa += 1
-        if l.sugestao_pallet > 0 or l.deficit_pallet > 0:
-            ind.necessitam_reposicao += 1
-        if not l.possui_norma:
-            ind.sem_norma += 1
-        if not l.possui_localizacao:
-            ind.sem_localizacao += 1
-        if l.estoque_excedente > 0:
-            ind.com_excedente += 1
-        if l.estoque_acima_demanda > 0:
-            ind.com_excedente_demanda += 1
+        # Contadores de produtos: desconsidera quem está fora das contas
+        # (sem saldo no galpão e sem venda registrada).
+        if not l.fora_das_contas:
+            ind.total_produtos += 1
+            if l.estoque > 0:
+                ind.com_estoque += 1
+            if l.estoque_virtual < 0:
+                ind.disponibilidade_negativa += 1
+            if l.sugestao_pallet > 0 or l.deficit_pallet > 0:
+                ind.necessitam_reposicao += 1
+            if not l.possui_norma:
+                ind.sem_norma += 1
+            if not l.possui_localizacao:
+                ind.sem_localizacao += 1
+            if l.estoque_excedente > 0:
+                ind.com_excedente += 1
+            if l.estoque_acima_demanda > 0:
+                ind.com_excedente_demanda += 1
+        # Agregados de posição: refletem o depósito físico e por isso
+        # consideram todas as posições (como a planilha).
         ind.capacidade_total += l.capacidade_total_posicao
         ind.uso_total += l.estoque
         ind.uso_projetado += l.projecao_estoque

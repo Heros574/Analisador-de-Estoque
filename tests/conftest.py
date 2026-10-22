@@ -17,12 +17,14 @@ sys.path.insert(0, str(RAIZ / "src"))
 
 import pytest  # noqa: E402
 
+from gestao_estoque import config  # noqa: E402
 from gestao_estoque.database import schema  # noqa: E402
 from gestao_estoque.database.connection import connect  # noqa: E402
 from gestao_estoque.services import bootstrap, import_service  # noqa: E402
 
 DADOS = RAIZ / "tests" / "fixtures"
-EXCEL = RAIZ / "data" / "samples" / "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL.xlsm"
+# Fonte única de verdade do nome do golden (src/gestao_estoque/config.py).
+EXCEL = RAIZ / "data" / "samples" / config.EXCEL_PADRAO_NOMES[0]
 
 
 def ler_golden(nome: str) -> list[list[str]]:

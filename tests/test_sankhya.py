@@ -1,12 +1,16 @@
 """Testes da importação do estoque virtual Sankhya (.xlsx e .csv)."""
 from __future__ import annotations
 
+import re
+import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import openpyxl
 
+from gestao_estoque import config
 from gestao_estoque.importers import sankhya_reader
-from gestao_estoque.repositories import produto_repo
+from gestao_estoque.repositories import config_repo, historico_repo, produto_repo
 from gestao_estoque.services import import_service
 
 HEADER = ["CODEMP", "CODPROD", "DESCRPROD", "CODPARC", "NOMEPARC",
@@ -31,12 +35,13 @@ LINHAS = [
 ]
 
 
-def _gravar_xlsx(caminho: Path) -> Path:
+def _gravar_xlsx(caminho: Path,
+                 emissao: str = "Emissao: 13/10/2026 Usuario: 663 - HEROS PEREIRA") -> Path:
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "EstoqueVirtual"
     ws.append(["Relatorio de Estoque Virtual"])
-    ws.append(["Emissao: 13/10/2026 Usuario: 663 - HEROS PEREIRA"])
+    ws.append([emissao])
     ws.append(HEADER)
     for linha in LINHAS:
         ws.append(linha)
@@ -140,3 +145,93 @@ def test_xls_biff_com_layout_real(conexao_vazia, tmp_path):
 def test_planilha_padrao_continua_excel(conexao_vazia, excel_path):
     previa = import_service.analisar(str(excel_path), conexao_vazia)
     assert previa.origem == "Excel"
+
+
+# ---------------------------------------------------------------------------
+# P1 — relatório do ERP com <dimension ref="A1"/> (dimensão incorreta)
+# ---------------------------------------------------------------------------
+
+
+def _quebrar_dimensao(caminho: Path) -> Path:
+    """Reescreve o .xlsx com ``<dimension ref="A1"/>``, como o ERP exporta."""
+    destino = caminho.with_name(caminho.stem + "_dim_quebrada.xlsx")
+    with zipfile.ZipFile(caminho) as zin, \
+            zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            dados = zin.read(item.filename)
+            if item.filename.startswith("xl/worksheets/sheet"):
+                dados = re.sub(rb'<dimension ref="[^"]*"/>', b'<dimension ref="A1"/>', dados)
+            zout.writestr(item, dados)
+    return destino
+
+
+def test_detecta_xlsx_com_dimensao_quebrada_do_erp(tmp_path):
+    """O <dimension ref="A1"/> do ERP não pode esconder o cabeçalho."""
+    xlsx = _quebrar_dimensao(_gravar_xlsx(tmp_path / "virtual.xlsx"))
+    assert sankhya_reader.detectar(str(xlsx))
+
+
+def test_importa_xlsx_com_dimensao_quebrada_do_erp(conexao_vazia, tmp_path):
+    xlsx = _quebrar_dimensao(_gravar_xlsx(tmp_path / "virtual.xlsx"))
+    previa = import_service.analisar(str(xlsx), conexao_vazia)
+    assert previa.origem == "Sankhya"
+    assert previa.valido, previa.problemas
+    resumo = import_service.aplicar(previa, conexao_vazia, estrategia="atualizar")
+    assert resumo["novos"] == 2
+
+
+# ---------------------------------------------------------------------------
+# P1 — vintage (data/hora de emissão do extrato)
+# ---------------------------------------------------------------------------
+
+
+def test_extrai_data_de_emissao_do_relatorio(conexao_vazia, tmp_path):
+    xlsx = _gravar_xlsx(tmp_path / "virtual.xlsx")
+    previa = import_service.analisar(str(xlsx), conexao_vazia)
+    assert previa.data_emissao == datetime(2026, 10, 13, 0, 0)
+
+
+def test_extrai_data_de_emissao_com_hora(conexao_vazia, tmp_path):
+    xlsx = _gravar_xlsx(tmp_path / "virtual.xlsx",
+                        emissao="Emissão:20/10/2026 11:42:16")
+    previa = import_service.analisar(str(xlsx), conexao_vazia)
+    assert previa.data_emissao == datetime(2026, 10, 20, 11, 42, 16)
+
+
+def test_vintage_e_registrado_no_historico_e_na_configuracao(conexao_vazia, tmp_path):
+    xlsx = _gravar_xlsx(tmp_path / "virtual.xlsx",
+                        emissao="Emissão:20/10/2026 11:42:16")
+    previa = import_service.analisar(str(xlsx), conexao_vazia)
+    import_service.aplicar(previa, conexao_vazia, estrategia="atualizar")
+
+    registro = historico_repo.ultima_importacao(conexao_vazia)
+    assert registro["data_emissao"] == "2026-10-20T11:42"
+    assert config_repo.obter(conexao_vazia, config.CHAVE_VINTAGE) == "2026-10-20T11:42"
+
+
+def test_planilha_padrao_nao_tem_vintage(conexao_vazia, excel_path):
+    previa = import_service.analisar(str(excel_path), conexao_vazia)
+    assert previa.data_emissao is None
+    import_service.aplicar(previa, conexao_vazia, estrategia="atualizar")
+    assert config_repo.obter(conexao_vazia, config.CHAVE_VINTAGE) is None
+
+
+def test_avisa_quando_o_extrato_e_mais_antigo_que_os_dados_atuais(conexao_vazia, tmp_path):
+    novo = _gravar_xlsx(tmp_path / "novo.xlsx", emissao="Emissão:20/10/2026 11:42:16")
+    previa_novo = import_service.analisar(str(novo), conexao_vazia)
+    import_service.aplicar(previa_novo, conexao_vazia, estrategia="atualizar")
+
+    velho = _gravar_xlsx(tmp_path / "velho.xlsx", emissao="Emissão:13/10/2026 10:47:55")
+    previa_velho = import_service.analisar(str(velho), conexao_vazia)
+    assert previa_velho.data_emissao == datetime(2026, 10, 13, 10, 47, 55)
+    assert any("mais antigos" in aviso for aviso in previa_velho.avisos)
+
+
+def test_nao_avisa_quando_o_extrato_e_mais_novo(conexao_vazia, tmp_path):
+    velho = _gravar_xlsx(tmp_path / "velho.xlsx", emissao="Emissão:13/10/2026 10:47:55")
+    previa_velho = import_service.analisar(str(velho), conexao_vazia)
+    import_service.aplicar(previa_velho, conexao_vazia, estrategia="atualizar")
+
+    novo = _gravar_xlsx(tmp_path / "novo.xlsx", emissao="Emissão:20/10/2026 11:42:16")
+    previa_novo = import_service.analisar(str(novo), conexao_vazia)
+    assert not any("mais antigos" in aviso for aviso in previa_novo.avisos)

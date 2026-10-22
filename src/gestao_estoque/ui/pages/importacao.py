@@ -6,6 +6,8 @@ Nenhuma macro VBA é executada.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
@@ -25,6 +27,17 @@ ESTRATEGIAS_ROTULO = [
     ("atualizar", "Sobrescrever tudo com a planilha"),
     ("manter", "Manter cadastros existentes (importar só novos)"),
 ]
+
+
+def _formatar_emissao(valor) -> str:
+    """Data/hora de emissão do extrato (ISO) em texto amigável."""
+    if not valor:
+        return "—"
+    try:
+        momento = datetime.fromisoformat(str(valor))
+    except ValueError:
+        return str(valor)
+    return momento.strftime("%d/%m/%Y %H:%M")
 
 
 class PaginaImportacao(PaginaBase):
@@ -80,7 +93,8 @@ class PaginaImportacao(PaginaBase):
         # --- histórico ---
         cartao_hist = Cartao("Histórico de importações")
         self.tabela = TabelaOrdenavel(
-            ["Data", "Arquivo", "Novos", "Atualizados", "Mantidos", "Inválidos", "Resumo"])
+            ["Data", "Arquivo", "Emitido em", "Novos", "Atualizados", "Mantidos",
+             "Inválidos", "Resumo"])
         cartao_hist.adicionar(self.tabela)
         self.root.addWidget(cartao_hist, 1)
 
@@ -126,9 +140,12 @@ class PaginaImportacao(PaginaBase):
             self.btn_importar.setEnabled(False)
             return
 
+        emissao = (f"<br><b>Emitido em:</b> "
+                   f"{previa.data_emissao.strftime('%d/%m/%Y às %H:%M')}"
+                   if previa.data_emissao else "")
         self.rotulo_resumo.setText(
             f"<b>Arquivo:</b> {previa.arquivo}<br>"
-            f"<b>Origem:</b> {previa.origem}<br>"
+            f"<b>Origem:</b> {previa.origem}{emissao}<br>"
             f"<b>Abas:</b> {', '.join(previa.abas)}<br>"
             f"<b>Produtos:</b> {previa.total_produtos} na planilha "
             f"({len(previa.novos)} novos, {len(previa.existentes)} já existentes, "
@@ -224,6 +241,7 @@ class PaginaImportacao(PaginaBase):
             linhas.append([
                 item(h["data"]),
                 item(h["arquivo"] or ""),
+                item(_formatar_emissao(h["data_emissao"])),
                 item(fmt_num(h["novos"]), numero=h["novos"], alinhar_direita=True),
                 item(fmt_num(h["atualizados"]), numero=h["atualizados"], alinhar_direita=True),
                 item(fmt_num(h["ignorados"]), numero=h["ignorados"], alinhar_direita=True),
