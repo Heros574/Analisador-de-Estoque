@@ -176,7 +176,8 @@ def test_descricao_recuperada_de_aba_auxiliar(tmp_path, conexao_vazia):
 
 
 def test_produto_so_em_aba_auxiliar_e_criado(tmp_path, conexao_vazia):
-    caminho = _entrada(tmp_path / "aux.xlsx", [
+    # "aux.xlsx" é nome de dispositivo reservado no Windows; use um nome comum.
+    caminho = _entrada(tmp_path / "aba_auxiliar.xlsx", [
         ["", "EMP", 5600, "PRODUTO BASE", 1],
     ])
     _adicionar_controle(caminho, [[5601, "PRODUTO AUXILIAR", "UN"]])

@@ -1,6 +1,6 @@
-"""Tela inicial (painel): faixa de atualização, nove indicadores, gráficos e alertas.
+"""Tela inicial (painel): faixa de atualização, onze indicadores, gráficos e alertas.
 
-O painel apresenta **exclusivamente os nove indicadores** definidos para a
+O painel apresenta **exclusivamente os onze indicadores** definidos para a
 operação. Cada cartão mostra **uma única métrica** (título, valor, unidade e
 descrição contextual) e é clicável: abre uma **janela dedicada** com o valor
 consolidado, os critérios do cálculo e a tabela dos registros reais que
@@ -15,6 +15,8 @@ Interações dos gráficos:
 from __future__ import annotations
 
 import os
+import math
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -35,11 +37,16 @@ from gestao_estoque.ui import tema
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.pages.base import PaginaBase
 from gestao_estoque.ui.pages.detalhe import (
-    JanelaCategoriaABC, JanelaDetalheIndicador, especificacao,
+    JanelaCategoriaABC, JanelaDetalheIndicador, especificacao, nome_produto,
 )
 from gestao_estoque.ui.widgets import (
     BarraResumo, Cartao, FaixaAtualizacao, Indicador, ItemAlerta, fmt_num, fmt_pct,
 )
+
+logger = logging.getLogger(__name__)
+
+# Largura máxima do nome do produto exibido no valor do cartão de destaque.
+_LARGURA_NOME_CARTAO = 24
 
 
 @dataclass(frozen=True)
@@ -68,7 +75,7 @@ def _formatar_data_hora(valor) -> str | None:
 
 class PaginaDashboard(PaginaBase):
     titulo_pagina = "Painel"
-    subtitulo_pagina = "Nove indicadores essenciais, gráficos e alertas do estoque"
+    subtitulo_pagina = "Onze indicadores essenciais, gráficos e alertas do estoque"
 
     def __init__(self, ctx: Contexto, parent=None):
         super().__init__(ctx, parent)
@@ -85,7 +92,7 @@ class PaginaDashboard(PaginaBase):
         self.faixa_atualizacao = FaixaAtualizacao()
         self.root.addWidget(self.faixa_atualizacao)
 
-        # --- Nove indicadores (cada cartão mostra UM único dado) ---
+        # --- Onze indicadores (cada cartão mostra UM único dado) ---
         # Ordem definida para a operação; unidade explícita em cada cartão.
         self.indicadores = BarraResumo()
         self.ind_produtos = Indicador(
@@ -140,11 +147,22 @@ class PaginaDashboard(PaginaBase):
             dica="Percentual da capacidade física do armazém (648 paletes) que "
                  "está ocupado.",
             ao_clicar=lambda: self._detalhar("ocupacao_fisica"))
+        self.ind_mais_vendido = Indicador(
+            "Mais vendido (média/mês)", "—", unidade="",
+            legenda="", cor=tema.VERDE,
+            dica="Produto com maior venda média mensal",
+            ao_clicar=lambda: self._detalhar("mais_vendido"))
+        self.ind_menos_vendido = Indicador(
+            "Menos vendido (média/mês)", "—", unidade="",
+            legenda="", cor=tema.VERMELHO,
+            dica="Produto com menor venda média mensal (entre os com giro)",
+            ao_clicar=lambda: self._detalhar("menos_vendido"))
 
         self._na_ordem = (
             self.ind_produtos, self.ind_ocupacao, self.ind_ocupacao_proj,
             self.ind_paletes_ocupados, self.ind_paletes_disp, self.ind_venda,
             self.ind_excedente, self.ind_negativo, self.ind_ocupacao_fisica,
+            self.ind_mais_vendido, self.ind_menos_vendido,
         )
         for indicador in self._na_ordem:
             indicador.setMinimumWidth(210)
@@ -201,17 +219,58 @@ class PaginaDashboard(PaginaBase):
         self.ind_produtos.definir(fmt_num(ind.total_produtos))
         self.ind_ocupacao.definir(fmt_pct(ind.ocupacao, 1))
         self.ind_ocupacao_proj.definir(fmt_pct(ind.ocupacao_projetada, 1))
-        self.ind_paletes_ocupados.definir(fmt_num(ind.paletes_ocupados, 2))
-        self.ind_paletes_disp.definir(fmt_num(ind.paletes_disponiveis, 2))
+        self.ind_paletes_ocupados.definir(str(int(math.ceil(ind.paletes_ocupados))))
+        self.ind_paletes_disp.definir(str(int(math.ceil(ind.paletes_disponiveis))))
         self.ind_venda.definir(fmt_num(ind.total_venda_mes, 2))
         self.ind_excedente.definir(fmt_num(ind.com_excedente_demanda))
         self.ind_negativo.definir(fmt_num(ind.disponibilidade_negativa))
         self.ind_ocupacao_fisica.definir(fmt_pct(ind.ocupacao_fisica, 1))
-
+        self._atualizar_destaques()
         self._desenhar_abc()
         self._desenhar_top()
-
         self._renderizar_alertas(self._alertas(ind))
+
+    # ------------------------------------------------------------------
+    def _atualizar_destaques(self) -> None:
+        """Preenche os cartões de maior/menor venda média mensal (aba 'Giro').
+
+        O valor do cartão é o **nome** do produto (não um número); a legenda traz
+        a venda média/mês que o destacou. Se o giro não puder ser lido, os dois
+        cartões ficam explicitamente sem dados (nada de falha silenciosa).
+        """
+        try:
+            giros = sorted(
+                giro_repo.mapa(self.ctx.conn).values(),
+                key=lambda g: g.venda_media_mes, reverse=True)
+            produtos = {
+                p.codigo: p for p in produto_repo.listar(self.ctx.conn, limite=100000)
+            }
+            if not giros:
+                self._definir_destaque(self.ind_mais_vendido, None)
+                self._definir_destaque(self.ind_menos_vendido, None)
+                return
+            self._definir_destaque(self.ind_mais_vendido, giros[0], produtos)
+            self._definir_destaque(self.ind_menos_vendido, giros[-1], produtos)
+        except Exception:
+            logger.warning("Falha ao ler giro para os cartões de destaque",
+                           exc_info=True)
+            self._definir_destaque(self.ind_mais_vendido, None)
+            self._definir_destaque(self.ind_menos_vendido, None)
+
+    @staticmethod
+    def _definir_destaque(indicador, giro, produtos=None) -> None:
+        """Aplica ``giro`` ao cartão; sem giro, exibe '—' e 'Sem dados de giro'."""
+        if giro is None:
+            indicador.definir("—", "Sem dados de giro")
+            return
+        produto = (produtos or {}).get(giro.codigo)
+        nome = nome_produto(produto, giro.codigo)
+        exibido = (nome if len(nome) <= _LARGURA_NOME_CARTAO
+                   else nome[: _LARGURA_NOME_CARTAO - 1] + "…")
+        indicador.definir(exibido, f"{fmt_num(giro.venda_media_mes, 2)} un./mês")
+        # O nome completo fica disponível no hover (cartão e valor).
+        indicador.setToolTip(nome)
+        indicador.valor.setToolTip(nome)
 
     # ------------------------------------------------------------------
     def _atualizar_faixa(self) -> None:
@@ -397,9 +456,10 @@ class PaginaDashboard(PaginaBase):
             ax.text(0.5, 0.5, "Sem dados de giro", ha="center", va="center")
         else:
             produtos = {p.codigo: p for p in produto_repo.listar(self.ctx.conn, limite=100000)}
-            nomes = [g.codigo for g in reversed(giros)]
-            vals = [g.venda_media_mes for g in reversed(giros)]
-            barras = ax.barh(nomes, vals, color=tema.MARCA, height=0.6)
+            giros_rev = list(reversed(giros))
+            codigos = [g.codigo for g in giros_rev]
+            vals = [g.venda_media_mes for g in giros_rev]
+            barras = ax.barh(codigos, vals, color=tema.MARCA, height=0.6)
             ax.bar_label(barras, padding=2, fontsize=7, fmt="%.0f")
             # Nome completo (não truncado) por barra, na mesma ordem dos patches.
             for g in reversed(giros):

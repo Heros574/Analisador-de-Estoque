@@ -47,6 +47,11 @@ class EspecificacaoDetalhe:
 # Montagem dos detalhes (uma implementação parametrizada por indicador)
 # ---------------------------------------------------------------------------
 
+def nome_produto(produto, codigo: str) -> str:
+    """Descrição do produto; sem descrição, o código (nunca vazio)."""
+    return ((produto.descricao if produto and produto.descricao else "") or str(codigo))
+
+
 def _produtos(ctx: Contexto) -> dict:
     return {p.codigo: p for p in produto_repo.listar(ctx.conn, limite=100000)}
 
@@ -163,6 +168,35 @@ def especificacao(ctx: Contexto, chave: str, ind=None) -> EspecificacaoDetalhe:
             "un./mês",
             "Somatório da venda média mensal de todos os produtos com giro "
             "(aba 'Giro').",
+            ("Código", "Descrição", "Venda média/mês", "Dias estoque (Giro)"),
+            linhas,
+        )
+
+    if chave in ("mais_vendido", "menos_vendido"):
+        maior = chave == "mais_vendido"
+        giros = sorted(giro_repo.mapa(ctx.conn).values(),
+                       key=lambda g: g.venda_media_mes, reverse=maior)
+        produtos = _produtos(ctx)
+        linhas = []
+        for g in giros:
+            p = produtos.get(g.codigo)
+            linhas.append([
+                (g.codigo, None),
+                ((p.descricao if p else "") or "(sem descrição)", None),
+                (fmt_num(g.venda_media_mes, 2), g.venda_media_mes),
+                (fmt_num(g.dias_estoque, 1), g.dias_estoque),
+            ])
+        titulo = ("Mais vendido (média/mês)" if maior
+                  else "Menos vendido (média/mês)")
+        valor = (nome_produto(produtos.get(giros[0].codigo), giros[0].codigo)
+                 if giros else "—")
+        ordem = "maior para o menor" if maior else "menor para o maior"
+        criterio = (
+            f"Produtos com giro (aba 'Giro') ordenados pela venda média mensal da "
+            f"{ordem}; o valor acima é o produto do topo dessa ordem."
+        )
+        return EspecificacaoDetalhe(
+            chave, titulo, valor, "", criterio,
             ("Código", "Descrição", "Venda média/mês", "Dias estoque (Giro)"),
             linhas,
         )

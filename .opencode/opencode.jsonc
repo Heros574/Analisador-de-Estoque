@@ -7,6 +7,11 @@
   // Modelo padrão (mesmo usado na sessão atual).
   "model": "opencode/big-pickle",
 
+  // Equipe multiagente: o orquestrador é o agente principal deste projeto.
+  // Subagentes não podem criar outros subagentes (profundidade 1).
+  "default_agent": "orchestrator",
+  "subagent_depth": 1,
+
   // Formatação automática de Python via ruff (se instalado no ambiente).
   "formatter": true,
 
@@ -23,9 +28,13 @@
       "scripts/diagnostics/dumps/**": "ask"
     },
     // Testes do projeto: rotina de baixo risco.
+    // Inclui a forma usada no AGENTS.md (UTF-8 forçado no PowerShell), necessária
+    // para o qa-engineer, cuja permissão global só libera comandos de teste puros.
     "bash": {
       "python -m pytest *": "allow",
-      "python -m ruff *": "allow"
+      "python -m ruff *": "allow",
+      "$env:PYTHONUTF8=1; python -m pytest *": "allow",
+      "$env:PYTHONUTF8=1; python -m ruff *": "allow"
     }
   }
 }
