@@ -20,7 +20,7 @@ import logging
 from datetime import datetime
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QSizePolicy
+from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -37,7 +37,7 @@ from gestao_estoque.ui.pages.detalhe import (
     JanelaCategoriaABC, JanelaDetalheIndicador, especificacao, nome_produto,
 )
 from gestao_estoque.ui.widgets import (
-    BarraResumo, Cartao, FaixaAtualizacao, Indicador, fmt_num, fmt_pct,
+    Cartao, FaixaAtualizacao, Indicador, fmt_num, fmt_pct,
 )
 
 logger = logging.getLogger(__name__)
@@ -79,7 +79,11 @@ class PaginaDashboard(PaginaBase):
 
         # --- Treze indicadores (cada cartão mostra UM único dado) ---
         # Ordem definida para a operação; unidade explícita em cada cartão.
-        self.indicadores = BarraResumo()
+        self.indicadores = QWidget()
+        self.indicadores.setObjectName("BarraResumo")
+        coluna_indicadores = QVBoxLayout(self.indicadores)
+        coluna_indicadores.setContentsMargins(0, 0, 0, 0)
+        coluna_indicadores.setSpacing(12)
         self.ind_produtos = Indicador(
             "Produtos cadastrados", "0", unidade="produtos",
             legenda="Total no cadastro", cor=tema.MARCA,
@@ -163,9 +167,28 @@ class PaginaDashboard(PaginaBase):
             self.ind_mais_vendido, self.ind_menos_vendido,
         )
         for indicador in self._na_ordem:
-            indicador.setMinimumWidth(210)
-            indicador.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
-            self.indicadores.adicionar(indicador)
+            # 230 px garante que o maior valor (venda média) caiba ao lado da
+            # unidade mesmo com a janela no tamanho mínimo; títulos longos quebram
+            # em duas linhas em vez de serem cortados.
+            indicador.setMinimumWidth(230)
+            indicador.titulo.setWordWrap(True)
+            indicador.titulo.setMinimumHeight(26)
+            indicador.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+
+        # Destaques na parte de cima, dividindo a largura total.
+        self._fileira(cartoes=(self.ind_mais_vendido, self.ind_menos_vendido))
+
+        # Os outros 11 indicadores em exatamente 3 fileiras: 4 + 4 + 3.
+        fileiras = (
+            (self.ind_produtos, self.ind_ocupacao, self.ind_ocupacao_proj,
+             self.ind_paletes_ocupados),
+            (self.ind_paletes_disp, self.ind_venda, self.ind_excedente,
+             self.ind_negativo),
+            (self.ind_ocupacao_fisica, self.ind_deficit, self.ind_compra),
+        )
+        for cartoes in fileiras:
+            self._fileira(cartoes)
+
         self.root.addWidget(self.indicadores)
 
         # --- Gráficos ---
@@ -195,6 +218,15 @@ class PaginaDashboard(PaginaBase):
         linha_grafs.addWidget(self.cartao_top, 1)
         self.root.addLayout(linha_grafs)
         self.root.addStretch(1)
+
+    def _fileira(self, cartoes) -> None:
+        """Adiciona uma fileira de cartões com larguras iguais (preenche a linha)."""
+        layout = QHBoxLayout()
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+        for cartao in cartoes:
+            layout.addWidget(cartao, 1)
+        self.indicadores.layout().addLayout(layout)
 
     # ------------------------------------------------------------------
     def atualizar(self) -> None:

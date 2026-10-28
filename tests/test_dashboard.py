@@ -77,6 +77,38 @@ def test_painel_nao_tem_cartao_de_alertas(dashboard):
     assert "ALERTAS" not in titulos
 
 
+def test_layout_destaques_no_topo_e_demais_em_tres_fileiras(dashboard):
+    """Destaques no topo (50% cada) e os outros 11 em 3 fileiras (4 + 4 + 3)."""
+    container = dashboard.indicadores
+    destaques = sorted(
+        (dashboard.ind_mais_vendido, dashboard.ind_menos_vendido),
+        key=lambda w: w.geometry().x())
+    esq, dir_ = (w.geometry() for w in destaques)
+
+    # Topo: dois cartões lado a lado, dividindo a largura total.
+    assert esq.y() == dir_.y() == 0
+    assert esq.x() == 0
+    assert dir_.x() + dir_.width() == container.width()
+    assert abs(esq.width() - dir_.width()) <= 1
+    assert esq.width() + dir_.width() + 12 == container.width()
+
+    # Demais: exatamente 3 fileiras, com larguras iguais dentro de cada uma.
+    fileiras: dict[int, list] = {}
+    for cartao in dashboard._na_ordem[:11]:
+        fileiras.setdefault(cartao.geometry().y(), []).append(cartao)
+    assert len(fileiras) == 3
+    assert sorted(len(c) for c in fileiras.values()) == [3, 4, 4]
+    for cartoes in fileiras.values():
+        cartoes.sort(key=lambda w: w.geometry().x())
+        assert cartoes[0].geometry().x() == 0
+        ultimo = cartoes[-1].geometry()
+        assert ultimo.x() + ultimo.width() == container.width()
+        larguras = [w.geometry().width() for w in cartoes]
+        assert max(larguras) - min(larguras) <= 1
+        # Todas as fileiras ficam abaixo dos destaques.
+        assert cartoes[0].geometry().y() > esq.y()
+
+
 def test_todos_os_indicadores_sao_clicaveis_e_tem_unidade(dashboard):
     for ind in dashboard._na_ordem:
         assert ind._ao_clicar is not None, ind.titulo.text()
