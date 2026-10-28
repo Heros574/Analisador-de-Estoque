@@ -134,16 +134,16 @@ class PaginaDashboard(PaginaBase):
             ao_clicar=lambda: self._detalhar("ocupacao_fisica"))
         self.ind_deficit = Indicador(
             "Itens com déficit", "0", unidade="itens",
-            legenda="Falta para cobrir a demanda", cor=tema.VERMELHO,
-            dica="Produtos cujo estoque de segurança supera o disponível "
-                 "(déficit > 0 na aba 'Controle de Reposição').",
+            legenda="Abaixo da segurança, com saldo positivo", cor=tema.VERMELHO,
+            dica="Produtos com déficit de cobertura e disponibilidade >= 0. "
+                 "Saldo negativo é contado em 'Disponibilidade negativa'.",
             ao_clicar=lambda: self._detalhar("itens_deficit"))
-        self.ind_sugestao = Indicador(
-            "Paletes sugeridos", "0", unidade="paletes",
-            legenda="Soma da sugestão de reposição", cor=tema.AMBAR,
-            dica="Soma das sugestões de reposição em paletes, já arredondadas "
-                 "pela classe ABC e norma de transferência.",
-            ao_clicar=lambda: self._detalhar("sugestao_paletes"))
+        self.ind_compra = Indicador(
+            "Compra recomendada", "0", unidade="un",
+            legenda="Volume sugerido de reposição", cor=tema.AMBAR,
+            dica="Soma dos volumes de reposição sugeridos (unidades), "
+                 "conforme a classe ABC e a norma de transferência.",
+            ao_clicar=lambda: self._detalhar("volumes_compra"))
         self.ind_mais_vendido = Indicador(
             "Mais vendido (média/mês)", "—", unidade="",
             legenda="", cor=tema.VERDE,
@@ -159,7 +159,7 @@ class PaginaDashboard(PaginaBase):
             self.ind_produtos, self.ind_ocupacao, self.ind_ocupacao_proj,
             self.ind_paletes_ocupados, self.ind_paletes_disp, self.ind_venda,
             self.ind_excedente, self.ind_negativo, self.ind_ocupacao_fisica,
-            self.ind_deficit, self.ind_sugestao,
+            self.ind_deficit, self.ind_compra,
             self.ind_mais_vendido, self.ind_menos_vendido,
         )
         for indicador in self._na_ordem:
@@ -213,7 +213,7 @@ class PaginaDashboard(PaginaBase):
         self.ind_negativo.definir(fmt_num(ind.disponibilidade_negativa))
         self.ind_ocupacao_fisica.definir(fmt_pct(ind.ocupacao_fisica, 1))
         self.ind_deficit.definir(fmt_num(ind.itens_com_deficit))
-        self.ind_sugestao.definir(fmt_num(ind.sugestao_total_paletes, 2))
+        self.ind_compra.definir(fmt_num(ind.volumes_compra))
         self._atualizar_destaques()
         self._desenhar_abc()
         self._desenhar_top()

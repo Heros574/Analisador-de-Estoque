@@ -28,7 +28,7 @@ TITULOS = [
     "Disponibilidade negativa",
     "Ocupação física",
     "Itens com déficit",
-    "Paletes sugeridos",
+    "Compra recomendada",
     "Mais vendido (média/mês)",
     "Menos vendido (média/mês)",
 ]
@@ -115,41 +115,45 @@ def test_detalhe_contagens_coerentes(dashboard, conexao):
 
 
 def test_cartoes_de_reposicao_batem_com_as_linhas(dashboard, conexao):
-    """Os cartões de déficit/sugestão somam as linhas do Controle de Reposição."""
+    """Os cartões de déficit/compra batem com as linhas do Controle de Reposição."""
     from gestao_estoque.ui.widgets import fmt_num
 
     linhas = [l for l in estoque_service.calcular_reposicao(conexao)
               if not l.fora_das_contas]
-    esperado_deficit = sum(1 for l in linhas if l.deficit_pallet > 0)
-    esperado_sugestao = sum(l.sugestao_pallet for l in linhas)
+    esperado_deficit = sum(
+        1 for l in linhas if l.deficit_pallet > 0 and l.estoque_virtual >= 0)
+    esperado_compra = sum(l.sugestao_volumes for l in linhas)
 
     assert dashboard.ind_deficit.valor.text() == fmt_num(esperado_deficit)
-    assert dashboard.ind_sugestao.valor.text() == fmt_num(esperado_sugestao, 2)
+    assert dashboard.ind_compra.valor.text() == fmt_num(esperado_compra)
 
 
 def test_detalhes_de_reposicao_ordenados(dashboard, conexao):
-    """Déficit e sugestão abrem ordenados do maior para o menor, batendo com os cartões."""
+    """Déficit e compra abrem ordenados do maior para o menor, batendo com os cartões."""
     from gestao_estoque.ui.widgets import fmt_num
 
     linhas = [l for l in estoque_service.calcular_reposicao(conexao)
               if not l.fora_das_contas]
-    deficit = [l for l in linhas if l.deficit_pallet > 0]
-    sugestao = [l for l in linhas if l.sugestao_pallet > 0]
+    deficit = [l for l in linhas
+               if l.deficit_pallet > 0 and l.estoque_virtual >= 0]
+    compra = [l for l in linhas if l.sugestao_volumes > 0]
 
     espec_deficit = dashboard._detalhar("itens_deficit").especificacao
-    espec_sugestao = dashboard._detalhar("sugestao_paletes").especificacao
+    espec_compra = dashboard._detalhar("volumes_compra").especificacao
 
     assert len(espec_deficit.linhas) == len(deficit)
-    assert len(espec_sugestao.linhas) == len(sugestao)
+    assert len(espec_compra.linhas) == len(compra)
     if espec_deficit.linhas:
         assert espec_deficit.linhas[0][6][1] == pytest.approx(
             max(l.deficit_pallet for l in deficit))
-    if espec_sugestao.linhas:
-        assert espec_sugestao.linhas[0][4][1] == pytest.approx(
-            max(l.sugestao_pallet for l in sugestao))
+        # Nenhum item com disponibilidade negativa entra no déficit.
+        assert all(linha[4][1] >= 0 for linha in espec_deficit.linhas)
+    if espec_compra.linhas:
+        assert espec_compra.linhas[0][4][1] == pytest.approx(
+            max(l.sugestao_volumes for l in compra))
     assert espec_deficit.valor == fmt_num(len(deficit))
-    assert espec_sugestao.valor == fmt_num(
-        sum(l.sugestao_pallet for l in sugestao), 2)
+    assert espec_compra.valor == fmt_num(
+        sum(l.sugestao_volumes for l in compra))
 
 
 def test_detalhe_ocupacao_e_pallets_por_posicao(dashboard, conexao):
@@ -163,7 +167,7 @@ def test_detalhe_ocupacao_e_pallets_por_posicao(dashboard, conexao):
 def test_todas_as_chaves_de_detalhe_montam(dashboard):
     chaves = ["produtos", "ocupacao", "ocupacao_projetada", "pallets_ocupados",
               "pallets_disponiveis", "venda", "excedente", "negativa",
-              "ocupacao_fisica", "itens_deficit", "sugestao_paletes",
+              "ocupacao_fisica", "itens_deficit", "volumes_compra",
               "mais_vendido", "menos_vendido"]
     assert len(chaves) == 13
     for chave in chaves:
@@ -316,7 +320,7 @@ def test_painel_sem_dados_nao_quebra(qapp, conexao_vazia):
     ctx = Contexto(conn=conexao_vazia)
     for chave in ["produtos", "ocupacao", "ocupacao_projetada", "pallets_ocupados",
                   "pallets_disponiveis", "venda", "excedente", "negativa",
-                  "ocupacao_fisica", "itens_deficit", "sugestao_paletes",
+                  "ocupacao_fisica", "itens_deficit", "volumes_compra",
                   "mais_vendido", "menos_vendido"]:
         espec = especificacao(ctx, chave)
         assert espec.linhas == [], chave

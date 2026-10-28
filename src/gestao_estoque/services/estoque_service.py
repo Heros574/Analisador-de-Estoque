@@ -218,7 +218,7 @@ class Indicadores:
     com_excedente_demanda: int = 0
     # Indicadores derivados do Controle de Reposição.
     itens_com_deficit: int = 0
-    sugestao_total_paletes: float = 0.0
+    volumes_compra: float = 0.0
     capacidade_total: float = 0.0
     uso_total: float = 0.0
     uso_projetado: float = 0.0
@@ -281,10 +281,11 @@ def indicadores_dashboard(conn: sqlite3.Connection) -> Indicadores:
                 ind.com_excedente += 1
             if l.estoque_acima_demanda > 0:
                 ind.com_excedente_demanda += 1
-            if l.deficit_pallet > 0:
+            # Prioridade para "Disponibilidade negativa": saldo negativo não entra
+            # também em "Itens com déficit".
+            if l.deficit_pallet > 0 and l.estoque_virtual >= 0:
                 ind.itens_com_deficit += 1
-            # A sugestão nunca é negativa; zeros entram na soma.
-            ind.sugestao_total_paletes += l.sugestao_pallet
+            ind.volumes_compra += l.sugestao_volumes
         # Agregados de posição: refletem o depósito físico e por isso
         # consideram todas as posições (como a planilha).
         ind.capacidade_total += l.capacidade_total_posicao
