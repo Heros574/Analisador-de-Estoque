@@ -65,6 +65,16 @@ def test_painel_tem_onze_indicadores_na_ordem(dashboard):
     assert len(dashboard._na_ordem) == 11
 
 
+def test_painel_nao_tem_cartao_de_alertas(dashboard):
+    """O painel termina nos gráficos: a seção/cartão 'Alertas' foi removida."""
+    from PySide6.QtWidgets import QLabel
+
+    assert not hasattr(dashboard, "cartao_alertas")
+    # Nenhum rótulo visível do painel exibe o título do antigo cartão.
+    titulos = [lbl.text().strip().upper() for lbl in dashboard.findChildren(QLabel)]
+    assert "ALERTAS" not in titulos
+
+
 def test_todos_os_indicadores_sao_clicaveis_e_tem_unidade(dashboard):
     for ind in dashboard._na_ordem:
         assert ind._ao_clicar is not None, ind.titulo.text()

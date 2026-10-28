@@ -1,4 +1,4 @@
-"""Tela inicial (painel): faixa de atualização, onze indicadores, gráficos e alertas.
+"""Tela inicial (painel): faixa de atualização, onze indicadores e gráficos.
 
 O painel apresenta **exclusivamente os onze indicadores** definidos para a
 operação. Cada cartão mostra **uma única métrica** (título, valor, unidade e
@@ -17,13 +17,10 @@ from __future__ import annotations
 import os
 import math
 import logging
-from dataclasses import dataclass
 from datetime import datetime
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget,
-)
+from PySide6.QtWidgets import QHBoxLayout, QSizePolicy
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -40,25 +37,13 @@ from gestao_estoque.ui.pages.detalhe import (
     JanelaCategoriaABC, JanelaDetalheIndicador, especificacao, nome_produto,
 )
 from gestao_estoque.ui.widgets import (
-    BarraResumo, Cartao, FaixaAtualizacao, Indicador, ItemAlerta, fmt_num, fmt_pct,
+    BarraResumo, Cartao, FaixaAtualizacao, Indicador, fmt_num, fmt_pct,
 )
 
 logger = logging.getLogger(__name__)
 
 # Largura máxima do nome do produto exibido no valor do cartão de destaque.
 _LARGURA_NOME_CARTAO = 24
-
-
-@dataclass(frozen=True)
-class _Alerta:
-    """Inconsistência/aviso já estruturado para exibição hierárquica."""
-
-    gravidade: str                 # "critico" | "aviso" | "info"
-    titulo: str
-    descricao: str
-    quantidade: object = None
-    unidade: str = ""
-    detalhe: str | None = None     # chave de drill-down (opcional)
 
 
 def _formatar_data_hora(valor) -> str | None:
@@ -75,7 +60,7 @@ def _formatar_data_hora(valor) -> str | None:
 
 class PaginaDashboard(PaginaBase):
     titulo_pagina = "Painel"
-    subtitulo_pagina = "Onze indicadores essenciais, gráficos e alertas do estoque"
+    subtitulo_pagina = "Onze indicadores essenciais e gráficos do estoque"
 
     def __init__(self, ctx: Contexto, parent=None):
         super().__init__(ctx, parent)
@@ -196,17 +181,6 @@ class PaginaDashboard(PaginaBase):
         linha_grafs.addWidget(self.cartao_abc, 1)
         linha_grafs.addWidget(self.cartao_top, 1)
         self.root.addLayout(linha_grafs)
-
-        # --- Alertas: somente situações que exigem atenção, por gravidade ---
-        self.cartao_alertas = Cartao(
-            "Alertas",
-            "Situações que merecem atenção operacional, agrupadas por gravidade")
-        self.alertas_container = QWidget()
-        self.alertas_layout = QVBoxLayout(self.alertas_container)
-        self.alertas_layout.setContentsMargins(0, 0, 0, 0)
-        self.alertas_layout.setSpacing(8)
-        self.cartao_alertas.adicionar(self.alertas_container)
-        self.root.addWidget(self.cartao_alertas)
         self.root.addStretch(1)
 
     # ------------------------------------------------------------------
@@ -228,7 +202,6 @@ class PaginaDashboard(PaginaBase):
         self._atualizar_destaques()
         self._desenhar_abc()
         self._desenhar_top()
-        self._renderizar_alertas(self._alertas(ind))
 
     # ------------------------------------------------------------------
     def _atualizar_destaques(self) -> None:
@@ -306,73 +279,8 @@ class PaginaDashboard(PaginaBase):
         self.faixa_atualizacao.definir(quando, " • ".join(partes))
 
     # ------------------------------------------------------------------
-    def _alertas(self, ind) -> list[_Alerta]:
-        """Monta os alertas acionáveis a partir dos indicadores (sem inventar dados)."""
-        alertas: list[_Alerta] = []
-        if ind.disponibilidade_negativa:
-            alertas.append(_Alerta(
-                "critico", "Disponibilidade negativa",
-                "Produtos com estoque virtual abaixo de zero: a demanda supera o disponível.",
-                ind.disponibilidade_negativa, "produto(s)", "negativa"))
-        if ind.ocupacao > 1:
-            alertas.append(_Alerta(
-                "critico", "Ocupação das posições acima da capacidade",
-                "A ocupação total das posições ultrapassa a capacidade calculada "
-                "(em unidades de produto).",
-                fmt_pct(ind.ocupacao, 1), "ocupação", "ocupacao"))
-        if ind.ocupacao_fisica > 1:
-            alertas.append(_Alerta(
-                "critico", "Capacidade física excedida",
-                "Os paletes ocupados ultrapassam a capacidade física do armazém "
-                "(piso + gôndolas).",
-                fmt_num(ind.paletes_ocupados, 2), "paletes", "pallets_ocupados"))
-        return alertas
-
-    # ------------------------------------------------------------------
-    def _renderizar_alertas(self, alertas: list[_Alerta]) -> None:
-        self._limpar_layout(self.alertas_layout)
-
-        if not alertas:
-            vazio = QLabel("Nenhuma inconsistência relevante encontrada.")
-            vazio.setObjectName("AlertaVazio")
-            self.alertas_layout.addWidget(vazio)
-            return
-
-        for gravidade, rotulo in (("critico", "Críticos"), ("aviso", "Atenção")):
-            do_grupo = [a for a in alertas if a.gravidade == gravidade]
-            if not do_grupo:
-                continue
-            self.alertas_layout.addWidget(
-                self._cabecalho_grupo(rotulo, gravidade, len(do_grupo)))
-            for alerta in do_grupo:
-                self.alertas_layout.addWidget(self._criar_item(alerta))
-
-    def _cabecalho_grupo(self, rotulo: str, gravidade: str, total: int) -> QLabel:
-        lbl = QLabel(f"{rotulo} ({total})")
-        lbl.setObjectName("GrupoAlerta")
-        lbl.setProperty("gravidade", gravidade)
-        return lbl
-
-    def _criar_item(self, alerta: _Alerta) -> ItemAlerta:
-        ao_clicar = None
-        if alerta.detalhe:
-            chave = alerta.detalhe
-            ao_clicar = lambda c=chave: self._detalhar(c)
-        return ItemAlerta(
-            alerta.gravidade, alerta.titulo, alerta.descricao,
-            alerta.quantidade, alerta.unidade, ao_clicar=ao_clicar)
-
-    @staticmethod
-    def _limpar_layout(layout) -> None:
-        while layout.count():
-            item = layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.deleteLater()
-
-    # ------------------------------------------------------------------
     def _detalhar(self, chave: str) -> JanelaDetalheIndicador:
-        """Abre a janela dedicada do indicador/alerta ``chave`` (modeless)."""
+        """Abre a janela dedicada do indicador ``chave`` (modeless)."""
         self._janelas_detalhe = [j for j in self._janelas_detalhe if self._viva(j)]
         espec = especificacao(self.ctx, chave, self._ind)
         janela = JanelaDetalheIndicador(espec, self)
