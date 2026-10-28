@@ -1,6 +1,6 @@
 """Testes de interface do painel (offscreen) e das interações dos gráficos.
 
-Cobrem as regras pedidas: painel com exatamente onze indicadores, janelas de
+Cobrem as regras pedidas: painel com exatamente treze indicadores, janelas de
 detalhe consistentes com o valor do painel, tooltip do top 10 (nome completo +
 quantidade) e modal da classificação ABC (apenas nomes).
 """
@@ -27,6 +27,8 @@ TITULOS = [
     "Estoque excedente",
     "Disponibilidade negativa",
     "Ocupação física",
+    "Itens com déficit",
+    "Paletes sugeridos",
     "Mais vendido (média/mês)",
     "Menos vendido (média/mês)",
 ]
@@ -56,13 +58,13 @@ def dashboard(qapp, conexao):
 
 
 # ---------------------------------------------------------------------------
-# 1) O painel apresenta exatamente os onze indicadores
+# 1) O painel apresenta exatamente os treze indicadores
 # ---------------------------------------------------------------------------
 
-def test_painel_tem_onze_indicadores_na_ordem(dashboard):
+def test_painel_tem_treze_indicadores_na_ordem(dashboard):
     titulos = [i.titulo.text() for i in dashboard._na_ordem]
     assert titulos == [t.upper() for t in TITULOS]
-    assert len(dashboard._na_ordem) == 11
+    assert len(dashboard._na_ordem) == 13
 
 
 def test_painel_nao_tem_cartao_de_alertas(dashboard):
@@ -78,12 +80,12 @@ def test_painel_nao_tem_cartao_de_alertas(dashboard):
 def test_todos_os_indicadores_sao_clicaveis_e_tem_unidade(dashboard):
     for ind in dashboard._na_ordem:
         assert ind._ao_clicar is not None, ind.titulo.text()
-    # Os 9 primeiros cartões têm unidade numérica explícita.
-    for ind in dashboard._na_ordem[:9]:
+    # Os 11 primeiros cartões têm unidade numérica explícita.
+    for ind in dashboard._na_ordem[:11]:
         assert ind.unidade.text().strip() != "", ind.titulo.text()
     # Os 2 cartões de destaque mostram o NOME do produto (sem unidade
     # numérica): o contexto ali vem da legenda ("x un./mês").
-    for ind in dashboard._na_ordem[9:]:
+    for ind in dashboard._na_ordem[11:]:
         assert ind.unidade.text().strip() == "", ind.titulo.text()
         assert ind.legenda.text().strip() != "", ind.titulo.text()
 
@@ -104,11 +106,50 @@ def test_detalhe_contagens_coerentes(dashboard, conexao):
     casos = {
         "negativa": ind.disponibilidade_negativa,
         "excedente": ind.com_excedente_demanda,
+        "itens_deficit": ind.itens_com_deficit,
     }
     for chave, valor in casos.items():
         janela = dashboard._detalhar(chave)
         assert len(janela.especificacao.linhas) == valor, chave
         assert janela.tabela.rowCount() == valor, chave
+
+
+def test_cartoes_de_reposicao_batem_com_as_linhas(dashboard, conexao):
+    """Os cartões de déficit/sugestão somam as linhas do Controle de Reposição."""
+    from gestao_estoque.ui.widgets import fmt_num
+
+    linhas = [l for l in estoque_service.calcular_reposicao(conexao)
+              if not l.fora_das_contas]
+    esperado_deficit = sum(1 for l in linhas if l.deficit_pallet > 0)
+    esperado_sugestao = sum(l.sugestao_pallet for l in linhas)
+
+    assert dashboard.ind_deficit.valor.text() == fmt_num(esperado_deficit)
+    assert dashboard.ind_sugestao.valor.text() == fmt_num(esperado_sugestao, 2)
+
+
+def test_detalhes_de_reposicao_ordenados(dashboard, conexao):
+    """Déficit e sugestão abrem ordenados do maior para o menor, batendo com os cartões."""
+    from gestao_estoque.ui.widgets import fmt_num
+
+    linhas = [l for l in estoque_service.calcular_reposicao(conexao)
+              if not l.fora_das_contas]
+    deficit = [l for l in linhas if l.deficit_pallet > 0]
+    sugestao = [l for l in linhas if l.sugestao_pallet > 0]
+
+    espec_deficit = dashboard._detalhar("itens_deficit").especificacao
+    espec_sugestao = dashboard._detalhar("sugestao_paletes").especificacao
+
+    assert len(espec_deficit.linhas) == len(deficit)
+    assert len(espec_sugestao.linhas) == len(sugestao)
+    if espec_deficit.linhas:
+        assert espec_deficit.linhas[0][6][1] == pytest.approx(
+            max(l.deficit_pallet for l in deficit))
+    if espec_sugestao.linhas:
+        assert espec_sugestao.linhas[0][4][1] == pytest.approx(
+            max(l.sugestao_pallet for l in sugestao))
+    assert espec_deficit.valor == fmt_num(len(deficit))
+    assert espec_sugestao.valor == fmt_num(
+        sum(l.sugestao_pallet for l in sugestao), 2)
 
 
 def test_detalhe_ocupacao_e_pallets_por_posicao(dashboard, conexao):
@@ -122,7 +163,9 @@ def test_detalhe_ocupacao_e_pallets_por_posicao(dashboard, conexao):
 def test_todas_as_chaves_de_detalhe_montam(dashboard):
     chaves = ["produtos", "ocupacao", "ocupacao_projetada", "pallets_ocupados",
               "pallets_disponiveis", "venda", "excedente", "negativa",
-              "ocupacao_fisica", "mais_vendido", "menos_vendido"]
+              "ocupacao_fisica", "itens_deficit", "sugestao_paletes",
+              "mais_vendido", "menos_vendido"]
+    assert len(chaves) == 13
     for chave in chaves:
         janela = dashboard._detalhar(chave)
         assert janela.especificacao.cabecalhos, chave
@@ -262,7 +305,7 @@ def test_modal_categoria_vazia_trata_sem_dados(qapp):
 def test_painel_sem_dados_nao_quebra(qapp, conexao_vazia):
     from gestao_estoque.ui.pages.detalhe import especificacao
     pag = _nova_dashboard(qapp, conexao_vazia)
-    assert len(pag._na_ordem) == 11
+    assert len(pag._na_ordem) == 13
     for ind in pag._na_ordem:
         assert ind.valor.text()  # sempre exibe algo (0 / 0 % / —)
     # Os cartões de destaque também tratam a ausência de giro explicitamente.
@@ -273,7 +316,8 @@ def test_painel_sem_dados_nao_quebra(qapp, conexao_vazia):
     ctx = Contexto(conn=conexao_vazia)
     for chave in ["produtos", "ocupacao", "ocupacao_projetada", "pallets_ocupados",
                   "pallets_disponiveis", "venda", "excedente", "negativa",
-                  "ocupacao_fisica", "mais_vendido", "menos_vendido"]:
+                  "ocupacao_fisica", "itens_deficit", "sugestao_paletes",
+                  "mais_vendido", "menos_vendido"]:
         espec = especificacao(ctx, chave)
         assert espec.linhas == [], chave
     pag.close()

@@ -1,6 +1,6 @@
 """Janela dedicada de detalhes de um indicador e modal da classificação ABC.
 
-Em vez de nove telas independentes, há **uma única janela parametrizada**
+Em vez de uma tela por indicador, há **uma única janela parametrizada**
 (:class:`JanelaDetalheIndicador`): cada indicador do painel fornece uma
 :class:`EspecificacaoDetalhe` — título, valor consolidado, critério de cálculo
 e a tabela com os registros reais que originaram o número.
@@ -221,6 +221,52 @@ def especificacao(ctx: Contexto, chave: str, ind=None) -> EspecificacaoDetalhe:
             "Sobra = MAX(disponível − estoque de segurança, 0).",
             ("Código", "Descrição", "Estoque", "Disponível",
              "Est. segurança (demanda)", "Sobra"),
+            linhas,
+        )
+
+    if chave == "itens_deficit":
+        linhas_repo = [l for l in estoque_service.calcular_reposicao(ctx.conn)
+                       if not l.fora_das_contas and l.deficit_pallet > 0]
+        linhas_repo.sort(key=lambda l: l.deficit_pallet, reverse=True)
+        linhas = [[
+            (l.codigo, None),
+            (l.descricao or "(sem descrição)", None),
+            (l.classificacao or "", None),
+            (fmt_num(l.estoque, 2), l.estoque),
+            (fmt_num(l.estoque_virtual, 2), l.estoque_virtual),
+            (fmt_num(l.estoque_seguranca, 2), l.estoque_seguranca),
+            (fmt_num(l.deficit_pallet, 2), l.deficit_pallet),
+            (fmt_num(l.sugestao_pallet, 2), l.sugestao_pallet),
+        ] for l in linhas_repo]
+        return EspecificacaoDetalhe(
+            chave, "Itens com déficit", fmt_num(len(linhas)), "itens",
+            "Produtos com estoque de segurança acima do disponível, ou seja, "
+            "com déficit de paletes maior que zero, conforme a aba "
+            "'Controle de Reposição'.",
+            ("Código", "Descrição", "Classe", "Estoque", "Disponível",
+             "Est. segurança", "Déficit (pallet)", "Sugestão (pallet)"),
+            linhas,
+        )
+
+    if chave == "sugestao_paletes":
+        linhas_repo = [l for l in estoque_service.calcular_reposicao(ctx.conn)
+                       if not l.fora_das_contas and l.sugestao_pallet > 0]
+        linhas_repo.sort(key=lambda l: l.sugestao_pallet, reverse=True)
+        linhas = [[
+            (l.codigo, None),
+            (l.descricao or "(sem descrição)", None),
+            (l.classificacao or "", None),
+            (fmt_num(l.deficit_pallet, 2), l.deficit_pallet),
+            (fmt_num(l.sugestao_pallet, 2), l.sugestao_pallet),
+            (fmt_num(l.sugestao_volumes, 2), l.sugestao_volumes),
+        ] for l in linhas_repo]
+        total = sum(l.sugestao_pallet for l in linhas_repo)
+        return EspecificacaoDetalhe(
+            chave, "Paletes sugeridos", fmt_num(total, 2), "paletes",
+            "Soma das sugestões de reposição (em paletes) calculadas pelas "
+            "regras da aba 'Controle de Reposição'.",
+            ("Código", "Descrição", "Classe", "Déficit (pallet)",
+             "Sugestão (pallet)", "Sugestão (vol)"),
             linhas,
         )
 

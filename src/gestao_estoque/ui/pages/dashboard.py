@@ -1,6 +1,6 @@
-"""Tela inicial (painel): faixa de atualização, onze indicadores e gráficos.
+"""Tela inicial (painel): faixa de atualização, treze indicadores e gráficos.
 
-O painel apresenta **exclusivamente os onze indicadores** definidos para a
+O painel apresenta **exclusivamente os treze indicadores** definidos para a
 operação. Cada cartão mostra **uma única métrica** (título, valor, unidade e
 descrição contextual) e é clicável: abre uma **janela dedicada** com o valor
 consolidado, os critérios do cálculo e a tabela dos registros reais que
@@ -60,7 +60,7 @@ def _formatar_data_hora(valor) -> str | None:
 
 class PaginaDashboard(PaginaBase):
     titulo_pagina = "Painel"
-    subtitulo_pagina = "Onze indicadores essenciais e gráficos do estoque"
+    subtitulo_pagina = "Treze indicadores essenciais e gráficos do estoque"
 
     def __init__(self, ctx: Contexto, parent=None):
         super().__init__(ctx, parent)
@@ -77,7 +77,7 @@ class PaginaDashboard(PaginaBase):
         self.faixa_atualizacao = FaixaAtualizacao()
         self.root.addWidget(self.faixa_atualizacao)
 
-        # --- Onze indicadores (cada cartão mostra UM único dado) ---
+        # --- Treze indicadores (cada cartão mostra UM único dado) ---
         # Ordem definida para a operação; unidade explícita em cada cartão.
         self.indicadores = BarraResumo()
         self.ind_produtos = Indicador(
@@ -132,6 +132,18 @@ class PaginaDashboard(PaginaBase):
             dica="Percentual da capacidade física do armazém (648 paletes) que "
                  "está ocupado.",
             ao_clicar=lambda: self._detalhar("ocupacao_fisica"))
+        self.ind_deficit = Indicador(
+            "Itens com déficit", "0", unidade="itens",
+            legenda="Falta para cobrir a demanda", cor=tema.VERMELHO,
+            dica="Produtos cujo estoque de segurança supera o disponível "
+                 "(déficit > 0 na aba 'Controle de Reposição').",
+            ao_clicar=lambda: self._detalhar("itens_deficit"))
+        self.ind_sugestao = Indicador(
+            "Paletes sugeridos", "0", unidade="paletes",
+            legenda="Soma da sugestão de reposição", cor=tema.AMBAR,
+            dica="Soma das sugestões de reposição em paletes, já arredondadas "
+                 "pela classe ABC e norma de transferência.",
+            ao_clicar=lambda: self._detalhar("sugestao_paletes"))
         self.ind_mais_vendido = Indicador(
             "Mais vendido (média/mês)", "—", unidade="",
             legenda="", cor=tema.VERDE,
@@ -147,6 +159,7 @@ class PaginaDashboard(PaginaBase):
             self.ind_produtos, self.ind_ocupacao, self.ind_ocupacao_proj,
             self.ind_paletes_ocupados, self.ind_paletes_disp, self.ind_venda,
             self.ind_excedente, self.ind_negativo, self.ind_ocupacao_fisica,
+            self.ind_deficit, self.ind_sugestao,
             self.ind_mais_vendido, self.ind_menos_vendido,
         )
         for indicador in self._na_ordem:
@@ -199,6 +212,8 @@ class PaginaDashboard(PaginaBase):
         self.ind_excedente.definir(fmt_num(ind.com_excedente_demanda))
         self.ind_negativo.definir(fmt_num(ind.disponibilidade_negativa))
         self.ind_ocupacao_fisica.definir(fmt_pct(ind.ocupacao_fisica, 1))
+        self.ind_deficit.definir(fmt_num(ind.itens_com_deficit))
+        self.ind_sugestao.definir(fmt_num(ind.sugestao_total_paletes, 2))
         self._atualizar_destaques()
         self._desenhar_abc()
         self._desenhar_top()

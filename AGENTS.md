@@ -104,6 +104,6 @@ no máximo **2 rodadas** de correção antes de reportar bloqueio.
 ### Antes de atribuir regressão
 
 Rode a suíte antes de editar e trate esse resultado como baseline; compare ao final.
-Estado conhecido em 27/10/2026: `81 passed, 0 failed` (suíte toda verde). O painel
-tem 11 indicadores (os 2 novos de "mais/menos vendido" têm teste próprio).
+Estado conhecido em 28/10/2026: `84 passed, 0 failed` (suíte toda verde). O painel
+tem 13 indicadores (inclui os 2 de reposição e os 2 de "mais/menos vendido").
 Não altere o WIP alheio para "ficar verde".
