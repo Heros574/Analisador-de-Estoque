@@ -1,0 +1,237 @@
+"""Testes da camada de aplicação (Fachada) e da lógica de atualização."""
+from __future__ import annotations
+
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from gestao_estoque import config
+from gestao_estoque.api.fachada import ErroFachada, Fachada
+from gestao_estoque.api.formatacao import fmt_num
+from gestao_estoque.atualizacao import canal, instalador, versao
+from gestao_estoque.atualizacao.servico import ServicoAtualizacao
+from gestao_estoque.services import estoque_service
+
+TITULOS_ESPERADOS = [
+    "Ocupação atual",
+    "Ocupação projetada",
+    "Pallets ocupados",
+    "Pallets disponíveis",
+    "Venda média / mês",
+    "Estoque excedente",
+    "Disponibilidade negativa",
+    "Ocupação física",
+    "Itens com déficit",
+    "Compra recomendada",
+    "Mais vendido (média/mês)",
+    "Menos vendido (média/mês)",
+]
+
+
+# ---------------------------------------------------------------------------
+# 1) Fachada — Painel e detalhes (paridade com test_dashboard.py)
+# ---------------------------------------------------------------------------
+
+def test_fachada_painel_tem_doze_indicadores_na_ordem_e_layout(conexao):
+    f = Fachada(conexao)
+    dados = f.painel()
+    inds = dados["indicadores"]
+    assert len(inds) == 12
+    assert [i["titulo"] for i in inds] == TITULOS_ESPERADOS
+
+    layout = dados["layout"]
+    assert layout["destaques"] == ["mais_vendido", "menos_vendido"]
+    assert [len(f_) for f_ in layout["fileiras"]] == [4, 3, 3]
+    # Os 10 primeiros têm unidade explícita; os 2 destaques têm legenda ("un./mês")
+    for i in inds[:10]:
+        assert i["unidade"] != ""
+    for i in inds[10:]:
+        assert i["unidade"] == ""
+        assert "un./mês" in i["legenda"]
+
+
+def test_fachada_produtos_na_faixa_e_detalhes_consistentes(conexao):
+    f = Fachada(conexao)
+    ind = estoque_service.indicadores_dashboard(conexao)
+    painel = f.painel()
+    assert painel["faixa"]["produtos"] == fmt_num(ind.total_produtos)
+
+    det_prod = f.detalhe_indicador("produtos")
+    assert len(det_prod["linhas"]) == ind.total_produtos
+
+    casos = {
+        "negativa": ind.disponibilidade_negativa,
+        "excedente": ind.com_excedente_demanda,
+        "itens_deficit": ind.itens_com_deficit,
+    }
+    for chave, valor in casos.items():
+        det = f.detalhe_indicador(chave)
+        assert len(det["linhas"]) == valor, chave
+
+
+def test_fachada_todas_as_chaves_de_detalhe_e_abc(conexao):
+    f = Fachada(conexao)
+    chaves = [
+        "produtos", "ocupacao", "ocupacao_projetada", "pallets_ocupados",
+        "pallets_disponiveis", "venda", "excedente", "negativa",
+        "ocupacao_fisica", "itens_deficit", "volumes_compra",
+        "mais_vendido", "menos_vendido",
+    ]
+    for c in chaves:
+        det = f.detalhe_indicador(c)
+        assert det["colunas"], c
+        assert det["criterio"], c
+
+    with pytest.raises(ErroFachada):
+        f.detalhe_indicador("inexistente")
+
+    cat_a = f.categoria_abc("A")
+    assert cat_a["classe"] == "A"
+    assert cat_a["nomes"] == sorted(cat_a["nomes"])
+
+
+def test_fachada_painel_sem_dados(conexao_vazia):
+    f = Fachada(conexao_vazia)
+    dados = f.painel()
+    assert dados["faixa"]["produtos"] == "0"
+    assert dados["faixa"]["vazio"] is True
+    by_key = {i["chave"]: i for i in dados["indicadores"]}
+    assert by_key["mais_vendido"]["valor"] == "—"
+    assert by_key["menos_vendido"]["legenda"] == "Sem dados de giro"
+
+
+def test_fachada_crud_produto_e_norma(conexao_vazia):
+    f = Fachada(conexao_vazia)
+    salvo = f.salvar_produto({
+        "codigo": "P999",
+        "descricao": "Produto Teste",
+        "unidade": "UN",
+        "estoque": 50,
+        "disponivel": 40,
+    })
+    assert salvo["codigo"] == "P999"
+    obtido = f.obter_produto("P999")
+    assert obtido is not None and obtido["descricao"] == "Produto Teste"
+
+    # Atualização marca campo manual
+    atual = f.salvar_produto({
+        "codigo": "P999",
+        "descricao": "Produto Teste Editado",
+        "unidade": "UN",
+        "estoque": 50,
+        "disponivel": 40,
+    }, codigo_original="P999", marcar_manual=True)
+    assert "descricao" in atual["manuais"]
+
+    # Norma personalizada
+    n = f.salvar_norma("P999", True, 120)
+    assert n["usar_personalizada"] is True
+    assert n["norma_personalizada"] == 120
+
+    f.excluir_produto("P999")
+    assert f.obter_produto("P999") is None
+
+
+# ---------------------------------------------------------------------------
+# 2) Atualização automática (semver, manifesto, SHA-256, extração e serviço)
+# ---------------------------------------------------------------------------
+
+def test_versao_semver():
+    assert versao.parse("v1.2.3") == (1, 2, 3)
+    assert versao.parse("1.2") == (1, 2, 0)
+    assert versao.eh_mais_nova("1.1.0", "1.0.9") is True
+    assert versao.eh_mais_nova("1.0.0", "1.0.0") is False
+    assert versao.eh_mais_nova("0.9.9", "1.0.0") is False
+    with pytest.raises(versao.VersaoInvalida):
+        versao.parse("abc")
+
+
+def test_canal_manifesto_download_e_validacao_sha256(tmp_path: Path):
+    # Cria um pacote .zip válido com GestaoEstoque.exe simulado
+    pacote_src = tmp_path / "GestaoEstoque-1.2.0.zip"
+    with zipfile.ZipFile(pacote_src, "w") as zf:
+        zf.writestr("GestaoEstoque/GestaoEstoque.exe", b"binario-simulado-v1.2.0")
+        zf.writestr("GestaoEstoque/README.txt", "notas")
+    sha = hashlib.sha256(pacote_src.read_bytes()).hexdigest()
+
+    manifesto_path = tmp_path / "manifest.json"
+    manifesto_path.write_text(json.dumps({
+        "versao": "1.2.0",
+        "url": "GestaoEstoque-1.2.0.zip",
+        "sha256": sha,
+        "notas": "Novo front-end em React",
+        "minima_obrigatoria": "1.0.0",
+        "publicado_em": "2026-10-29",
+    }), encoding="utf-8")
+
+    m = canal.ler_manifesto(str(manifesto_path))
+    assert m.versao == "1.2.0"
+    assert m.obrigatoria_para("0.9.0") is True
+    assert m.obrigatoria_para("1.0.0") is False
+
+    # Download com hash correto funciona
+    destino = tmp_path / "baixado" / "pacote.zip"
+    canal.baixar(m.url, destino, m.sha256)
+    assert destino.exists()
+
+    # Extração encontra a subpasta com o executável
+    raiz = instalador.extrair_pacote(destino, tmp_path / "extraido", "GestaoEstoque.exe")
+    assert (raiz / "GestaoEstoque.exe").exists()
+
+    # Download com hash divergente é rejeitado e apaga o arquivo parcial
+    destino_ruim = tmp_path / "baixado" / "ruim.zip"
+    with pytest.raises(canal.ErroAtualizacao, match="SHA-256"):
+        canal.baixar(m.url, destino_ruim, "0" * 64)
+    assert not destino_ruim.exists()
+
+
+def test_extracao_bloqueia_zip_slip(tmp_path: Path):
+    malicioso = tmp_path / "mal.zip"
+    with zipfile.ZipFile(malicioso, "w") as zf:
+        zf.writestr("../fora.txt", "invalido")
+    with pytest.raises(canal.ErroAtualizacao, match="fora da pasta"):
+        instalador.extrair_pacote(malicioso, tmp_path / "dest", "GestaoEstoque.exe")
+
+
+def test_servico_atualizacao_ciclo_completo(tmp_path: Path, conexao_vazia):
+    pacote = tmp_path / "GestaoEstoque-2.0.0.zip"
+    with zipfile.ZipFile(pacote, "w") as zf:
+        zf.writestr("GestaoEstoque.exe", b"binario-2.0.0")
+    sha = hashlib.sha256(pacote.read_bytes()).hexdigest()
+    manifesto = tmp_path / "manifest.json"
+    manifesto.write_text(json.dumps({
+        "versao": "2.0.0",
+        "url": "GestaoEstoque-2.0.0.zip",
+        "sha256": sha,
+        "notas": "Versão 2.0",
+    }), encoding="utf-8")
+
+    srv = ServicoAtualizacao(versao_local="1.0.0")
+    f = Fachada(conexao_vazia, atualizador=srv)
+    f.configurar_atualizacao(origem=str(manifesto), verificar_ao_iniciar=True)
+
+    st = f.verificar_atualizacao()
+    assert st["estado"] == "disponivel"
+    assert st["versao_remota"] == "2.0.0"
+
+    f.baixar_atualizacao()
+    srv.aguardar_download(timeout=5)
+    st2 = f.status_atualizacao()
+    assert st2["estado"] == "pronto"
+
+    # Preparação do script (simulando pasta do app)
+    app_dir = tmp_path / "app"
+    app_dir.mkdir()
+    script = instalador.preparar(
+        "2.0.0", srv._pacote, None,
+        app_dir=app_dir, exe_nome="GestaoEstoque.exe", pid=99999)
+    assert script.exists()
+    assert instalador.arquivo_pendente().exists()
+
+    # Quando a nova versão sobe, confirma a inicialização e limpa o pendente
+    assert instalador.confirmar_inicializacao("2.0.0") is True
+    assert not instalador.arquivo_pendente().exists()
+    assert instalador.flag_ok("2.0.0").exists()

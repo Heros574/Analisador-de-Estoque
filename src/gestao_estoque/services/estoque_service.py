@@ -141,7 +141,7 @@ def calcular_reposicao(conn: sqlite3.Connection,
     fora das contas (sem saldo no galpão e sem venda registrada). O padrão
     (``True``) mantém o cálculo completo, que é o validado contra a planilha.
     """
-    produtos = {p.codigo: p for p in produto_repo.listar(conn, limite=100000)}
+    produtos = produto_repo.mapa(conn)
     posicoes = {p.codigo: p for p in posicao_repo.listar(conn)}
     normas = norma_repo.mapa(conn)
     giros = giro_repo.mapa(conn)
@@ -173,7 +173,7 @@ def produtos_que_entram_nas_contas(conn: sqlite3.Connection) -> list:
     (mesma regra de ``_fora_das_contas``).
     """
     giros = giro_repo.mapa(conn)
-    return [p for p in produto_repo.listar(conn, limite=100000)
+    return [p for p in produto_repo.mapa(conn).values()
             if not _fora_das_contas(p, giros.get(p.codigo))]
 
 

@@ -4,10 +4,11 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 
-# Ambientes virtuais
+# Ambientes virtuais e dependências JS
 .venv/
 venv/
 ENV/
+frontend/node_modules/
 
 # Banco de dados e logs locais
 *.db

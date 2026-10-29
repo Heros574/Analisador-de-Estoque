@@ -18,6 +18,9 @@ added_files = [
     # Logotipo da marca (lido por gestao_estoque.ui.recursos).
     ('src/gestao_estoque/ui/assets',
      'gestao_estoque/ui/assets'),
+    # Bundle estático do front-end React (gerado por `npm run build` em frontend/).
+    ('src/gestao_estoque/ui/web',
+     'gestao_estoque/ui/web'),
 ]
 
 a = Analysis(
@@ -32,6 +35,8 @@ a = Analysis(
         'PySide6.QtCore',
         'PySide6.QtGui',
         'PySide6.QtWidgets',
+        'PySide6.QtWebChannel',
+        'PySide6.QtWebEngineWidgets',
     ],
     hookspath=[],
     hooksconfig={},

@@ -1,18 +1,19 @@
 # Gestão de Estoque Desktop
 
-Aplicativo desktop completo para gestão de estoque, derivado da planilha Excel original. Desenvolvido em Python + PySide6 + SQLite, com regras de negócio 100% validadas contra a planilha.
+Aplicativo desktop completo para gestão de estoque, derivado da planilha Excel original. Desenvolvido em Python + PySide6 + React + SQLite, com regras de negócio 100% validadas contra a planilha.
 
 ## Características
-- **Interface gráfica completa** (PySide6) com dashboard, CRUD, importação, reposição, normas, posições, giro/ABC, relatórios e backup
-- **Painel moderno**: sidebar retrátil, **13 indicadores** (um dado por cartão, todos clicáveis) — Produtos cadastrados, Ocupação atual, Ocupação projetada, **Paletes ocupados**, **Paletes disponíveis**, Venda média/mês, **Estoque excedente**, Disponibilidade negativa, **Ocupação física** (capacidade do armazém: 648 paletes = 90 piso + 558 gôndolas), **Itens com déficit** e **Compra recomendada** (derivados da aba Controle de Reposição), Mais vendido (média/mês) e Menos vendido (média/mês). Clicar num indicador abre uma **janela dedicada** com o valor, os critérios e a tabela dos registros reais (busca/ordenação/filtro)
+- **Interface gráfica moderna em React + TypeScript** (hospedada via `PySide6.QtWebEngine` + `QWebChannel`; opção `--ui-classica` preserva os widgets PySide6 originais) com dashboard, CRUD, importação, reposição, normas, posições, giro/ABC, relatórios, backup e **atualizações automáticas**
+- **Painel moderno**: sidebar retrátil, **12 indicadores** (um dado por cartão, todos clicáveis) — Ocupação atual, Ocupação projetada, **Paletes ocupados**, **Paletes disponíveis**, Venda média/mês, **Estoque excedente**, Disponibilidade negativa, **Ocupação física** (capacidade do armazém: 648 paletes = 90 piso + 558 gôndolas), **Itens com déficit** e **Compra recomendada** (derivados da aba Controle de Reposição), Mais vendido (média/mês) e Menos vendido (média/mês). A contagem de **produtos cadastrados** aparece como número compacto na faixa de última atualização. Clicar num indicador abre uma **janela dedicada** com o valor, os critérios e a tabela dos registros reais (busca/ordenação/filtro)
 - **Importação segura** (planilha padrão .xlsx/.xlsm **ou estoque virtual Sankhya** .xls/.xlsx/.csv) sem execução de macros VBA; prévia + estratégias de conflito + transacional
 - **Leitura consistente** com a inserção manual: números BR/US, sentinelas de erro tratadas como vazio, duplicados (primeira ocorrência) e linha sem descrição descartada
 - **Regras validadas**: todas as fórmulas reproduzidas e testadas contra valores cacheados (2.932 comparações)
 - **Persistência local**: SQLite em `%LOCALAPPDATA%\EstoqueDesktop\` (não perde dados ao atualizar executável)
+- **Atualização automática do sistema**: verificação de `manifest.json` (GitHub Releases ou pasta de rede), download com validação SHA-256 obrigatória, backup prévio do banco e script de troca atômica com *rollback* automático
 - **Relatórios**: exportação .XLSX/.CSV
 - **Backup automático/manual** via API SQLite
 - **Padrão de dados em PDF**: `docs/padrao_insercao_importacao_dados.pdf`
-- **Testes automatizados** (60 passando, 1 opcional ignorado), incluindo os cálculos das regras e as interações do painel (offscreen)
+- **Testes automatizados** (94 passando), incluindo cálculos das regras, fachada de aplicação, atualizador e interações do painel (offscreen)
 
 ## Início rápido (Windows)
 ```cmd
@@ -28,11 +29,13 @@ set PYTHONUTF8=1
 python -m pytest tests -q
 ```
 
-## Gerar executável (.exe)
+## Gerar executável (.exe) e pacote de atualização
 ```cmd
+cd frontend && npm run build && cd ..
 pip install pyinstaller
 pyinstaller estoque.spec
 # saída: dist/GestaoEstoque/GestaoEstoque.exe
+python scripts/publicar_release.py --versao 1.0.0 --notas "Versão inicial"
 ```
 
 ## Documentação
@@ -42,11 +45,13 @@ pyinstaller estoque.spec
 
 ## Estrutura
 ```
-src/gestao_estoque/   # código-fonte (config, main, database, domain, repositories,
-                      # services, importers, exports, ui)
+frontend/             # SPA React + TypeScript + Vite (compila para src/gestao_estoque/ui/web/)
+src/gestao_estoque/   # código-fonte (config, main, api, atualizacao, database, domain,
+                      # repositories, services, importers, exports, ui)
 tests/                # testes automatizados + golden fixtures (tests/fixtures)
 scripts/diagnostics/  # utilitários de diagnóstico da planilha + dumps de referência
 scripts/gerar_padrao_dados.py  # gera o PDF do padrão de dados
+scripts/publicar_release.py    # gera .zip + manifest.json (SHA-256) para atualização
 data/samples/         # planilha original + cópia com endereçamento (seed do app)
 docs/                 # manual do usuário + documentação técnica + PDF do padrão de dados
 ```

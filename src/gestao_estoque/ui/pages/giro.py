@@ -1,7 +1,7 @@
 """Giro e classificação ABC."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSplitter
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton
 
 from gestao_estoque.repositories import giro_repo, produto_repo
 from gestao_estoque.services import estoque_service
@@ -36,12 +36,12 @@ class PaginaGiro(PaginaBase):
 
     def atualizar(self) -> None:
         abc = estoque_service.classificacao_abc_por_produto(self.ctx.conn)
+        produtos = produto_repo.mapa(self.ctx.conn)
         giros = sorted(giro_repo.mapa(self.ctx.conn).values(),
                        key=lambda g: g.venda_media_mes, reverse=True)
         dados = []
-        total = sum(g.venda_media_mes for g in giros)
         for g in giros:
-            p = produto_repo.obter(self.ctx.conn, g.codigo)
+            p = produtos.get(g.codigo)
             pct, acc, cls = abc.get(g.codigo, (0, 0, ""))
             dados.append([
                 item(g.codigo, negrito=True),

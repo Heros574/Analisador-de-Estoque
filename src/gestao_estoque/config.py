@@ -70,6 +70,18 @@ ABAS_ESPERADAS = {
 # ERP importado — o "vintage" dos dados atuais (ver ``import_service``).
 CHAVE_VINTAGE = "vintage_dados"
 
+# ---------------------------------------------------------------------------
+# Atualização automática do aplicativo (ver ``gestao_estoque.atualizacao``)
+# ---------------------------------------------------------------------------
+# Canal padrão: manifesto anexado à última release do GitHub. Pode ser trocado
+# na tela "Sobre/Atualizações" (ex.: pasta de rede ``\\servidor\estoque\manifest.json``)
+# ou pela variável de ambiente ``ESTOQUE_ATUALIZACAO_URL``.
+ATUALIZACAO_URL_PADRAO = (
+    "https://github.com/Heros574/Analisador-de-Estoque/releases/latest/download/manifest.json"
+)
+CHAVE_ATUALIZACAO_URL = "atualizacao_url"
+CHAVE_ATUALIZACAO_AUTO = "atualizacao_verificar_ao_iniciar"
+
 # Fatores e constantes de negócio extraídos da planilha.
 DIAS_MES = 30          # "Estoque / dia" = Venda média/mês / 30 (coluna Giro!D)
 CAP_POSICAO_MULT = 3   # Capacidade total/Posição (P) = Capacidade + Norma * 3

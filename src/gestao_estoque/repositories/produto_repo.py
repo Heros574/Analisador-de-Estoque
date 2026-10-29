@@ -44,6 +44,12 @@ def obter(conn: sqlite3.Connection, codigo: str) -> Optional[Produto]:
     return _row_para_produto(row) if row else None
 
 
+def mapa(conn: sqlite3.Connection) -> dict[str, Produto]:
+    """Carrega todos os produtos indexados por ``codigo`` em uma única consulta."""
+    rows = conn.execute("SELECT * FROM produtos").fetchall()
+    return {r["codigo"]: _row_para_produto(r) for r in rows}
+
+
 def existe(conn: sqlite3.Connection, codigo: str) -> bool:
     return conn.execute("SELECT 1 FROM produtos WHERE codigo=?", (str(codigo),)).fetchone() is not None
 

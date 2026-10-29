@@ -10,7 +10,7 @@ from gestao_estoque import config
 
 
 def connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
-    """Abre uma conexão SQLite configurada (chaves estrangeiras + WAL)."""
+    """Abre uma conexão SQLite configurada (chaves estrangeiras + WAL + cache)."""
     path = Path(db_path or config.DB_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
@@ -18,6 +18,8 @@ def connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA synchronous = NORMAL")
+    conn.execute("PRAGMA temp_store = MEMORY")
+    conn.execute("PRAGMA cache_size = -16000")
     return conn
 
 

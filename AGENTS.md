@@ -105,5 +105,5 @@ no máximo **2 rodadas** de correção antes de reportar bloqueio.
 
 Rode a suíte antes de editar e trate esse resultado como baseline; compare ao final.
 Estado conhecido em 28/10/2026: `85 passed, 0 failed` (suíte toda verde). O painel
-tem 13 indicadores (inclui os 2 de reposição e os 2 de "mais/menos vendido").
+tem 12 indicadores (inclui os 2 de reposição e os 2 de "mais/menos vendido").
 Não altere o WIP alheio para "ficar verde".

@@ -1,8 +1,9 @@
 """Testes de interface do painel (offscreen) e das interações dos gráficos.
 
-Cobrem as regras pedidas: painel com exatamente treze indicadores, janelas de
-detalhe consistentes com o valor do painel, tooltip do top 10 (nome completo +
-quantidade) e modal da classificação ABC (apenas nomes).
+Cobrem as regras pedidas: painel com exatamente doze indicadores, janelas de
+detalhe consistentes com o valor do painel, total de produtos na faixa de
+atualização, tooltip do top 10 (nome completo + quantidade) e modal da
+classificação ABC (apenas nomes).
 """
 from __future__ import annotations
 
@@ -18,7 +19,6 @@ from gestao_estoque.services import estoque_service  # noqa: E402
 from gestao_estoque.ui.contexto import Contexto  # noqa: E402
 
 TITULOS = [
-    "Produtos cadastrados",
     "Ocupação atual",
     "Ocupação projetada",
     "Pallets ocupados",
@@ -58,13 +58,13 @@ def dashboard(qapp, conexao):
 
 
 # ---------------------------------------------------------------------------
-# 1) O painel apresenta exatamente os treze indicadores
+# 1) O painel apresenta exatamente os doze indicadores
 # ---------------------------------------------------------------------------
 
-def test_painel_tem_treze_indicadores_na_ordem(dashboard):
+def test_painel_tem_doze_indicadores_na_ordem(dashboard):
     titulos = [i.titulo.text() for i in dashboard._na_ordem]
     assert titulos == [t.upper() for t in TITULOS]
-    assert len(dashboard._na_ordem) == 13
+    assert len(dashboard._na_ordem) == 12
 
 
 def test_painel_nao_tem_cartao_de_alertas(dashboard):
@@ -78,7 +78,7 @@ def test_painel_nao_tem_cartao_de_alertas(dashboard):
 
 
 def test_layout_destaques_no_topo_e_demais_em_tres_fileiras(dashboard):
-    """Destaques no topo (50% cada) e os outros 11 em 3 fileiras (4 + 4 + 3)."""
+    """Destaques no topo (50% cada) e os outros 10 em 3 fileiras (4 + 3 + 3)."""
     container = dashboard.indicadores
     destaques = sorted(
         (dashboard.ind_mais_vendido, dashboard.ind_menos_vendido),
@@ -94,10 +94,10 @@ def test_layout_destaques_no_topo_e_demais_em_tres_fileiras(dashboard):
 
     # Demais: exatamente 3 fileiras, com larguras iguais dentro de cada uma.
     fileiras: dict[int, list] = {}
-    for cartao in dashboard._na_ordem[:11]:
+    for cartao in dashboard._na_ordem[:10]:
         fileiras.setdefault(cartao.geometry().y(), []).append(cartao)
     assert len(fileiras) == 3
-    assert sorted(len(c) for c in fileiras.values()) == [3, 4, 4]
+    assert sorted(len(c) for c in fileiras.values()) == [3, 3, 4]
     for cartoes in fileiras.values():
         cartoes.sort(key=lambda w: w.geometry().x())
         assert cartoes[0].geometry().x() == 0
@@ -112,12 +112,12 @@ def test_layout_destaques_no_topo_e_demais_em_tres_fileiras(dashboard):
 def test_todos_os_indicadores_sao_clicaveis_e_tem_unidade(dashboard):
     for ind in dashboard._na_ordem:
         assert ind._ao_clicar is not None, ind.titulo.text()
-    # Os 11 primeiros cartões têm unidade numérica explícita.
-    for ind in dashboard._na_ordem[:11]:
+    # Os 10 primeiros cartões têm unidade numérica explícita.
+    for ind in dashboard._na_ordem[:10]:
         assert ind.unidade.text().strip() != "", ind.titulo.text()
     # Os 2 cartões de destaque mostram o NOME do produto (sem unidade
     # numérica): o contexto ali vem da legenda ("x un./mês").
-    for ind in dashboard._na_ordem[11:]:
+    for ind in dashboard._na_ordem[10:]:
         assert ind.unidade.text().strip() == "", ind.titulo.text()
         assert ind.legenda.text().strip() != "", ind.titulo.text()
 
@@ -126,8 +126,14 @@ def test_todos_os_indicadores_sao_clicaveis_e_tem_unidade(dashboard):
 # 2) Cada indicador abre detalhe consistente com o valor do painel
 # ---------------------------------------------------------------------------
 
-def test_detalhe_produtos_igual_ao_valor(dashboard, conexao):
+def test_produtos_na_faixa_de_atualizacao(dashboard, conexao):
+    """O total de produtos saiu do cartão e virou número na faixa."""
+    from gestao_estoque.ui.widgets import fmt_num
+
     ind = estoque_service.indicadores_dashboard(conexao)
+    assert dashboard.faixa_produtos.text() == fmt_num(ind.total_produtos)
+    assert not hasattr(dashboard, "ind_produtos")
+    # O detalhamento interno continua disponível, mesmo sem cartão no painel.
     janela = dashboard._detalhar("produtos")
     assert len(janela.especificacao.linhas) == ind.total_produtos
     assert janela.tabela.rowCount() == ind.total_produtos
@@ -341,7 +347,8 @@ def test_modal_categoria_vazia_trata_sem_dados(qapp):
 def test_painel_sem_dados_nao_quebra(qapp, conexao_vazia):
     from gestao_estoque.ui.pages.detalhe import especificacao
     pag = _nova_dashboard(qapp, conexao_vazia)
-    assert len(pag._na_ordem) == 13
+    assert len(pag._na_ordem) == 12
+    assert pag.faixa_produtos.text() == "0"
     for ind in pag._na_ordem:
         assert ind.valor.text()  # sempre exibe algo (0 / 0 % / —)
     # Os cartões de destaque também tratam a ausência de giro explicitamente.

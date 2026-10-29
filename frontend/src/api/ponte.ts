@@ -1,0 +1,166 @@
+/**
+ * Cliente tipado para a PonteWeb (QWebChannel) com fallback em memória
+ * quando aberto direto num navegador comum durante o desenvolvimento.
+ */
+
+export interface Celula {
+  t: string;
+  v?: number | null;
+  tom?: "perigo" | "aviso" | "ok";
+}
+
+export interface TabelaDados {
+  colunas: string[];
+  linhas: Celula[][];
+}
+
+export interface IndicadorItem {
+  chave: string;
+  titulo: string;
+  valor: string;
+  valor_completo?: string;
+  unidade: string;
+  legenda: string;
+  tom: string;
+  dica: string;
+  destaque?: boolean;
+  fracao?: number;
+}
+
+export interface DadosPainel {
+  faixa: {
+    quando: string;
+    detalhe: string;
+    produtos: string;
+    produtos_bruto: number;
+    vazio: boolean;
+  };
+  indicadores: IndicadorItem[];
+  layout: {
+    destaques: string[];
+    fileiras: string[][];
+  };
+  abc: { A: number; B: number; C: number };
+  top_vendas: { codigo: string; nome: string; valor: number; valor_fmt: string }[];
+  inconsistencias: string[];
+}
+
+export interface DetalheIndicador {
+  chave: string;
+  titulo: string;
+  valor: string;
+  unidade: string;
+  criterio: string;
+  colunas: string[];
+  linhas: Celula[][];
+}
+
+export interface StatusAtualizacao {
+  estado: "ocioso" | "verificando" | "atualizado" | "disponivel" | "baixando" | "pronto" | "instalando" | "erro";
+  mensagem: string;
+  versao_local: string;
+  versao_remota: string | null;
+  notas: string;
+  publicado_em: string;
+  obrigatoria: boolean;
+  baixado: number;
+  total: number | null;
+  progresso: number | null;
+  instalavel: boolean;
+  falha_anterior: string | null;
+  origem: string;
+  origem_padrao: string;
+  verificar_ao_iniciar: boolean;
+}
+
+declare global {
+  interface Window {
+    qt?: { webChannelTransport: unknown };
+    QWebChannel?: new (
+      transport: unknown,
+      callback: (channel: { objects: { ponte: PonteRemota } }) => void
+    ) => void;
+  }
+}
+
+interface PonteRemota {
+  chamar(metodo: string, argsJson: string, cb?: (res: string) => void): string | Promise<string>;
+}
+
+let promessaPonte: Promise<PonteRemota | null> | null = null;
+
+function obterPonte(): Promise<PonteRemota | null> {
+  if (promessaPonte) return promessaPonte;
+  promessaPonte = new Promise((resolve) => {
+    if (window.qt?.webChannelTransport && window.QWebChannel) {
+      new window.QWebChannel(window.qt.webChannelTransport, (channel) => {
+        resolve(channel.objects.ponte);
+      });
+    } else {
+      resolve(null);
+    }
+  });
+  return promessaPonte;
+}
+
+const METODOS_CACHEAVEIS = new Set([
+  "info_sistema",
+  "painel",
+  "detalhe_indicador",
+  "categoria_abc",
+  "listar_produtos",
+  "campos_produto",
+  "estrategias_importacao",
+  "historico_importacoes",
+  "reposicao",
+  "normas",
+  "posicoes",
+  "giro",
+]);
+
+const METODOS_MUTACAO = new Set([
+  "salvar_produto",
+  "excluir_produto",
+  "aplicar_importacao",
+  "apagar_importacoes",
+  "salvar_norma",
+]);
+
+const cacheLeitura = new Map<string, unknown>();
+
+export function invalidarCacheCliente(): void {
+  cacheLeitura.clear();
+}
+
+export async function chamar<T = unknown>(
+  metodo: string,
+  args: Record<string, unknown> = {}
+): Promise<T> {
+  const payload = JSON.stringify(args);
+  const chaveCache = `${metodo}:${payload}`;
+  if (METODOS_CACHEAVEIS.has(metodo) && !args.forcar && cacheLeitura.has(chaveCache)) {
+    return cacheLeitura.get(chaveCache) as T;
+  }
+
+  const ponte = await obterPonte();
+  if (!ponte) {
+    throw new Error(`Ponte QWebChannel indisponível (método: ${metodo}).`);
+  }
+  const bruto = await new Promise<string>((resolve) => {
+    const r = ponte.chamar(metodo, payload, (res: string) => resolve(res));
+    if (typeof r === "string") resolve(r);
+    else if (r && typeof (r as Promise<string>).then === "function") {
+      (r as Promise<string>).then(resolve);
+    }
+  });
+  const parsed = JSON.parse(bruto) as { ok: boolean; dados?: T; erro?: string };
+  if (!parsed.ok) {
+    throw new Error(parsed.erro || "Erro ao comunicar com o aplicativo.");
+  }
+  if (METODOS_MUTACAO.has(metodo)) {
+    cacheLeitura.clear();
+  } else if (METODOS_CACHEAVEIS.has(metodo)) {
+    cacheLeitura.set(chaveCache, parsed.dados);
+  }
+  return parsed.dados as T;
+}

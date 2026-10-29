@@ -1,10 +1,12 @@
-"""Tela inicial (painel): faixa de atualização, treze indicadores e gráficos.
+"""Tela inicial (painel): faixa de atualização, doze indicadores e gráficos.
 
-O painel apresenta **exclusivamente os treze indicadores** definidos para a
+O painel apresenta **exclusivamente os doze indicadores** definidos para a
 operação. Cada cartão mostra **uma única métrica** (título, valor, unidade e
 descrição contextual) e é clicável: abre uma **janela dedicada** com o valor
 consolidado, os critérios do cálculo e a tabela dos registros reais que
-originaram o número (ver ``ui/pages/detalhe.py``).
+originaram o número (ver ``ui/pages/detalhe.py``). O total de produtos
+cadastrados, que não é mais um cartão, aparece como número compacto na faixa
+de última atualização.
 
 Interações dos gráficos:
 - **ABC** (categorias A/B/C): clique abre um **modal interno** só com os nomes
@@ -20,7 +22,9 @@ import logging
 from datetime import datetime
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget,
+)
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
@@ -60,7 +64,7 @@ def _formatar_data_hora(valor) -> str | None:
 
 class PaginaDashboard(PaginaBase):
     titulo_pagina = "Painel"
-    subtitulo_pagina = "Treze indicadores essenciais e gráficos do estoque"
+    subtitulo_pagina = "Doze indicadores essenciais e gráficos do estoque"
 
     def __init__(self, ctx: Contexto, parent=None):
         super().__init__(ctx, parent)
@@ -77,20 +81,31 @@ class PaginaDashboard(PaginaBase):
         self.faixa_atualizacao = FaixaAtualizacao()
         self.root.addWidget(self.faixa_atualizacao)
 
-        # --- Treze indicadores (cada cartão mostra UM único dado) ---
+        # Contagem de produtos cadastrados: número compacto na própria faixa,
+        # no lugar de um cartão inteiro.
+        self.caixa_produtos = QWidget()
+        coluna_produtos = QVBoxLayout(self.caixa_produtos)
+        coluna_produtos.setContentsMargins(0, 0, 0, 0)
+        coluna_produtos.setSpacing(1)
+        rotulo_produtos = QLabel("Produtos ativos")
+        rotulo_produtos.setObjectName("FaixaRotulo")
+        self.faixa_produtos = QLabel("—")
+        self.faixa_produtos.setObjectName("FaixaValor")
+        coluna_produtos.addWidget(rotulo_produtos)
+        coluna_produtos.addWidget(self.faixa_produtos)
+        self.caixa_produtos.setToolTip(
+            "Total de produtos que entram nas contas do estoque. Produtos sem "
+            "saldo no galpão e sem venda registrada são desconsiderados.")
+        # Entre o carimbo da atualização e o detalhe da importação.
+        self.faixa_atualizacao.layout().insertWidget(2, self.caixa_produtos)
+
+        # --- Doze indicadores (cada cartão mostra UM único dado) ---
         # Ordem definida para a operação; unidade explícita em cada cartão.
         self.indicadores = QWidget()
         self.indicadores.setObjectName("BarraResumo")
         coluna_indicadores = QVBoxLayout(self.indicadores)
         coluna_indicadores.setContentsMargins(0, 0, 0, 0)
         coluna_indicadores.setSpacing(12)
-        self.ind_produtos = Indicador(
-            "Produtos cadastrados", "0", unidade="produtos",
-            legenda="Total no cadastro", cor=tema.MARCA,
-            dica="Total de produtos que entram nas contas do estoque. "
-                 "Produtos sem saldo no galpão e sem venda registrada são "
-                 "desconsiderados.",
-            ao_clicar=lambda: self._detalhar("produtos"))
         self.ind_ocupacao = Indicador(
             "Ocupação atual", "0 %", unidade="%",
             legenda="Uso ÷ capacidade das posições", cor=tema.VERDE,
@@ -160,7 +175,7 @@ class PaginaDashboard(PaginaBase):
             ao_clicar=lambda: self._detalhar("menos_vendido"))
 
         self._na_ordem = (
-            self.ind_produtos, self.ind_ocupacao, self.ind_ocupacao_proj,
+            self.ind_ocupacao, self.ind_ocupacao_proj,
             self.ind_paletes_ocupados, self.ind_paletes_disp, self.ind_venda,
             self.ind_excedente, self.ind_negativo, self.ind_ocupacao_fisica,
             self.ind_deficit, self.ind_compra,
@@ -178,12 +193,11 @@ class PaginaDashboard(PaginaBase):
         # Destaques na parte de cima, dividindo a largura total.
         self._fileira(cartoes=(self.ind_mais_vendido, self.ind_menos_vendido))
 
-        # Os outros 11 indicadores em exatamente 3 fileiras: 4 + 4 + 3.
+        # Os outros 10 indicadores em exatamente 3 fileiras: 4 + 3 + 3.
         fileiras = (
-            (self.ind_produtos, self.ind_ocupacao, self.ind_ocupacao_proj,
-             self.ind_paletes_ocupados),
-            (self.ind_paletes_disp, self.ind_venda, self.ind_excedente,
-             self.ind_negativo),
+            (self.ind_ocupacao, self.ind_ocupacao_proj,
+             self.ind_paletes_ocupados, self.ind_paletes_disp),
+            (self.ind_venda, self.ind_excedente, self.ind_negativo),
             (self.ind_ocupacao_fisica, self.ind_deficit, self.ind_compra),
         )
         for cartoes in fileiras:
@@ -234,8 +248,8 @@ class PaginaDashboard(PaginaBase):
         self._ind = ind
 
         self._atualizar_faixa()
+        self.faixa_produtos.setText(fmt_num(ind.total_produtos))
 
-        self.ind_produtos.definir(fmt_num(ind.total_produtos))
         self.ind_ocupacao.definir(fmt_pct(ind.ocupacao, 1))
         self.ind_ocupacao_proj.definir(fmt_pct(ind.ocupacao_projetada, 1))
         self.ind_paletes_ocupados.definir(str(int(math.ceil(ind.paletes_ocupados))))

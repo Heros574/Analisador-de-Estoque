@@ -24,7 +24,7 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
 - Exportações: `%LOCALAPPDATA%\EstoqueDesktop\exportacoes\`
 
 ## Telas
-- **Painel:** barra lateral retrátil (botão ☰ no topo) e **13 indicadores** — cada cartão mostra **um único dado** (Produtos cadastrados, Ocupação atual, Ocupação projetada, Paletes ocupados, Paletes disponíveis, Venda média/mês, Estoque excedente, Disponibilidade negativa, Ocupação física, Itens com déficit, Compra recomendada, Mais vendido (média/mês) e Menos vendido (média/mês)). Todos os cartões são clicáveis e abrem uma **janela dedicada** com o valor, os critérios do cálculo e a tabela dos registros reais (com pesquisa, ordenação e filtro); passar o mouse mostra um balão explicativo. Traz também o gráfico **ABC** (clicar em A/B/C abre um painel interno só com os nomes dos produtos da categoria), o **top 10 de vendas** (passe o mouse na barra para ver o nome completo do produto e a quantidade vendida) e o histórico de importações
+- **Painel:** barra lateral retrátil (botão ☰ no topo) e **12 indicadores** — cada cartão mostra **um único dado** (Ocupação atual, Ocupação projetada, Paletes ocupados, Paletes disponíveis, Venda média/mês, Estoque excedente, Disponibilidade negativa, Ocupação física, Itens com déficit, Compra recomendada, Mais vendido (média/mês) e Menos vendido (média/mês)). A contagem de produtos cadastrados aparece como número compacto na faixa de última atualização. Todos os cartões são clicáveis e abrem uma **janela dedicada** com o valor, os critérios do cálculo e a tabela dos registros reais (com pesquisa, ordenação e filtro); passar o mouse mostra um balão explicativo. Traz também o gráfico **ABC** (clicar em A/B/C abre um painel interno só com os nomes dos produtos da categoria), o **top 10 de vendas** (passe o mouse na barra para ver o nome completo do produto e a quantidade vendida) e o histórico de importações
 - **Produtos:** CRUD com marcação de "edição manual" (preservada ao reimportar)
 - **Importação:** análise prévia + escolha de estratégia de conflito (transacional)
 - **Reposição:** linhas calculadas conforme regras validadas + exportação + filtro instantâneo
@@ -32,6 +32,7 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
 - **Posições/Capacidade:** consolidados atual e projetado + filtro instantâneo
 - **Giro/ABC:** classificação por venda média/mês + filtro instantâneo
 - **Relatórios/Backup:** exportações diversas e backup/restauração
+- **Atualizações:** verificação de novas versões, configuração do canal (`manifest.json` via URL ou pasta de rede), download validado por SHA-256 e instalação com backup automático prévio do banco
 
 ## Capacidade e ocupação (não confundir)
 O painel separa **duas** medidas de capacidade:

@@ -463,6 +463,12 @@ def item(texto, *, numero=None, alinhar_direita: bool = False, cor: str | None =
 class TabelaOrdenavel(QTableWidget):
     """QTableWidget com ordenação numérica correta usando Qt.UserRole."""
 
+    def setItem(self, row, column, item):
+        if item is not None:
+            item.setTextAlignment(Qt.AlignCenter)
+        super().setItem(row, column, item)
+
+
     def __init__(self, cabecalhos: Sequence[str], parent=None):
         super().__init__(0, len(cabecalhos), parent)
         self.setHorizontalHeaderLabels(list(cabecalhos))

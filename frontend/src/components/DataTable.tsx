@@ -1,0 +1,242 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+} from "lucide-react";
+import type { Celula } from "../api/ponte";
+
+function normalizar(texto: string): string {
+  return (texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+interface Props {
+  colunas: string[];
+  linhas: Celula[][];
+  filtroExterno?: string;
+  mostrarBuscaInterna?: boolean;
+  placeholderBusca?: string;
+  chaveSelecionada?: string | null;
+  aoSelecionarLinha?: (primeiraColuna: string, linha: Celula[]) => void;
+  alturaMax?: number;
+  vazioTexto?: string;
+  tamanhoPagina?: number;
+}
+
+export const DataTable: React.FC<Props> = ({
+  colunas,
+  linhas,
+  filtroExterno,
+  mostrarBuscaInterna = false,
+  placeholderBusca = "Filtrar registros…",
+  chaveSelecionada,
+  aoSelecionarLinha,
+  alturaMax = 540,
+  vazioTexto = "Nenhum registro encontrado.",
+  tamanhoPagina = 50,
+}) => {
+  const [buscaLocal, setBuscaLocal] = useState("");
+  const [ordemCol, setOrdemCol] = useState<number | null>(null);
+  const [asc, setAsc] = useState(true);
+  const [pagina, setPagina] = useState(0);
+
+  const termo = normalizar(filtroExterno !== undefined ? filtroExterno : buscaLocal);
+
+  useEffect(() => {
+    setPagina(0);
+  }, [termo, linhas]);
+
+  // Pré-indexa o texto normalizado de cada linha uma única vez por conjunto de dados
+  const indiceTexto = useMemo(
+    () => linhas.map((l) => normalizar(l.map((c) => c.t).join(" "))),
+    [linhas]
+  );
+
+  const filtradas = useMemo(() => {
+    const base = !termo
+      ? linhas
+      : linhas.filter((_, idx) => indiceTexto[idx].includes(termo));
+
+    if (ordemCol === null) return base;
+    const copia = [...base];
+    copia.sort((a, b) => {
+      const ca = a[ordemCol];
+      const cb = b[ordemCol];
+      if (!ca && !cb) return 0;
+      if (!ca) return 1;
+      if (!cb) return -1;
+      if (typeof ca.v === "number" && typeof cb.v === "number") {
+        return asc ? ca.v - cb.v : cb.v - ca.v;
+      }
+      return asc
+        ? ca.t.localeCompare(cb.t, "pt-BR", { numeric: true })
+        : cb.t.localeCompare(ca.t, "pt-BR", { numeric: true });
+    });
+    return copia;
+  }, [linhas, indiceTexto, termo, ordemCol, asc]);
+
+  const totalPaginas = Math.max(1, Math.ceil(filtradas.length / tamanhoPagina));
+  const paginaSegura = Math.min(pagina, totalPaginas - 1);
+  const visiveis = useMemo(
+    () =>
+      filtradas.slice(
+        paginaSegura * tamanhoPagina,
+        (paginaSegura + 1) * tamanhoPagina
+      ),
+    [filtradas, paginaSegura, tamanhoPagina]
+  );
+
+  const alternarOrdem = (idx: number) => {
+    if (ordemCol === idx) {
+      setAsc(!asc);
+    } else {
+      setOrdemCol(idx);
+      setAsc(true);
+    }
+    setPagina(0);
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {(mostrarBuscaInterna || totalPaginas > 1) && (
+        <div className="toolbar">
+          {mostrarBuscaInterna && (
+            <div style={{ position: "relative", flex: 1, maxWidth: 380 }}>
+              <Search
+                size={15}
+                style={{
+                  position: "absolute",
+                  left: 10,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "var(--cinza-suave)",
+                }}
+              />
+              <input
+                className="input"
+                style={{ width: "100%", paddingLeft: 32 }}
+                placeholder={placeholderBusca}
+                value={buscaLocal}
+                onChange={(e) => setBuscaLocal(e.target.value)}
+              />
+            </div>
+          )}
+
+          <div
+            style={{
+              marginLeft: "auto",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 12,
+              color: "var(--cinza-suave)",
+            }}
+          >
+            <span>
+              {filtradas.length} de {linhas.length} registro(s)
+            </span>
+            {totalPaginas > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ padding: "4px 8px" }}
+                  disabled={paginaSegura <= 0}
+                  onClick={() => setPagina((p) => Math.max(0, p - 1))}
+                  title="Página anterior"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <span style={{ fontWeight: 600, color: "var(--cinza-texto)" }}>
+                  Pág. {paginaSegura + 1}/{totalPaginas}
+                </span>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ padding: "4px 8px" }}
+                  disabled={paginaSegura >= totalPaginas - 1}
+                  onClick={() => setPagina((p) => Math.min(totalPaginas - 1, p + 1))}
+                  title="Próxima página"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {filtradas.length === 0 ? (
+        <div
+          style={{
+            padding: "28px 16px",
+            textAlign: "center",
+            color: "var(--cinza-suave)",
+            border: "1px dashed var(--cinza-borda-forte)",
+            borderRadius: 8,
+            background: "var(--cinza-fundo)",
+          }}
+        >
+          {vazioTexto}
+        </div>
+      ) : (
+        <div className="tabela-wrap" style={{ maxHeight: alturaMax }}>
+          <table className="tabela">
+            <thead>
+              <tr>
+                {colunas.map((col, idx) => (
+                  <th key={idx} onClick={() => alternarOrdem(idx)}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                      {col}
+                      {ordemCol === idx ? (
+                        asc ? (
+                          <ArrowUp size={13} color="var(--marca-escura)" />
+                        ) : (
+                          <ArrowDown size={13} color="var(--marca-escura)" />
+                        )
+                      ) : (
+                        <ArrowUpDown size={12} style={{ opacity: 0.35 }} />
+                      )}
+                    </span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visiveis.map((linha, rIdx) => {
+                const chave = linha[0]?.t ?? String(rIdx);
+                const sel = chaveSelecionada != null && chaveSelecionada === chave;
+                return (
+                  <tr
+                    key={`${chave}-${rIdx}`}
+                    className={sel ? "selecionada" : undefined}
+                    style={{ cursor: aoSelecionarLinha ? "pointer" : "default" }}
+                    onClick={() => aoSelecionarLinha && aoSelecionarLinha(chave, linha)}
+                  >
+                    {linha.map((cel, cIdx) => {
+                      const classes: string[] = [];
+                      if (typeof cel.v === "number") classes.push("num");
+                      else if (cIdx === 0) classes.push("col-chave");
+                      if (cel.tom) classes.push(`tom-${cel.tom}`);
+                      return (
+                        <td key={cIdx} className={classes.join(" ") || undefined}>
+                          {cel.t}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};

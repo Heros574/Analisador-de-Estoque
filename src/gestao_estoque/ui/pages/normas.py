@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
+    QCheckBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout,
     QLabel, QMessageBox, QPushButton, QSplitter,
 )
 
+from gestao_estoque.domain.models import NormaTransferencia
 from gestao_estoque.exports import export_service
 from gestao_estoque.repositories import norma_repo, produto_repo
-from gestao_estoque.domain.models import NormaTransferencia
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.pages.base import PaginaBase
 from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, criar_filtro, fmt_num, item
@@ -74,9 +74,10 @@ class PaginaNormas(PaginaBase):
 
     def atualizar(self) -> None:
         normas = norma_repo.listar(self.ctx.conn)
+        produtos = produto_repo.mapa(self.ctx.conn)
         dados = []
         for n in normas:
-            p = produto_repo.obter(self.ctx.conn, n.codigo)
+            p = produtos.get(n.codigo)
             dados.append([
                 item(n.codigo, negrito=True),
                 item(p.descricao if p else ""),
@@ -115,13 +116,13 @@ class PaginaNormas(PaginaBase):
 
     def _exportar(self) -> None:
         linhas = norma_repo.listar(self.ctx.conn)
-        cab, dados = [], []
+        produtos = produto_repo.mapa(self.ctx.conn)
+        cab = ["Código", "Descrição", "Usa personalizada", "Norma personalizada"]
+        dados = []
         for n in linhas:
-            p = produto_repo.obter(self.ctx.conn, n.codigo)
-            cab = ["Código", "Descrição", "Usa personalizada", "Norma personalizada"]
+            p = produtos.get(n.codigo)
             dados.append([n.codigo, p.descricao if p else "", "SIM" if n.usar_personalizada else "NÃO",
                           n.norma_personalizada or 0])
-        from gestao_estoque.exports import export_service
         caminho, _ = QFileDialog.getSaveFileName(
             self, "Exportar normas", "normas.xlsx", "Excel (*.xlsx);;CSV (*.csv)")
         if not caminho:

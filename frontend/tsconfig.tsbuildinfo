@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/api/ponte.ts","./src/components/datatable.tsx","./src/pages/giro.tsx","./src/pages/importacao.tsx","./src/pages/normas.tsx","./src/pages/painel.tsx","./src/pages/posicoes.tsx","./src/pages/produtos.tsx","./src/pages/relatorios.tsx","./src/pages/reposicao.tsx","./src/pages/sobre.tsx"],"version":"5.6.3"}
