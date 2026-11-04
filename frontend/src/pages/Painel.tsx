@@ -161,7 +161,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
 
   return (
     <div className="page-stack">
-      {/* Faixa de última atualização + contagem compacta de produtos cadastrados */}
+      {/* Faixa de última atualização + contagem compacta de produtos ativos */}
       <div className="faixa-atualizacao">
         <div className="faixa-acento" />
         <div className="faixa-bloco">

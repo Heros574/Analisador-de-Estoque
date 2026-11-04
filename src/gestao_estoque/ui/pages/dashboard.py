@@ -81,7 +81,7 @@ class PaginaDashboard(PaginaBase):
         self.faixa_atualizacao = FaixaAtualizacao()
         self.root.addWidget(self.faixa_atualizacao)
 
-        # Contagem de produtos cadastrados: número compacto na própria faixa,
+        # Contagem de produtos ativos: número compacto na própria faixa,
         # no lugar de um cartão inteiro.
         self.caixa_produtos = QWidget()
         coluna_produtos = QVBoxLayout(self.caixa_produtos)
