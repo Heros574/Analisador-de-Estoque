@@ -29,14 +29,21 @@ set PYTHONUTF8=1
 python -m pytest tests -q
 ```
 
-## Gerar executável (.exe) e pacote de atualização
+## Gerar executável (.exe), instalador e pacote de atualização
 ```cmd
-cd frontend && npm run build && cd ..
-pip install pyinstaller
-pyinstaller estoque.spec
-# saída: dist/GestaoEstoque/GestaoEstoque.exe
-python scripts/publicar_release.py --versao 1.0.0 --notas "Versão inicial"
+powershell -ExecutionPolicy Bypass -File scripts\build_instalador.ps1 -MakeZip
 ```
+
+O script recompila o frontend React, gera o executável one-folder com PyInstaller
+e compila o instalador NSIS. Saídas principais:
+
+- `dist\GestaoEstoque\GestaoEstoque.exe` (pasta portátil autocontida)
+- `dist\Instalador\GestaoEstoque-Setup-1.0.0.exe` (instalador por usuário)
+- `dist\release\GestaoEstoque-1.0.0.zip` + `manifest.json` (atualização automática)
+
+O instalador requer `makensis.exe` (NSIS 3.x) no `PATH` ou na variável
+`MAKENSIS`. Para gerar apenas o executável, use
+`python -m PyInstaller --noconfirm --clean estoque.spec`.
 
 ## Documentação
 - [docs/MANUAL_USO.md](docs/MANUAL_USO.md) – Guia do usuário

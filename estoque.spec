@@ -5,6 +5,8 @@ from pathlib import Path
 block_cipher = None
 
 RAIZ = Path(SPECPATH).resolve()
+ICONE = RAIZ / 'installer' / 'app.ico'
+VERSAO_INFO = RAIZ / 'installer' / 'version_info.txt'
 
 # Recursos embutidos no pacote: planilha de seed para a primeira execução
 # em máquinas que não têm o repositório (cai em sys._MEIPASS no .exe).
@@ -65,7 +67,8 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=None,
+    icon=str(ICONE) if ICONE.exists() else None,
+    version=str(VERSAO_INFO) if VERSAO_INFO.exists() else None,
 )
 coll = COLLECT(
     exe,

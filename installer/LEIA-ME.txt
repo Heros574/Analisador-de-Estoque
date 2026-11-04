@@ -1,0 +1,41 @@
+Gestão de Estoque 1.0.0
+========================
+
+Aplicativo desktop para análise e gestão do estoque.
+
+Como abrir
+----------
+Use o atalho "Gestão de Estoque" na Área de Trabalho ou no menu Iniciar.
+O aplicativo abre a interface moderna (React) e, na primeira execução,
+carrega automaticamente a planilha de exemplo incluída no pacote.
+
+Onde ficam os dados
+-------------------
+Banco de dados, backups, exportações e logs ficam em:
+
+    %LOCALAPPDATA%\EstoqueDesktop
+
+Esse diretório é preservado ao atualizar ou desinstalar o aplicativo.
+Faça backup do arquivo estoque.db antes de trocar de computador.
+
+Requisitos
+----------
+Windows 10 ou 11 (64 bits). Não é necessário instalar Python, Node.js,
+PySide6 ou qualquer outra dependência: tudo está incluído no pacote.
+
+Desinstalação
+-------------
+Configurações > Aplicativos > Aplicativos instalados > Gestão de Estoque,
+ou use o atalho "Desinstalar Gestão de Estoque" no menu Iniciar.
+A desinstalação não apaga %LOCALAPPDATA%\EstoqueDesktop.
+
+Solução de problemas
+--------------------
+Se a janela não abrir, verifique se o antivírus não bloqueou o
+GestaoEstoque.exe e consulte os logs em %LOCALAPPDATA%\EstoqueDesktop\logs.
+
+Versão clássica (opcional)
+--------------------------
+Para abrir a interface antiga em widgets PySide6, execute:
+
+    GestaoEstoque.exe --ui-classica
