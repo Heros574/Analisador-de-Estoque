@@ -1,37 +1,88 @@
 """Serviços de estoque: reposição, consolidação de posições, giro/ABC e dashboard.
 
-Concentra a orquestração das regras de negócio (``app.domain.rules``) sobre os
-dados persistidos no SQLite.
+Concentra a orquestração das regras de negócio (``gestao_estoque.domain.rules``)
+sobre os dados persistidos no SQLite.
+
+Regra obrigatória 2026:
+Quando o banco possui os dados atuais de faturamento 2026 (``demanda_2026``),
+TODOS os cálculos operacionais de demanda, classificação ABC (Volume e Valor),
+estoque de segurança, ponto de ressuprimento (ROP) e recomendação de
+transferência utilizam **exclusivamente** os dados de 2026, ignorando os
+286 registros legados da tabela ``giro`` (que permanecem apenas preservados no
+banco para auditoria histórica).
 """
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from gestao_estoque import config
 from gestao_estoque.domain import rules as R
-from gestao_estoque.domain.models import LinhaReposicao, PosicaoConsolidada
-from gestao_estoque.repositories import (
-    carteira_repo, giro_repo, norma_repo, posicao_repo, produto_repo,
+from gestao_estoque.domain.models import (
+    DemandaProduto2026, GiroProduto, LinhaReposicao, PosicaoConsolidada, Produto,
 )
+from gestao_estoque.repositories import (
+    carteira_repo, config_repo, faturamento_repo, giro_repo, norma_repo,
+    posicao_repo, produto_repo,
+)
+
+
+# ---------------------------------------------------------------------------
+# Seletor de critério ABC ("volume" vs "valor")
+# ---------------------------------------------------------------------------
+
+def obter_criterio_abc(conn: sqlite3.Connection, criterio: Optional[str] = None) -> str:
+    """Retorna o critério ABC ativo ('volume' por padrão, ou 'valor')."""
+    if criterio and str(criterio).strip().lower() in config.CRITERIOS_ABC_VALIDOS:
+        return str(criterio).strip().lower()
+    salvo = config_repo.obter(conn, config.CHAVE_CRITERIO_ABC, config.CRITERIO_ABC_PADRAO)
+    if salvo and salvo.strip().lower() in config.CRITERIOS_ABC_VALIDOS:
+        return salvo.strip().lower()
+    return config.CRITERIO_ABC_PADRAO
+
+
+def definir_criterio_abc(conn: sqlite3.Connection, criterio: str) -> str:
+    """Persiste o critério ABC selecionado ('volume' ou 'valor')."""
+    c = str(criterio or "").strip().lower()
+    if c not in config.CRITERIOS_ABC_VALIDOS:
+        raise ValueError(f"Critério ABC inválido: {criterio!r}. Use 'volume' ou 'valor'.")
+    config_repo.definir(conn, config.CHAVE_CRITERIO_ABC, c)
+    return c
 
 
 # ---------------------------------------------------------------------------
 # Giro / Classificação ABC
 # ---------------------------------------------------------------------------
 
-def classificacao_abc_por_produto(conn: sqlite3.Connection) -> dict[str, tuple[float, float, str]]:
-    """Calcula (percentual, acumulado, classe) por produto.
+def classificacao_abc_por_produto(
+    conn: sqlite3.Connection,
+    criterio: Optional[str] = None,
+) -> dict[str, tuple[float, float, str]]:
+    """Calcula ``(percentual, acumulado, classe)`` por produto.
 
-    Os produtos são ordenados pela venda média/mês decrescente (ordem em que a
-    planilha calcula o acumulado). O total é a soma das vendas médias/mês.
+    - Em modo 2026 (quando ``demanda_2026`` está carregada): usa **exclusivamente**
+      a demanda operacional de 2026 (01/08/2026 a 31/10/2026), com limites
+      A <= 80%, B <= 95%, C > 95%, pelo critério ativo (``volume`` ou ``valor``).
+    - Em modo legado (fixture sem faturamento 2026): usa a tabela ``giro`` da
+      planilha original para preservar compatibilidade com os testes legados.
     """
+    if faturamento_repo.tem_demanda_2026(conn):
+        crit = obter_criterio_abc(conn, criterio)
+        demandas = faturamento_repo.mapa(conn)
+        resultado: dict[str, tuple[float, float, str]] = {}
+        for cod, d in demandas.items():
+            if crit == "valor":
+                resultado[cod] = (d.pct_valor, d.acum_valor, d.classe_abc_valor)
+            else:
+                resultado[cod] = (d.pct_volume, d.acum_volume, d.classe_abc_volume)
+        return resultado
+
     giros = giro_repo.mapa(conn)
     total = sum(g.venda_media_mes for g in giros.values())
     ordenados = sorted(giros.values(), key=lambda g: g.venda_media_mes, reverse=True)
     acc = 0.0
-    resultado: dict[str, tuple[float, float, str]] = {}
+    resultado = {}
     for g in ordenados:
         pct = R.percentual_venda(g.venda_media_mes, total) if total else 0.0
         acc += pct
@@ -39,12 +90,110 @@ def classificacao_abc_por_produto(conn: sqlite3.Connection) -> dict[str, tuple[f
     return resultado
 
 
+def listar_curva_abc(
+    conn: sqlite3.Connection,
+    criterio: Optional[str] = None,
+    incluir_sem_venda: bool = False,
+) -> list[GiroProduto]:
+    """Retorna os itens da Curva ABC ordenados pelo critério selecionado ('volume' ou 'valor')."""
+    crit = obter_criterio_abc(conn, criterio)
+    produtos = produto_repo.mapa(conn)
+
+    if faturamento_repo.tem_demanda_2026(conn):
+        demandas = faturamento_repo.mapa(conn)
+        itens: list[GiroProduto] = []
+        for cod, d in demandas.items():
+            if not incluir_sem_venda and d.qtd_trimestre <= 0 and d.valor_trimestre <= 0:
+                continue
+            prod = produtos.get(cod)
+            status_cad = (prod.status_cadastro if prod else "ATIVO") or "ATIVO"
+            if crit == "valor":
+                venda_mes = d.venda_media_mes_valor
+                pct = d.pct_valor
+                acum = d.acum_valor
+                cls = d.classe_abc_valor
+                rnk = d.ranking_valor
+            else:
+                venda_mes = d.venda_media_mes_qtd
+                pct = d.pct_volume
+                acum = d.acum_volume
+                cls = d.classe_abc_volume
+                rnk = d.ranking_volume
+
+            dias_est = 0.0
+            if prod and not prod.sem_saldo and d.demanda_media_diaria > 0:
+                dias_est = max(0.0, prod.disponivel / d.demanda_media_diaria)
+
+            itens.append(
+                GiroProduto(
+                    codigo=cod,
+                    dias_estoque=dias_est,
+                    venda_media_mes=venda_mes,
+                    percentual=pct,
+                    acumulado=acum,
+                    classificacao=cls,
+                    ranking=rnk,
+                    qtd_trimestre=d.qtd_trimestre,
+                    valor_trimestre=d.valor_trimestre,
+                    demanda_media_diaria=d.demanda_media_diaria,
+                    desvio_padrao_diario=d.desvio_padrao_diario,
+                    dias_com_venda=d.dias_com_venda,
+                    dias_sem_venda=d.dias_sem_venda,
+                    demanda_intermitente=d.demanda_intermitente,
+                    classe_abc_volume=d.classe_abc_volume,
+                    classe_abc_valor=d.classe_abc_valor,
+                    pct_volume=d.pct_volume,
+                    acum_volume=d.acum_volume,
+                    pct_valor=d.pct_valor,
+                    acum_valor=d.acum_valor,
+                    status_cadastro=status_cad,
+                )
+            )
+        itens.sort(
+            key=lambda g: (
+                g.ranking if g.ranking > 0 else 999999,
+                -g.venda_media_mes,
+                g.codigo,
+            )
+        )
+        return itens
+
+    # Modo legado
+    abc = classificacao_abc_por_produto(conn)
+    giros = sorted(giro_repo.mapa(conn).values(), key=lambda x: x.venda_media_mes, reverse=True)
+    resultado: list[GiroProduto] = []
+    for idx, g in enumerate(giros, start=1):
+        pct, acc, cls = abc.get(g.codigo, (0.0, 0.0, ""))
+        prod = produtos.get(g.codigo)
+        resultado.append(
+            GiroProduto(
+                codigo=g.codigo,
+                dias_estoque=g.dias_estoque,
+                venda_media_mes=g.venda_media_mes,
+                percentual=pct,
+                acumulado=acc,
+                classificacao=cls,
+                ranking=idx,
+                qtd_trimestre=g.venda_media_mes * 3.0,
+                valor_trimestre=(g.venda_media_mes * 3.0 * (prod.valor_unitario or 0.0)) if prod else 0.0,
+                demanda_media_diaria=R.giro_diario(g.venda_media_mes),
+                classe_abc_volume=cls,
+                classe_abc_valor=cls,
+                pct_volume=pct,
+                acum_volume=acc,
+                pct_valor=pct,
+                acum_valor=acc,
+            )
+        )
+    return resultado
+
+
 # ---------------------------------------------------------------------------
 # Controle de reposição
 # ---------------------------------------------------------------------------
 
-def _fora_das_contas(produto, giro) -> bool:
-    """Indica se o produto fica fora das contas do estoque (regra em ``rules``)."""
+def _fora_das_contas_legado(produto: Produto, giro: Optional[GiroProduto]) -> bool:
+    """Indica se o produto fica fora das contas do estoque (modo legado)."""
     return R.fora_das_contas(
         produto.sem_saldo,
         produto.faturado,
@@ -52,8 +201,242 @@ def _fora_das_contas(produto, giro) -> bool:
     )
 
 
-def _linha(produto, posicao, norma, giro, classif, campos_abc,
-           fora_das_contas: bool = False) -> LinhaReposicao:
+def _fora_das_contas_2026(
+    produto: Produto,
+    demanda: Optional[DemandaProduto2026],
+    possui_posicao: bool,
+) -> bool:
+    """Determina se um SKU fica fora das contas operacionais domésticas em 2026 (§3, §4, §9).
+
+    - Produtos de EXPORTAÇÃO são separados do estoque doméstico.
+    - Produtos sem venda em 2026, sem posição no armazém e sem saldo informado
+      (ex.: os ~700 SKUs inativos/históricos do cadastro sem movimentação) ficam
+      fora das contas operacionais para não inflar contadores com itens obsoletos.
+    - Produtos ATIVOS com venda (mesmo sem saldo ou sem posição) ou com saldo/posição
+      SEMPRE entram nas análises operacionais.
+    """
+    status_cad = (produto.status_cadastro or "ATIVO").strip().upper()
+    if status_cad in ("EXPORTAÇÃO", "EXPORTACAO"):
+        return True
+    qtd_trim = demanda.qtd_trimestre if demanda else 0.0
+    val_trim = demanda.valor_trimestre if demanda else 0.0
+    tem_venda_2026 = (qtd_trim > 0 or val_trim > 0)
+    if tem_venda_2026:
+        return False
+    if possui_posicao:
+        return R.fora_das_contas(produto.sem_saldo, 0.0, 0.0)
+    if produto.sem_saldo:
+        return True
+    if status_cad != "ATIVO" and produto.estoque <= 0:
+        return True
+    return False
+
+
+def _linha_2026(
+    produto: Produto,
+    posicao,
+    norma,
+    demanda: Optional[DemandaProduto2026],
+    criterio_abc: str,
+    fora_das_contas: bool = False,
+) -> LinhaReposicao:
+    laco = posicao.laco if posicao else 0.0
+    altura = posicao.altura if posicao else 0.0
+    cap = posicao.capacidade if posicao else 0.0
+    nivel = posicao.nivel if posicao else 0
+    usar = norma.usar_personalizada if norma else False
+    norma_pers = norma.norma_personalizada if norma else None
+
+    norma_palete_pos = R.norma_palete(laco, altura)
+    # Em 2026, se não houver laço x altura na posição mas houver paletização no cadastro,
+    # usamos a norma oficial apenas quando a posição não define laço x altura
+    norma_palete = norma_palete_pos if norma_palete_pos > 0 else float(produto.palete_cadastro or 0.0)
+    norma_transf = R.norma_transferencia_usada(usar, norma_pers, norma_palete)
+
+    estoque = produto.estoque
+    estoque_virtual = produto.disponivel
+    estado_est = R.estado_estoque_produto(
+        estoque=estoque,
+        disponivel=estoque_virtual,
+        sem_saldo=produto.sem_saldo,
+        reservado=produto.reservado,
+    )
+
+    d_media = demanda.demanda_media_diaria if demanda else 0.0
+    sigma = demanda.desvio_padrao_diario if demanda else 0.0
+    dias_c_venda = demanda.dias_com_venda if demanda else 0
+    dias_s_venda = demanda.dias_sem_venda if demanda else config.DIAS_TRIMESTRE_2026
+    intermitente = bool(demanda.demanda_intermitente) if demanda else False
+    qtd_trim = demanda.qtd_trimestre if demanda else 0.0
+    val_trim = demanda.valor_trimestre if demanda else 0.0
+
+    cls_vol = (demanda.classe_abc_volume if demanda and qtd_trim > 0 else ("C" if demanda else ""))
+    cls_val = (demanda.classe_abc_valor if demanda and val_trim > 0 else ("C" if demanda else ""))
+    cls_ativa = cls_val if criterio_abc == "valor" else cls_vol
+
+    lead_time = float(produto.lead_time_dias) if produto.lead_time_dias is not None else config.LEAD_TIME_DIAS
+
+    # Estoque de segurança estatístico 2026: ES = z * sigma * sqrt(L)
+    if posicao is not None and posicao.estoque_seguranca_manual is not None:
+        estoque_seg = float(posicao.estoque_seguranca_manual)
+    else:
+        estoque_seg = R.estoque_seguranca_estatistico(sigma, lead_time_dias=lead_time, z=config.Z_PADRAO_95)
+
+    rop = R.ponto_ressuprimento(d_media, lead_time_dias=lead_time, estoque_seg=estoque_seg)
+    s_alvo = R.estoque_alvo_operacional(
+        d_media,
+        lead_time_dias=lead_time,
+        periodo_revisao_dias=config.PERIODO_REVISAO_DIAS,
+        estoque_seg=estoque_seg,
+    )
+    ip = R.posicao_estoque_operacional(
+        estoque_fisico=estoque,
+        reservado=produto.reservado,
+        disponivel=estoque_virtual,
+    )
+
+    possui_loc = bool(posicao and posicao.posicao is not None)
+    possui_nrm = norma_transf > 0
+    status_cad = (produto.status_cadastro or "ATIVO").strip().upper()
+
+    elegivel, motivo_bloqueio = R.elegibilidade_transferencia(
+        status_cadastro=status_cad,
+        sem_saldo=produto.sem_saldo,
+        possui_localizacao=possui_loc,
+        possui_norma=possui_nrm,
+    )
+
+    # Necessidade teórica de reposição (para visibilidade de ruptura/déficit mesmo quando sem localização)
+    if d_media > 0 and not produto.sem_saldo and status_cad == "ATIVO":
+        q_nec = R.quantidade_reposicao_necessaria(estoque_alvo=s_alvo, posicao_estoque=ip, rop=rop)
+    else:
+        q_nec = 0.0
+
+    deficit = (q_nec / norma_transf) if (q_nec > 0 and norma_transf > 0) else 0.0
+
+    if elegivel and q_nec > 0:
+        sugestao, sugestao_vol = R.converter_sugestao_transferencia(
+            qtd_necessaria_volumes=q_nec,
+            norma_palete_val=norma_palete,
+            norma_transf_val=norma_transf,
+        )
+    else:
+        sugestao = 0.0
+        sugestao_vol = 0.0
+
+    conf = posicao.confirmacao_pedido_pallet if posicao else 0.0
+    projecao = R.projecao_estoque(conf, norma_transf, estoque_virtual)
+    volumes_ped = R.volumes_pedido(conf, norma_palete)
+    cubagem = R.cubagem_pedido(conf, norma_palete, produto.cubagem_unitaria)
+
+    dias_cobertura = (ip / d_media) if (d_media > 0 and not produto.sem_saldo and ip > 0) else 0.0
+
+    und_pos = (posicao.und if posicao and posicao.und else "").strip().upper()
+    und_cad = (produto.unidade or "").strip().upper()
+    divergencia_und = bool(und_pos and und_cad and und_pos != und_cad)
+
+    alertas: list[str] = []
+    if status_cad == "INATIVO":
+        alertas.append("Produto inativo — sem novas transferências")
+    elif status_cad in ("RACIONALIZAÇÃO", "RACIONALIZACAO"):
+        alertas.append("Produto em racionalização — sem novas transferências")
+    elif status_cad in ("EXPORTAÇÃO", "EXPORTACAO"):
+        alertas.append("Produto de exportação — separado do estoque doméstico")
+
+    if produto.sem_saldo:
+        alertas.append("Sem saldo informado (dado ausente)")
+    elif estado_est == "zero" and d_media > 0:
+        alertas.append("Estoque zero — risco de ruptura")
+
+    if estoque < 0 or estoque_virtual < 0:
+        alertas.append("Disponibilidade negativa")
+    if produto.reservado < 0:
+        alertas.append("Reserva negativa inconsistente — investigar")
+
+    if not possui_loc:
+        alertas.append("Sem localização")
+    if not possui_nrm:
+        alertas.append("Sem norma de transferência válida")
+    if possui_loc and cap <= 0:
+        alertas.append("Capacidade da posição não configurada")
+    if intermitente and d_media > 0:
+        alertas.append("Demanda intermitente / concentrada")
+    if divergencia_und:
+        alertas.append(f"Unidade divergente (Cadastro: {und_cad} vs Posição: {und_pos})")
+    if possui_loc and R.estoque_excedente(estoque, cap) > 0:
+        alertas.append("Estoque excedente")
+
+    return LinhaReposicao(
+        codigo=produto.codigo,
+        descricao=produto.descricao,
+        und=posicao.und if posicao and posicao.und else produto.unidade,
+        rua=posicao.rua if posicao else None,
+        nivel=posicao.nivel if posicao else None,
+        posicao=posicao.posicao if posicao else None,
+        capacidade=cap,
+        laco=laco,
+        altura=altura,
+        norma_palete=norma_palete,
+        norma_transferencia=norma_transf,
+        usar_personalizada=usar,
+        estoque=estoque,
+        estoque_virtual=estoque_virtual,
+        estoque_seguranca=estoque_seg,
+        deficit_pallet=deficit,
+        sugestao_pallet=sugestao,
+        sugestao_volumes=sugestao_vol,
+        confirmacao_pallet=conf,
+        projecao_estoque=projecao,
+        volumes_pedido=volumes_ped,
+        cubagem_pedido=cubagem,
+        capacidade_total_posicao=R.capacidade_total_posicao(cap, norma_palete) if possui_loc else 0.0,
+        overloading=R.overloading(nivel, cap, estoque, norma_palete) if possui_loc else 0.0,
+        pallets_n0=R.pallets_n0(estoque, cap, norma_palete) if possui_loc else 0.0,
+        estoque_excedente=R.estoque_excedente(estoque, cap) if possui_loc else 0.0,
+        estoque_acima_demanda=(
+            R.estoque_acima_demanda(estoque_virtual, rop)
+            if not produto.sem_saldo
+            else 0.0
+        ),
+        classificacao=cls_ativa,
+        dias_estoque=dias_cobertura,
+        giro_diario=d_media,
+        possui_norma=possui_nrm,
+        possui_localizacao=possui_loc,
+        alertas=alertas,
+        fora_das_contas=fora_das_contas,
+        status_cadastro=status_cad,
+        sem_saldo=produto.sem_saldo,
+        estado_estoque=estado_est,
+        demanda_media_diaria=d_media,
+        desvio_padrao_diario=sigma,
+        dias_com_venda=dias_c_venda,
+        dias_sem_venda=dias_s_venda,
+        demanda_intermitente=intermitente,
+        lead_time_dias=lead_time,
+        ponto_ressuprimento=rop,
+        estoque_alvo=s_alvo,
+        posicao_estoque=ip,
+        necessidade_reposicao_volumes=q_nec,
+        classe_abc_volume=cls_vol,
+        classe_abc_valor=cls_val,
+        qtd_vendida_trimestre=qtd_trim,
+        valor_vendido_trimestre=val_trim,
+        elegivel_transferencia=elegivel,
+        motivo_bloqueio_transferencia=motivo_bloqueio,
+        divergencia_unidade=divergencia_und,
+    )
+
+
+def _linha_legado(
+    produto: Produto,
+    posicao,
+    norma,
+    giro,
+    classif: str,
+    campos_abc: tuple[float, float, str],
+    fora_das_contas: bool = False,
+) -> LinhaReposicao:
     pct, acc, cls = campos_abc
     laco = posicao.laco if posicao else 0.0
     altura = posicao.altura if posicao else 0.0
@@ -84,6 +467,13 @@ def _linha(produto, posicao, norma, giro, classif, campos_abc,
     volumes_ped = R.volumes_pedido(conf, norma_palete)
     cubagem = R.cubagem_pedido(conf, norma_palete, produto.cubagem_unitaria)
 
+    estado_est = R.estado_estoque_produto(
+        estoque=estoque,
+        disponivel=estoque_virtual,
+        sem_saldo=produto.sem_saldo,
+        reservado=produto.reservado,
+    )
+
     alertas = []
     if norma_transf <= 0:
         alertas.append("Sem norma de transferência válida")
@@ -96,6 +486,15 @@ def _linha(produto, posicao, norma, giro, classif, campos_abc,
     if R.estoque_excedente(estoque, cap) > 0:
         alertas.append("Estoque excedente")
 
+    possui_loc = bool(posicao and posicao.posicao is not None)
+    possui_nrm = norma_transf > 0
+    elegivel, motivo_bloq = R.elegibilidade_transferencia(
+        status_cadastro=produto.status_cadastro,
+        sem_saldo=produto.sem_saldo,
+        possui_localizacao=possui_loc,
+        possui_norma=possui_nrm,
+    )
+
     return LinhaReposicao(
         codigo=produto.codigo,
         descricao=produto.descricao,
@@ -104,7 +503,8 @@ def _linha(produto, posicao, norma, giro, classif, campos_abc,
         nivel=posicao.nivel if posicao else None,
         posicao=posicao.posicao if posicao else None,
         capacidade=cap,
-        laco=laco, altura=altura,
+        laco=laco,
+        altura=altura,
         norma_palete=norma_palete,
         norma_transferencia=norma_transf,
         usar_personalizada=usar,
@@ -126,31 +526,65 @@ def _linha(produto, posicao, norma, giro, classif, campos_abc,
         classificacao=cls,
         dias_estoque=dias,
         giro_diario=gdiario,
-        possui_norma=norma_transf > 0,
-        possui_localizacao=bool(posicao and posicao.posicao is not None),
+        possui_norma=possui_nrm,
+        possui_localizacao=possui_loc,
         alertas=alertas,
         fora_das_contas=fora_das_contas,
+        status_cadastro=produto.status_cadastro or "ATIVO",
+        sem_saldo=produto.sem_saldo,
+        estado_estoque=estado_est,
+        demanda_media_diaria=gdiario,
+        ponto_ressuprimento=estoque_seg,
+        estoque_alvo=estoque_seg,
+        posicao_estoque=estoque_virtual,
+        necessidade_reposicao_volumes=sugestao_vol,
+        classe_abc_volume=cls,
+        classe_abc_valor=cls,
+        elegivel_transferencia=elegivel,
+        motivo_bloqueio_transferencia=motivo_bloq,
     )
 
 
-def calcular_reposicao(conn: sqlite3.Connection,
-                       incluir_sem_saldo: bool = True) -> list[LinhaReposicao]:
+def calcular_reposicao(
+    conn: sqlite3.Connection,
+    incluir_sem_saldo: bool = True,
+    criterio_abc: Optional[str] = None,
+) -> list[LinhaReposicao]:
     """Calcula todas as linhas de reposição (uma por produto/posição).
 
-    ``incluir_sem_saldo``: quando ``False``, omite os produtos que ficaram
-    fora das contas (sem saldo no galpão e sem venda registrada). O padrão
-    (``True``) mantém o cálculo completo, que é o validado contra a planilha.
+    - Em modo 2026 (quando ``demanda_2026`` existe): usa exclusivamente a demanda
+      de 2026, ignora ``giro`` legado, aplica $L=3$, $z=1{,}645$, $ES = z\\sigma\\sqrt{L}$,
+      $ROP = \\bar{d}L + ES$, $S = \\bar{d}(L+R)+ES$, $Q = \\max(0, S-IP)$ e as regras
+      de elegibilidade de status, saldo e posição.
+    - Em modo legado: preserva o cálculo original validado contra a planilha.
     """
     produtos = produto_repo.mapa(conn)
     posicoes = {p.codigo: p for p in posicao_repo.listar(conn)}
     normas = norma_repo.mapa(conn)
+    codigos = list(dict.fromkeys(list(posicoes.keys()) + list(produtos.keys())))
+
+    if faturamento_repo.tem_demanda_2026(conn):
+        crit = obter_criterio_abc(conn, criterio_abc)
+        demandas = faturamento_repo.mapa(conn)
+        linhas_2026: list[LinhaReposicao] = []
+        for cod in codigos:
+            prod = produtos.get(cod)
+            if prod is None:
+                continue
+            pos = posicoes.get(cod)
+            dem = demandas.get(cod)
+            fora = _fora_das_contas_2026(prod, dem, possui_posicao=(pos is not None))
+            if fora and not incluir_sem_saldo:
+                continue
+            linhas_2026.append(
+                _linha_2026(prod, pos, normas.get(cod), dem, crit, fora_das_contas=fora)
+            )
+        linhas_2026.sort(key=lambda l: l.codigo)
+        return linhas_2026
+
     giros = giro_repo.mapa(conn)
     abc = classificacao_abc_por_produto(conn)
-
     linhas: list[LinhaReposicao] = []
-    # Percorre produtos que têm posição cadastrada (base do Controle de Reposição);
-    # inclui também produtos presentes no giro sem posição cadastrada.
-    codigos = list(dict.fromkeys(list(posicoes.keys()) + list(produtos.keys())))
     for cod in codigos:
         prod = produtos.get(cod)
         if prod is None:
@@ -158,23 +592,29 @@ def calcular_reposicao(conn: sqlite3.Connection,
         pos = posicoes.get(cod)
         campos = abc.get(cod, (0.0, 0.0, ""))
         giro = giros.get(cod)
-        fora = _fora_das_contas(prod, giro)
+        fora = _fora_das_contas_legado(prod, giro)
         if fora and not incluir_sem_saldo:
             continue
-        linhas.append(_linha(prod, pos, normas.get(cod), giro, campos[2], campos, fora))
+        linhas.append(_linha_legado(prod, pos, normas.get(cod), giro, campos[2], campos, fora))
     linhas.sort(key=lambda l: l.codigo)
     return linhas
 
 
-def produtos_que_entram_nas_contas(conn: sqlite3.Connection) -> list:
-    """Produtos que compõem os indicadores do painel.
-
-    Produtos sem saldo no galpão **e** sem venda registrada ficam de fora
-    (mesma regra de ``_fora_das_contas``).
-    """
+def produtos_que_entram_nas_contas(conn: sqlite3.Connection) -> list[Produto]:
+    """Produtos que compõem os indicadores do painel."""
+    produtos = produto_repo.mapa(conn)
+    if faturamento_repo.tem_demanda_2026(conn):
+        demandas = faturamento_repo.mapa(conn)
+        posicoes = {p.codigo: p for p in posicao_repo.listar(conn)}
+        return [
+            p for p in produtos.values()
+            if not _fora_das_contas_2026(p, demandas.get(p.codigo), possui_posicao=(p.codigo in posicoes))
+        ]
     giros = giro_repo.mapa(conn)
-    return [p for p in produto_repo.mapa(conn).values()
-            if not _fora_das_contas(p, giros.get(p.codigo))]
+    return [
+        p for p in produtos.values()
+        if not _fora_das_contas_legado(p, giros.get(p.codigo))
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -214,7 +654,7 @@ class Indicadores:
     sem_localizacao: int = 0
     com_excedente: int = 0
     # Produtos cujo estoque virtual ultrapassa a demanda de cobertura
-    # (estoque de segurança). Métrica do indicador "Estoque excedente".
+    # (estoque de segurança / ROP). Métrica do indicador "Estoque excedente".
     com_excedente_demanda: int = 0
     # Indicadores derivados do Controle de Reposição.
     itens_com_deficit: int = 0
@@ -230,7 +670,17 @@ class Indicadores:
     paletes_capacidade_fisica: float = float(config.CAPACIDADE_FISICA_PALLETS)
     # Paletes efetivamente ocupados = soma de ``pallets_n0`` (Controle!O).
     paletes_ocupados: float = 0.0
-    inconsistencias: list[str] = None  # type: ignore
+    inconsistencias: list[str] = field(default_factory=list)
+    # Indicadores operacionais adicionais 2026
+    modo_2026: bool = False
+    criterio_abc: str = "volume"
+    estoque_zero: int = 0
+    sem_saldo_com_venda: int = 0
+    sem_posicao_com_venda: int = 0
+    demanda_intermitente: int = 0
+    faturamento_trimestre_volumes: float = 0.0
+    faturamento_trimestre_valor: float = 0.0
+    skus_ativos_com_venda: int = 0
 
     @property
     def ocupacao(self) -> float:
@@ -256,20 +706,43 @@ class Indicadores:
         return self.paletes_ocupados / cap if cap else 0.0
 
 
-def indicadores_dashboard(conn: sqlite3.Connection) -> Indicadores:
-    linhas = calcular_reposicao(conn)
-    ind = Indicadores()
-    ind.total_venda_mes = giro_repo.total_venda_mes(conn)
-    ind.inconsistencias = []
+def indicadores_dashboard(
+    conn: sqlite3.Connection,
+    criterio_abc: Optional[str] = None,
+) -> Indicadores:
+    crit = obter_criterio_abc(conn, criterio_abc)
+    usa_2026 = faturamento_repo.tem_demanda_2026(conn)
+    linhas = calcular_reposicao(conn, criterio_abc=crit)
+    ind = Indicadores(modo_2026=usa_2026, criterio_abc=crit, inconsistencias=[])
+
+    if usa_2026:
+        aud = faturamento_repo.resumo_auditoria(conn)
+        ind.faturamento_trimestre_volumes = float(aud.get("volumes_operacionais_trimestre", 0.0))
+        ind.faturamento_trimestre_valor = float(aud.get("valor_operacional_trimestre", 0.0))
+        ind.skus_ativos_com_venda = int(aud.get("skus_ativos_com_venda_trimestre", 0))
+        if crit == "valor":
+            ind.total_venda_mes = ind.faturamento_trimestre_valor / float(config.MESES_TRIMESTRE_2026)
+        else:
+            ind.total_venda_mes = ind.faturamento_trimestre_volumes / float(config.MESES_TRIMESTRE_2026)
+    else:
+        ind.total_venda_mes = giro_repo.total_venda_mes(conn)
 
     for l in linhas:
         # Contadores de produtos: desconsidera quem está fora das contas
         # (sem saldo no galpão e sem venda registrada).
         if not l.fora_das_contas:
             ind.total_produtos += 1
-            if l.estoque > 0:
+            if l.estoque > 0 and not l.sem_saldo:
                 ind.com_estoque += 1
-            if l.estoque_virtual < 0:
+            if l.estado_estoque == "zero":
+                ind.estoque_zero += 1
+            if l.sem_saldo and (l.qtd_vendida_trimestre > 0 or l.giro_diario > 0):
+                ind.sem_saldo_com_venda += 1
+            if not l.possui_localizacao and (l.qtd_vendida_trimestre > 0 or l.giro_diario > 0):
+                ind.sem_posicao_com_venda += 1
+            if l.demanda_intermitente:
+                ind.demanda_intermitente += 1
+            if l.estoque_virtual < 0 or l.estoque < 0 or l.estado_estoque == "negativo":
                 ind.disponibilidade_negativa += 1
             if l.sugestao_pallet > 0 or l.deficit_pallet > 0:
                 ind.necessitam_reposicao += 1
@@ -283,14 +756,14 @@ def indicadores_dashboard(conn: sqlite3.Connection) -> Indicadores:
                 ind.com_excedente_demanda += 1
             # Prioridade para "Disponibilidade negativa": saldo negativo não entra
             # também em "Itens com déficit".
-            if l.deficit_pallet > 0 and l.estoque_virtual >= 0:
+            if l.deficit_pallet > 0 and l.estoque_virtual >= 0 and l.estado_estoque != "negativo":
                 ind.itens_com_deficit += 1
             ind.volumes_compra += l.sugestao_volumes
         # Agregados de posição: refletem o depósito físico e por isso
         # consideram todas as posições (como a planilha).
         ind.capacidade_total += l.capacidade_total_posicao
-        ind.uso_total += l.estoque
-        ind.uso_projetado += l.projecao_estoque
+        ind.uso_total += l.estoque if l.possui_localizacao or not usa_2026 else 0.0
+        ind.uso_projetado += l.projecao_estoque if l.possui_localizacao or not usa_2026 else 0.0
         ind.paletes_ocupados += l.pallets_n0
 
     posicoes = {l.posicao for l in linhas if l.posicao is not None}
@@ -300,10 +773,17 @@ def indicadores_dashboard(conn: sqlite3.Connection) -> Indicadores:
     if ind.sem_localizacao:
         ind.inconsistencias.append(f"{ind.sem_localizacao} produto(s) sem localização física definida.")
     if ind.disponibilidade_negativa:
-        ind.inconsistencias.append(f"{ind.disponibilidade_negativa} produto(s) com disponibilidade negativa.")
+        ind.inconsistencias.append(f"{ind.disponibilidade_negativa} produto(s) com disponibilidade/saldo negativo.")
+    if ind.estoque_zero:
+        ind.inconsistencias.append(f"{ind.estoque_zero} produto(s) com estoque explícito igual a zero.")
+    if ind.sem_saldo_com_venda:
+        ind.inconsistencias.append(
+            f"{ind.sem_saldo_com_venda} produto(s) com venda em 2026 estão sem saldo informado no galpão."
+        )
     if ind.ocupacao > 1:
         ind.inconsistencias.append("A ocupação total das posições ultrapassa a capacidade configurada.")
     if ind.paletes_ocupados > ind.paletes_capacidade_fisica:
         ind.inconsistencias.append(
-            "Os paletes ocupados ultrapassam a capacidade física do armazém.")
+            "Os paletes ocupados ultrapassam a capacidade física do armazém."
+        )
     return ind

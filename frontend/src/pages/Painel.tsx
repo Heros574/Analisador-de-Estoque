@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   chamar,
+  invalidarCacheCliente,
   type DadosPainel,
   type DetalheIndicador,
   type IndicadorItem,
@@ -67,11 +68,15 @@ interface Props {
 export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
   const [dados, setDados] = useState<DadosPainel | null>(null);
   const [detalhe, setDetalhe] = useState<DetalheIndicador | null>(null);
-  const [modalAbc, setModalAbc] = useState<{ classe: string; nomes: string[] } | null>(null);
+  const [modalAbc, setModalAbc] = useState<{
+    classe: string;
+    nomes: string[];
+    itens?: { codigo: string; descricao: string }[];
+  } | null>(null);
 
-  const carregar = async () => {
+  const carregar = async (forcar = false) => {
     try {
-      const d = await chamar<DadosPainel>("painel");
+      const d = await chamar<DadosPainel>("painel", forcar ? { forcar: true } : {});
       setDados(d);
     } catch (e) {
       aoStatus((e as Error).message);
@@ -81,6 +86,17 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
   useEffect(() => {
     carregar();
   }, []);
+
+  const trocarCriterioAbc = async (novo: "volume" | "valor") => {
+    try {
+      await chamar("definir_criterio_abc", { criterio: novo });
+      invalidarCacheCliente();
+      await carregar(true);
+      aoStatus(`Critério ABC alterado para ${novo === "volume" ? "Volume (unidades)" : "Valor (R$)"}`);
+    } catch (e) {
+      aoStatus((e as Error).message);
+    }
+  };
 
   const abrirDetalhe = async (chave: string) => {
     try {
@@ -93,7 +109,11 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
 
   const abrirCategoriaAbc = async (classe: "A" | "B" | "C") => {
     try {
-      const cat = await chamar<{ classe: string; nomes: string[] }>("categoria_abc", { classe });
+      const cat = await chamar<{
+        classe: string;
+        nomes: string[];
+        itens?: { codigo: string; descricao: string }[];
+      }>("categoria_abc", { classe });
       setModalAbc(cat);
     } catch (e) {
       aoStatus((e as Error).message);
@@ -104,6 +124,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
     return <div className="cartao">Carregando indicadores do estoque…</div>;
   }
 
+  const criterioAtivo = dados.criterio_abc || "volume";
   const porChave: Record<string, IndicadorItem> = {};
   for (const ind of dados.indicadores) {
     porChave[ind.chave] = ind;
@@ -161,7 +182,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
 
   return (
     <div className="page-stack">
-      {/* Faixa de última atualização + contagem compacta de produtos ativos */}
+      {/* Faixa de última atualização + contagem compacta de produtos ativos + Seletor ABC */}
       <div className="faixa-atualizacao">
         <div className="faixa-acento" />
         <div className="faixa-bloco">
@@ -184,6 +205,29 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
           </div>
         </button>
         <div className="faixa-detalhe">{dados.faixa.detalhe}</div>
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ fontSize: 11.5, color: "var(--cinza-suave)", fontWeight: 600 }}>
+            Critério ABC:
+          </span>
+          <button
+            type="button"
+            className={`btn ${criterioAtivo === "volume" ? "btn-primario" : ""}`}
+            style={{ padding: "4px 10px", fontSize: 12 }}
+            onClick={() => trocarCriterioAbc("volume")}
+            data-testid="seletor-abc-volume"
+          >
+            Volume (Padrão)
+          </button>
+          <button
+            type="button"
+            className={`btn ${criterioAtivo === "valor" ? "btn-primario" : ""}`}
+            style={{ padding: "4px 10px", fontSize: 12 }}
+            onClick={() => trocarCriterioAbc("valor")}
+            data-testid="seletor-abc-valor"
+          >
+            Valor (R$)
+          </button>
+        </div>
       </div>
 
       {/* 12 indicadores: 2 destaques no topo (50/50) + 3 fileiras (4 + 3 + 3) */}
@@ -203,9 +247,11 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
         <div className="cartao">
           <div className="cartao-header">
             <div>
-              <h3 className="cartao-titulo">Classificação ABC</h3>
+              <h3 className="cartao-titulo">
+                Classificação ABC ({criterioAtivo === "valor" ? "por Valor R$" : "por Volume"})
+              </h3>
               <div className="cartao-subtitulo">
-                Clique em uma barra (A, B ou C) para ver os produtos da categoria
+                Limites 2026: A ≤ 80% • B ≤ 95% • C &gt; 95% — Clique para ver os SKUs
               </div>
             </div>
           </div>
@@ -248,9 +294,11 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
         <div className="cartao">
           <div className="cartao-header">
             <div>
-              <h3 className="cartao-titulo">Maiores vendas médias/mês</h3>
+              <h3 className="cartao-titulo">
+                Maiores vendas médias/mês ({criterioAtivo === "valor" ? "Valor R$" : "Volume"})
+              </h3>
               <div className="cartao-subtitulo">
-                10 produtos com maior giro — passe o mouse na barra para ver o produto
+                Top 10 por SKU — passe o mouse na barra para ver a descrição completa
               </div>
             </div>
           </div>
@@ -267,9 +315,11 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                   <div
                     key={item.codigo}
                     className="top10-item"
-                    title={`${item.nome}\nVenda média/mês: ${item.valor_fmt}`}
+                    title={`SKU ${item.codigo} — ${item.nome}\nVenda média/mês: ${item.valor_fmt}`}
                   >
-                    <span className="top10-cod">{item.codigo}</span>
+                    <span className="top10-cod" title={item.nome}>
+                      {item.codigo}
+                    </span>
                     <div className="top10-track">
                       <div className="top10-fill" style={{ width: `${pct}%` }} />
                     </div>
@@ -328,14 +378,14 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
         </div>
       )}
 
-      {/* Modal da Categoria ABC (apenas nomes) */}
+      {/* Modal da Categoria ABC */}
       {modalAbc && (
         <div className="modal-backdrop" onClick={() => setModalAbc(null)}>
           <div className="modal-card pequeno" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
                 <h3 className="cartao-titulo">
-                  Produtos da categoria {modalAbc.classe}
+                  Produtos da categoria {modalAbc.classe} ({criterioAtivo === "valor" ? "Valor" : "Volume"})
                 </h3>
                 <div className="cartao-subtitulo">{modalAbc.nomes.length} produto(s)</div>
               </div>
@@ -345,10 +395,14 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
             </div>
             <div className="modal-body">
               <DataTable
-                colunas={["Produto"]}
-                linhas={modalAbc.nomes.map((n) => [{ t: n }])}
+                colunas={modalAbc.itens?.length ? ["SKU", "Produto"] : ["Produto"]}
+                linhas={
+                  modalAbc.itens?.length
+                    ? modalAbc.itens.map((it) => [{ t: it.codigo }, { t: it.descricao }])
+                    : modalAbc.nomes.map((n) => [{ t: n }])
+                }
                 mostrarBuscaInterna
-                placeholderBusca="Filtrar produto…"
+                placeholderBusca="Filtrar SKU ou produto…"
                 alturaMax={380}
                 vazioTexto="Nenhum produto nesta categoria."
               />

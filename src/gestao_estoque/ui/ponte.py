@@ -28,6 +28,7 @@ class PonteWeb(QObject):
     # Métodos da Fachada expostos diretamente ao JavaScript.
     _METODOS_FACHADA = {
         "info_sistema",
+        "definir_criterio_abc",
         "painel",
         "detalhe_indicador",
         "categoria_abc",

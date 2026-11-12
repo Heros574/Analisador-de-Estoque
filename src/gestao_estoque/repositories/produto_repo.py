@@ -11,7 +11,14 @@ CAMPOS = [
     "reservado", "produzir", "disponivel", "faturado", "estoque_fabalmgal",
     "reservfabalmgal", "carteira", "valor_unitario", "cubagem_unitaria",
     "dias_estoque", "manual_fields", "origem", "atualizado_em", "sem_saldo",
+    "status_cadastro", "fabrica", "tipo_produto", "tercerizado",
+    "pecas_por_unidade", "pacote", "peso_unitario", "palete_cadastro",
+    "grupo_produto", "lead_time_dias",
 ]
+
+
+def _col(row: sqlite3.Row, chave: str, default=None):
+    return row[chave] if chave in row.keys() and row[chave] is not None else default
 
 
 def _row_para_produto(row: sqlite3.Row) -> Produto:
@@ -36,6 +43,16 @@ def _row_para_produto(row: sqlite3.Row) -> Produto:
         origem=row["origem"] or "",
         atualizado_em=row["atualizado_em"] or "",
         sem_saldo=bool(row["sem_saldo"]) if "sem_saldo" in row.keys() else False,
+        status_cadastro=str(_col(row, "status_cadastro", "ATIVO") or "ATIVO"),
+        fabrica=str(_col(row, "fabrica", "") or ""),
+        tipo_produto=str(_col(row, "tipo_produto", "") or ""),
+        tercerizado=str(_col(row, "tercerizado", "") or ""),
+        pecas_por_unidade=float(_col(row, "pecas_por_unidade", 0.0) or 0.0),
+        pacote=float(_col(row, "pacote", 0.0) or 0.0),
+        peso_unitario=_col(row, "peso_unitario", None),
+        palete_cadastro=_col(row, "palete_cadastro", None),
+        grupo_produto=str(_col(row, "grupo_produto", "") or ""),
+        lead_time_dias=_col(row, "lead_time_dias", None),
     )
 
 
@@ -106,6 +123,9 @@ def upsert(conn: sqlite3.Connection, p: Produto, marcar_manual: Sequence[str] = 
         p.reservfabalmgal, p.carteira, p.valor_unitario, p.cubagem_unitaria,
         p.dias_estoque, p.manual_fields, p.origem, p.atualizado_em,
         int(bool(p.sem_saldo)),
+        p.status_cadastro or "ATIVO", p.fabrica or "", p.tipo_produto or "",
+        p.tercerizado or "", p.pecas_por_unidade or 0.0, p.pacote or 0.0,
+        p.peso_unitario, p.palete_cadastro, p.grupo_produto or "", p.lead_time_dias,
     ]
     placeholders = ",".join("?" * len(campos))
     update = ",".join(f"{c}=excluded.{c}" for c in campos if c != "codigo")

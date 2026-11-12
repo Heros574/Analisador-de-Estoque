@@ -23,7 +23,7 @@ from datetime import datetime
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
@@ -31,7 +31,7 @@ from matplotlib.figure import Figure
 
 from gestao_estoque import config
 from gestao_estoque.repositories import (
-    config_repo, giro_repo, historico_repo, produto_repo,
+    config_repo, faturamento_repo, giro_repo, historico_repo, produto_repo,
 )
 from gestao_estoque.services import estoque_service
 from gestao_estoque.ui import tema
@@ -41,7 +41,7 @@ from gestao_estoque.ui.pages.detalhe import (
     JanelaCategoriaABC, JanelaDetalheIndicador, especificacao, nome_produto,
 )
 from gestao_estoque.ui.widgets import (
-    Cartao, FaixaAtualizacao, Indicador, fmt_num, fmt_pct,
+    Cartao, FaixaAtualizacao, Indicador, fmt_moeda, fmt_num, fmt_pct,
 )
 
 logger = logging.getLogger(__name__)
@@ -98,6 +98,14 @@ class PaginaDashboard(PaginaBase):
             "saldo no galpão e sem venda registrada são desconsiderados.")
         # Entre o carimbo da atualização e o detalhe da importação.
         self.faixa_atualizacao.layout().insertWidget(2, self.caixa_produtos)
+
+        # Seletor ABC (Volume / Valor) discreto na faixa
+        self.btn_abc_volume = QPushButton("ABC Volume")
+        self.btn_abc_valor = QPushButton("ABC Valor")
+        self.btn_abc_volume.clicked.connect(lambda: self.selecionar_criterio_abc("volume"))
+        self.btn_abc_valor.clicked.connect(lambda: self.selecionar_criterio_abc("valor"))
+        self.faixa_atualizacao.layout().addWidget(self.btn_abc_volume)
+        self.faixa_atualizacao.layout().addWidget(self.btn_abc_valor)
 
         # --- Doze indicadores (cada cartão mostra UM único dado) ---
         # Ordem definida para a operação; unidade explícita em cada cartão.
@@ -242,6 +250,10 @@ class PaginaDashboard(PaginaBase):
             layout.addWidget(cartao, 1)
         self.indicadores.layout().addLayout(layout)
 
+    def selecionar_criterio_abc(self, criterio: str) -> None:
+        estoque_service.definir_criterio_abc(self.ctx.conn, criterio)
+        self.atualizar()
+
     # ------------------------------------------------------------------
     def atualizar(self) -> None:
         ind = estoque_service.indicadores_dashboard(self.ctx.conn)
@@ -254,7 +266,10 @@ class PaginaDashboard(PaginaBase):
         self.ind_ocupacao_proj.definir(fmt_pct(ind.ocupacao_projetada, 1))
         self.ind_paletes_ocupados.definir(str(int(math.ceil(ind.paletes_ocupados))))
         self.ind_paletes_disp.definir(str(int(math.ceil(ind.paletes_disponiveis))))
-        self.ind_venda.definir(fmt_num(ind.total_venda_mes, 2))
+        if ind.modo_2026 and ind.criterio_abc == "valor":
+            self.ind_venda.definir(fmt_moeda(ind.total_venda_mes))
+        else:
+            self.ind_venda.definir(fmt_num(ind.total_venda_mes, 2))
         self.ind_excedente.definir(fmt_num(ind.com_excedente_demanda))
         self.ind_negativo.definir(fmt_num(ind.disponibilidade_negativa))
         self.ind_ocupacao_fisica.definir(fmt_pct(ind.ocupacao_fisica, 1))
@@ -266,16 +281,20 @@ class PaginaDashboard(PaginaBase):
 
     # ------------------------------------------------------------------
     def _atualizar_destaques(self) -> None:
-        """Preenche os cartões de maior/menor venda média mensal (aba 'Giro').
+        """Preenche os cartões de maior/menor venda média mensal.
 
         O valor do cartão é o **nome** do produto (não um número); a legenda traz
         a venda média/mês que o destacou. Se o giro não puder ser lido, os dois
         cartões ficam explicitamente sem dados (nada de falha silenciosa).
         """
         try:
-            giros = sorted(
-                giro_repo.mapa(self.ctx.conn).values(),
-                key=lambda g: g.venda_media_mes, reverse=True)
+            if faturamento_repo.tem_demanda_2026(self.ctx.conn):
+                crit = estoque_service.obter_criterio_abc(self.ctx.conn)
+                giros = estoque_service.listar_curva_abc(self.ctx.conn, criterio=crit, incluir_sem_venda=False)
+            else:
+                giros = sorted(
+                    giro_repo.mapa(self.ctx.conn).values(),
+                    key=lambda g: g.venda_media_mes, reverse=True)
             produtos = {
                 p.codigo: p for p in produto_repo.listar(self.ctx.conn, limite=100000)
             }
@@ -365,11 +384,16 @@ class PaginaDashboard(PaginaBase):
         self.fig_abc.clear()
         ax = self.fig_abc.add_subplot(111)
         self._abc_barras = []
-        abc = estoque_service.classificacao_abc_por_produto(self.ctx.conn)
         contagem = {"A": 0, "B": 0, "C": 0}
-        for _, _, cls in abc.values():
-            if cls in contagem:
-                contagem[cls] += 1
+        if faturamento_repo.tem_demanda_2026(self.ctx.conn):
+            for g in estoque_service.listar_curva_abc(self.ctx.conn, incluir_sem_venda=False):
+                if g.classificacao in contagem:
+                    contagem[g.classificacao] += 1
+        else:
+            abc = estoque_service.classificacao_abc_por_produto(self.ctx.conn)
+            for _, _, cls in abc.values():
+                if cls in contagem:
+                    contagem[cls] += 1
         classes = ["A", "B", "C"]
         valores = [contagem[c] for c in classes]
         cores = [tema.VERDE, tema.MARCA_AMBAR, tema.VERMELHO]
@@ -396,14 +420,21 @@ class PaginaDashboard(PaginaBase):
                 return
 
     def _abrir_categoria_abc(self, classe: str) -> JanelaCategoriaABC:
-        abc = estoque_service.classificacao_abc_por_produto(self.ctx.conn)
         produtos = {p.codigo: p for p in produto_repo.listar(self.ctx.conn, limite=100000)}
         nomes = []
-        for codigo, (_pct, _acc, cls) in abc.items():
-            if cls != classe:
-                continue
-            p = produtos.get(codigo)
-            nomes.append((p.descricao if p and p.descricao else codigo))
+        if faturamento_repo.tem_demanda_2026(self.ctx.conn):
+            for g in estoque_service.listar_curva_abc(self.ctx.conn, incluir_sem_venda=False):
+                if g.classificacao != classe:
+                    continue
+                p = produtos.get(g.codigo)
+                nomes.append((p.descricao if p and p.descricao else g.codigo))
+        else:
+            abc = estoque_service.classificacao_abc_por_produto(self.ctx.conn)
+            for codigo, (_pct, _acc, cls) in abc.items():
+                if cls != classe:
+                    continue
+                p = produtos.get(codigo)
+                nomes.append((p.descricao if p and p.descricao else codigo))
         nomes.sort()
         janela = JanelaCategoriaABC(classe, nomes, self)
         self._abc_modal = janela
@@ -419,8 +450,11 @@ class PaginaDashboard(PaginaBase):
         self._top_info = []
         self._top_anot = None
 
-        giros = sorted(giro_repo.mapa(self.ctx.conn).values(),
-                       key=lambda g: g.venda_media_mes, reverse=True)[:10]
+        if faturamento_repo.tem_demanda_2026(self.ctx.conn):
+            giros = estoque_service.listar_curva_abc(self.ctx.conn, incluir_sem_venda=False)[:10]
+        else:
+            giros = sorted(giro_repo.mapa(self.ctx.conn).values(),
+                           key=lambda g: g.venda_media_mes, reverse=True)[:10]
         if not giros:
             ax.text(0.5, 0.5, "Sem dados de giro", ha="center", va="center")
         else:

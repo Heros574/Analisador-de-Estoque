@@ -19,6 +19,7 @@ export interface IndicadorItem {
   titulo: string;
   valor: string;
   valor_completo?: string;
+  codigo?: string;
   unidade: string;
   legenda: string;
   tom: string;
@@ -40,8 +41,11 @@ export interface DadosPainel {
     destaques: string[];
     fileiras: string[][];
   };
+  criterio_abc?: "volume" | "valor";
+  modo_2026?: boolean;
   abc: { A: number; B: number; C: number };
-  top_vendas: { codigo: string; nome: string; valor: number; valor_fmt: string }[];
+  resumo_2026?: Record<string, unknown>;
+  top_vendas: { codigo: string; nome: string; valor: number; valor_fmt: string; classe?: string }[];
   inconsistencias: string[];
 }
 
@@ -119,6 +123,7 @@ const METODOS_CACHEAVEIS = new Set([
 ]);
 
 const METODOS_MUTACAO = new Set([
+  "definir_criterio_abc",
   "salvar_produto",
   "excluir_produto",
   "aplicar_importacao",

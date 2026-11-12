@@ -30,7 +30,18 @@ Este aplicativo converte a planilha Excel existente em um sistema de gestão de 
 - **Reposição:** linhas calculadas conforme regras validadas + exportação + filtro instantâneo
 - **Normas:** uso de norma personalizada x padrão + filtro instantâneo
 - **Posições/Capacidade:** consolidados atual e projetado + filtro instantâneo
-- **Giro/ABC:** classificação por venda média/mês + filtro instantâneo
+- **Giro/ABC:** classificação ABC dupla com seletor entre **Volume** (padrão operacional) e **Valor (R$)**, limites A ≤ 80%, B ≤ 95% e C > 95% + filtro instantâneo
+
+## Demanda Oficial 2026, Curva ABC (Volume/Valor) e Cálculo Estatístico de Reposição
+- O sistema utiliza **exclusivamente os dados atuais de 2026** (`Faturamento 2026.xlsx` e `Cadastro Produtos.xlsx`) para todos os cálculos operacionais, isolando o histórico de anos anteriores.
+- **Período estatístico**: últimos 3 meses completos (`01/08/2026` a `31/10/2026`, 92 dias), descontando automaticamente duplicidades exatas e operações triangulares (preservadas no banco para auditoria).
+- **Seletor Volume vs. Valor**: no Painel, em Giro/ABC e em Reposição, alterne entre **Volume** (quantidade física vendida — padrão para transferências) e **Valor (R$)** (faturamento financeiro). Os indicadores físicos do armazém (Paletes ocupados, Paletes disponíveis, Ocupação física, Ocupação atual e Ocupação projetada) permanecem inalterados ao trocar o critério.
+- **Parâmetros estatísticos**: Lead time confirmado de **3 dias**, nível de serviço de **95%** ($z = 1{,}645$), estoque de segurança $ES = z \cdot \sigma \cdot \sqrt{L}$ e ponto de ressuprimento $ROP = \bar{d} \cdot L + ES$ (considerando os dias sem venda no desvio padrão diário).
+- **Situações de estoque**:
+  - **Estoque zero**: saldo informado explicitamente como `0`; participa normalmente de ruptura, ROP e sugestão de transferência quando houver demanda.
+  - **Sem saldo informado**: célula vazia na origem (dado ausente); exibido como `"Sem saldo"` e bloqueado para geração automática de transferência até que o saldo real seja informado.
+  - **Estoque / Disponibilidade negativa**: preservado com sinal negativo e destacado com alerta para investigação.
+  - **Produtos sem posição, inativos, em racionalização ou exportação**: produtos ativos sem posição aparecem nos relatórios com alerta `"Sem localização"` (sem transferência calculada até o endereçamento); produtos inativos, em racionalização ou de exportação não geram novas transferências domésticas.
 - **Relatórios/Backup:** exportações diversas e backup/restauração
 - **Atualizações:** verificação de novas versões, configuração do canal (`manifest.json` via URL ou pasta de rede), download validado por SHA-256 e instalação com backup automático prévio do banco
 

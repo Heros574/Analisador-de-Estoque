@@ -8,6 +8,12 @@ Formatos aceitos:
   DESCRPROD, CODEMP, quantidades, RESERVADO e CODVOL). As linhas do mesmo
   produto são somadas; linhas cujo estoque não pertence à empresa
   (SITUACAO) são ignoradas.
+* **Faturamento 2026** (``Faturamento 2026.xlsx``): fonte oficial da demanda
+  operacional 2026 (com deduplicação exata, isolamento de triangulares e
+  preservação integral para auditoria).
+* **Cadastro de Produtos 2026** (``Cadastro Produtos.xlsx``): cadastro oficial
+  dos 976 SKUs com status (ATIVO, INATIVO, EXPORTAÇÃO, RACIONALIZAÇÃO),
+  cubagem, paletização e grupo de produto.
 
 Estratégias de conflito (para produtos já existentes, possivelmente editados
 manualmente no aplicativo):
@@ -30,25 +36,31 @@ from typing import Optional
 from gestao_estoque import config
 from gestao_estoque.database.connection import transacao
 from gestao_estoque.domain.models import GiroProduto, NormaTransferencia, PosicaoEstoque, Produto
-from gestao_estoque.importers import excel_reader, sankhya_reader
+from gestao_estoque.importers import (
+    cadastro_reader, excel_reader, faturamento_reader, sankhya_reader,
+)
 from gestao_estoque.importers.numeros import limpar_texto
 from gestao_estoque.services import backup_service
 from gestao_estoque.repositories import (
-    carteira_repo, config_repo, giro_repo, historico_repo, norma_repo,
-    posicao_repo, produto_repo,
+    carteira_repo, config_repo, faturamento_repo, giro_repo, historico_repo,
+    norma_repo, posicao_repo, produto_repo,
 )
 
 ESTRATEGIAS = ("preservar_manual", "atualizar", "manter")
 
 # Tabelas esvaziadas pela limpeza total (filhas antes das pais por causa das FKs).
-TABELAS_IMPORTACAO = ("posicoes", "normas", "giro", "carteira", "produtos",
-                      "historico_importacoes")
+TABELAS_IMPORTACAO = (
+    "demanda_2026", "faturamento_registros",
+    "posicoes", "normas", "giro", "carteira", "produtos",
+    "historico_importacoes",
+)
 
 
 @dataclass
 class PreviaImportacao:
     arquivo: str = ""
-    origem: str = "Excel"  # "Excel" (planilha padrão) ou "Sankhya" (estoque virtual)
+    # "Excel", "Sankhya", "Faturamento2026" ou "CadastroProdutos"
+    origem: str = "Excel"
     abas: list[str] = field(default_factory=list)
     problemas: list[str] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
@@ -61,13 +73,18 @@ class PreviaImportacao:
     total_normas: int = 0
     total_giros: int = 0
     total_carteira: int = 0
+    total_faturamento: int = 0
     # data/hora de emissao do extrato do ERP (vintage dos dados)
     data_emissao: Optional[datetime] = None
     _leitura: excel_reader.ResultadoLeitura | None = None
+    _leitura_faturamento: faturamento_reader.ResultadoFaturamento2026 | None = None
+    _leitura_cadastro: cadastro_reader.ResultadoCadastroProdutos | None = None
 
     @property
     def valido(self) -> bool:
-        return not self.problemas and bool(self.novos or self.existentes)
+        return not self.problemas and bool(
+            self.novos or self.existentes or self.total_faturamento > 0
+        )
 
 
 def _tem_ancoras_sankhya(wb) -> bool:
@@ -219,8 +236,12 @@ def _classificar(conn: sqlite3.Connection, previa: PreviaImportacao) -> None:
     # Regra de negócio: estoque vazio = produto sem saldo no galpão. Sem venda
     # registrada, ele fica fora das contas (indicadores e reposição).
     vendas = {g["codigo"]: (g.get("venda_media_mes") or 0.0) for g in leitura.giros}
-    for cod, g in giro_repo.mapa(conn).items():
-        vendas.setdefault(cod, g.venda_media_mes)
+    if faturamento_repo.tem_demanda_2026(conn):
+        for cod, d in faturamento_repo.mapa(conn).items():
+            vendas[cod] = d.venda_media_mes_qtd
+    else:
+        for cod, g in giro_repo.mapa(conn).items():
+            vendas.setdefault(cod, g.venda_media_mes)
     sem_saldo = [cod for cod, p in efetivos.items() if p.get("sem_saldo")]
     # mesmo critério da regra (rules.fora_das_contas): sem faturado e sem giro.
     sem_saldo_sem_venda = [
@@ -295,22 +316,59 @@ def analisar(caminho: str, conn: sqlite3.Connection) -> PreviaImportacao:
 
     try:
         previa.abas = list(wb.sheetnames)
-        if ("Entrada de Produtos" not in wb.sheetnames
-                and _tem_ancoras_sankhya(wb)):
-            previa.origem = "Sankhya"
-            leitura = sankhya_reader.ler_workbook(wb)
-            if not leitura.detectado:
-                previa.problemas.append(
-                    "Padrão Sankhya não reconhecido: cabeçalho com as colunas "
-                    "CODPROD e DESCRPROD não foi localizado no arquivo.")
+        if "Entrada de Produtos" not in wb.sheetnames:
+            # 1) Verifica se é Faturamento 2026
+            leitura_fat = faturamento_reader.ler_workbook(wb, arquivo_origem=previa.arquivo)
+            if leitura_fat.detectado:
+                previa.origem = "Faturamento2026"
+                previa._leitura_faturamento = leitura_fat
+                previa.avisos = list(leitura_fat.avisos)
+                previa.total_faturamento = leitura_fat.total_linhas
+                cods_unicos = sorted({r.codigo_produto for r in leitura_fat.registros})
+                previa.total_produtos = len(cods_unicos)
+                for cod in cods_unicos:
+                    if produto_repo.existe(conn, cod):
+                        previa.existentes.append(cod)
+                    else:
+                        previa.novos.append(cod)
                 return previa
-            previa._leitura = excel_reader.ResultadoLeitura(
-                produtos=leitura.produtos, avisos=leitura.avisos,
-                abas_encontradas=previa.abas)
-            previa.avisos = list(leitura.avisos)
-            previa.data_emissao = leitura.emissao
-            _classificar(conn, previa)
-            return previa
+
+            # 2) Verifica se é Cadastro Produtos 2026
+            leitura_cad = cadastro_reader.ler_workbook(wb)
+            if leitura_cad.detectado:
+                previa.origem = "CadastroProdutos"
+                previa._leitura_cadastro = leitura_cad
+                previa.avisos = list(leitura_cad.avisos)
+                previa.total_produtos = len(leitura_cad.produtos)
+                vistos_cad: set[str] = set()
+                for p in leitura_cad.produtos:
+                    cod = p["codigo"]
+                    if cod in vistos_cad:
+                        previa.duplicados.append(cod)
+                        continue
+                    vistos_cad.add(cod)
+                    if produto_repo.existe(conn, cod):
+                        previa.existentes.append(cod)
+                    else:
+                        previa.novos.append(cod)
+                return previa
+
+            # 3) Verifica se é Estoque Virtual Sankhya
+            if _tem_ancoras_sankhya(wb):
+                previa.origem = "Sankhya"
+                leitura = sankhya_reader.ler_workbook(wb)
+                if not leitura.detectado:
+                    previa.problemas.append(
+                        "Padrão Sankhya não reconhecido: cabeçalho com as colunas "
+                        "CODPROD e DESCRPROD não foi localizado no arquivo.")
+                    return previa
+                previa._leitura = excel_reader.ResultadoLeitura(
+                    produtos=leitura.produtos, avisos=leitura.avisos,
+                    abas_encontradas=previa.abas)
+                previa.avisos = list(leitura.avisos)
+                previa.data_emissao = leitura.emissao
+                _classificar(conn, previa)
+                return previa
 
         previa.problemas.extend(excel_reader.validar_estrutura(wb))
         # Segunda leitura em modo-fórmula: usada apenas para detectar células
@@ -332,6 +390,157 @@ def analisar(caminho: str, conn: sqlite3.Connection) -> PreviaImportacao:
         wb.close()
 
 
+def _aplicar_cadastro_produtos(
+    previa: PreviaImportacao,
+    conn: sqlite3.Connection,
+    estrategia: str,
+    agora: str,
+) -> dict:
+    leitura_cad = previa._leitura_cadastro
+    assert leitura_cad is not None
+    resumo = {
+        "novos": 0, "atualizados": 0, "mantidos": 0,
+        "posicoes": 0, "normas": 0, "giros": 0, "carteira": 0,
+        "faturamento": 0,
+    }
+    vistos: set[str] = set()
+    with transacao(conn):
+        for dado in leitura_cad.produtos:
+            cod = dado["codigo"]
+            if cod in vistos:
+                continue
+            vistos.add(cod)
+            existente = produto_repo.obter(conn, cod)
+            manual = existente.manual_set if existente else set()
+            if existente and estrategia == "manter":
+                resumo["mantidos"] += 1
+                continue
+            if existente is None:
+                # Produto novo vindo apenas do cadastro: sem saldo informado no galpão
+                base = Produto(codigo=cod, sem_saldo=True)
+            else:
+                base = existente
+
+            novos_valores = dict(
+                descricao=dado.get("descricao") or base.descricao,
+                unidade=dado.get("unidade") or base.unidade,
+                empresa=dado.get("empresa") or base.empresa,
+                status_cadastro=dado.get("status_cadastro") or base.status_cadastro or "ATIVO",
+                fabrica=dado.get("fabrica") or base.fabrica,
+                tipo_produto=dado.get("tipo_produto") or base.tipo_produto,
+                tercerizado=dado.get("tercerizado") or base.tercerizado,
+                pecas_por_unidade=dado.get("pecas_por_unidade", base.pecas_por_unidade),
+                pacote=dado.get("pacote", base.pacote),
+                cubagem_unitaria=(
+                    dado["cubagem_unitaria"]
+                    if dado.get("cubagem_unitaria") is not None
+                    else base.cubagem_unitaria
+                ),
+                peso_unitario=(
+                    dado["peso_unitario"]
+                    if dado.get("peso_unitario") is not None
+                    else base.peso_unitario
+                ),
+                palete_cadastro=(
+                    dado["palete_cadastro"]
+                    if dado.get("palete_cadastro") is not None
+                    else base.palete_cadastro
+                ),
+                grupo_produto=dado.get("grupo_produto") or base.grupo_produto,
+            )
+            if estrategia == "preservar_manual" and manual:
+                for campo in manual:
+                    if hasattr(base, campo):
+                        novos_valores[campo] = getattr(base, campo)
+
+            for k, v in novos_valores.items():
+                setattr(base, k, v)
+            base.atualizado_em = agora
+            if not existente:
+                base.origem = "CadastroProdutos"
+            produto_repo.upsert(conn, base)
+            if existente:
+                resumo["atualizados"] += 1
+            else:
+                resumo["novos"] += 1
+
+        if faturamento_repo.contar_registros_faturamento(conn) > 0:
+            faturamento_repo.reconstruir_demanda_2026(conn)
+
+        historico_repo.registrar_importacao(
+            conn, previa.arquivo, resumo["novos"], resumo["atualizados"],
+            resumo["mantidos"], len(previa.invalidos),
+            f"Cadastro Produtos 2026: {resumo['novos']} novos, {resumo['atualizados']} atualizados",
+        )
+        config_repo.registrar_log(
+            conn, "INFO", "Importação de Cadastro Produtos concluída",
+            f"{previa.arquivo} :: {resumo}",
+        )
+    return resumo
+
+
+def _aplicar_faturamento_2026(
+    previa: PreviaImportacao,
+    conn: sqlite3.Connection,
+    estrategia: str,
+    agora: str,
+) -> dict:
+    leitura_fat = previa._leitura_faturamento
+    assert leitura_fat is not None
+    resumo = {
+        "novos": 0, "atualizados": 0, "mantidos": 0,
+        "posicoes": 0, "normas": 0, "giros": 0, "carteira": 0,
+        "faturamento": 0,
+    }
+    with transacao(conn):
+        # Garante que todos os SKUs presentes no faturamento existam na tabela produtos
+        info_por_sku: dict[str, tuple[str, str, str]] = {}
+        for r in leitura_fat.registros:
+            if r.codigo_produto not in info_por_sku and r.descricao_produto:
+                info_por_sku[r.codigo_produto] = (
+                    r.descricao_produto,
+                    r.unidade_volume,
+                    r.empresa_nome or r.empresa_cod,
+                )
+
+        for cod, (desc, und, emp) in info_por_sku.items():
+            existente = produto_repo.obter(conn, cod)
+            if existente is None:
+                novo_p = Produto(
+                    codigo=cod,
+                    descricao=desc,
+                    unidade=und,
+                    empresa=emp,
+                    sem_saldo=True,
+                    status_cadastro="ATIVO",
+                    origem="Faturamento2026",
+                    atualizado_em=agora,
+                )
+                produto_repo.upsert(conn, novo_p)
+                resumo["novos"] += 1
+            else:
+                resumo["atualizados"] += 1
+
+        n_reg = faturamento_repo.substituir_registros_faturamento(
+            conn, leitura_fat.registros, arquivo_origem=previa.arquivo
+        )
+        resumo["faturamento"] = n_reg
+        demandas = faturamento_repo.reconstruir_demanda_2026(conn)
+        resumo["giros"] = len(demandas)
+
+        historico_repo.registrar_importacao(
+            conn, previa.arquivo, resumo["novos"], resumo["atualizados"],
+            resumo["mantidos"], len(previa.invalidos),
+            f"Faturamento 2026: {n_reg} registros ({leitura_fat.total_duplicados} dup, "
+            f"{leitura_fat.total_triangulares_trimestre} triangulares trim.)",
+        )
+        config_repo.registrar_log(
+            conn, "INFO", "Importação de Faturamento 2026 concluída",
+            f"{previa.arquivo} :: {resumo}",
+        )
+    return resumo
+
+
 def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
            estrategia: str = "preservar_manual",
            usuario: str = "") -> dict:
@@ -339,12 +548,18 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
 
     Retorna um resumo com contagens. Em caso de erro, faz rollback total.
     """
-    if previa._leitura is None:
-        raise ValueError("Prévia inválida: leia o arquivo com analisar() antes de aplicar().")
     if estrategia not in ESTRATEGIAS:
         raise ValueError(f"Estratégia inválida: {estrategia}")
-    leitura = previa._leitura
     agora = datetime.now().isoformat(timespec="seconds")
+
+    if previa.origem == "CadastroProdutos" and previa._leitura_cadastro is not None:
+        return _aplicar_cadastro_produtos(previa, conn, estrategia, agora)
+    if previa.origem == "Faturamento2026" and previa._leitura_faturamento is not None:
+        return _aplicar_faturamento_2026(previa, conn, estrategia, agora)
+
+    if previa._leitura is None:
+        raise ValueError("Prévia inválida: leia o arquivo com analisar() antes de aplicar().")
+    leitura = previa._leitura
     resumo = {"novos": 0, "atualizados": 0, "mantidos": 0, "posicoes": 0,
               "normas": 0, "giros": 0, "carteira": 0}
 
@@ -432,12 +647,12 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
                 base.descricao = codigos_extra.get(cod, "")
             _novo_ou_atualizar(base, existente)
 
-        # Giro
+        # Giro (preservado como histórico/auditoria; se houver faturamento 2026,
+        # os cálculos operacionais usam exclusivamente demanda_2026)
         for g in leitura.giros:
             if not produto_repo.existe(conn, g["codigo"]):
                 continue
             giro_repo.upsert(conn, GiroProduto(g["codigo"], g["dias_estoque"], g["venda_media_mes"]))
-            # dias_estoque também no produto, para conveniência
             produto_repo.atualizar_campo(conn, g["codigo"], "dias_estoque", g["dias_estoque"])
             resumo["giros"] += 1
 
@@ -474,6 +689,9 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
             if produto_repo.existe(conn, cod):
                 produto_repo.atualizar_campo(conn, cod, "carteira", valor)
 
+        if faturamento_repo.contar_registros_faturamento(conn) > 0:
+            faturamento_repo.reconstruir_demanda_2026(conn)
+
         emissao = (previa.data_emissao.isoformat(timespec="minutes")
                    if previa.data_emissao else None)
         historico_repo.registrar_importacao(
@@ -494,7 +712,7 @@ def aplicar(previa: PreviaImportacao, conn: sqlite3.Connection,
 
 def apagar_todas_importacoes(conn: sqlite3.Connection, usuario: str = "") -> dict:
     """Apaga todos os dados vindos de importações (produtos, posições, normas,
-    giro, carteira e histórico de importações).
+    giro, carteira, faturamento 2026 e histórico de importações).
 
     Por segurança, cria um **backup automático** do banco antes de apagar.
     A exclusão é transacional; o histórico de reposições e o log de operações
@@ -504,8 +722,11 @@ def apagar_todas_importacoes(conn: sqlite3.Connection, usuario: str = "") -> dic
     contagens: dict = {}
     with transacao(conn):
         for tabela in TABELAS_IMPORTACAO:
-            contagens[tabela] = conn.execute(f"SELECT COUNT(*) FROM {tabela}").fetchone()[0]
-            conn.execute(f"DELETE FROM {tabela}")
+            try:
+                contagens[tabela] = conn.execute(f"SELECT COUNT(*) FROM {tabela}").fetchone()[0]
+                conn.execute(f"DELETE FROM {tabela}")
+            except sqlite3.OperationalError:
+                contagens[tabela] = 0
         config_repo.registrar_log(
             conn, "ALERTA", "Todas as importações foram apagadas",
             f"usuario={usuario or '-'} backup={backup} removidos={contagens}")

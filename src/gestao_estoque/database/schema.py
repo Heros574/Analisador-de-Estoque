@@ -6,7 +6,7 @@ from typing import Optional
 
 from gestao_estoque.database.connection import connect, transacao
 
-SCHEMA_VERSAO = 4
+SCHEMA_VERSAO = 5
 
 DDL = """
 CREATE TABLE IF NOT EXISTS config (
@@ -35,7 +35,18 @@ CREATE TABLE IF NOT EXISTS produtos (
     origem            TEXT DEFAULT 'Excel',
     atualizado_em     TEXT DEFAULT '',
     -- 1 = veio do ERP/planilha sem saldo no galpão (célula de estoque vazia)
-    sem_saldo         INTEGER DEFAULT 0
+    sem_saldo         INTEGER DEFAULT 0,
+    -- Campos cadastrais 2026 (Cadastro Produtos.xlsx) e parâmetros por SKU
+    status_cadastro   TEXT DEFAULT 'ATIVO',
+    fabrica           TEXT DEFAULT '',
+    tipo_produto      TEXT DEFAULT '',
+    tercerizado       TEXT DEFAULT '',
+    pecas_por_unidade REAL DEFAULT 0,
+    pacote            REAL DEFAULT 0,
+    peso_unitario     REAL,
+    palete_cadastro   REAL,
+    grupo_produto     TEXT DEFAULT '',
+    lead_time_dias    REAL
 );
 CREATE INDEX IF NOT EXISTS idx_produtos_descricao ON produtos(descricao);
 
@@ -77,6 +88,72 @@ CREATE TABLE IF NOT EXISTS carteira (
     codigo   TEXT PRIMARY KEY,
     descricao TEXT DEFAULT '',
     valor    REAL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS faturamento_registros (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    linha_planilha        INTEGER,
+    mes_rotulo            TEXT DEFAULT '',
+    ano                   INTEGER NOT NULL,
+    mes                   INTEGER NOT NULL,
+    data_faturamento      TEXT NOT NULL,
+    empresa_cod           TEXT DEFAULT '',
+    empresa_nome          TEXT DEFAULT '',
+    nro_unico             TEXT DEFAULT '',
+    nro_nota              TEXT DEFAULT '',
+    codigo_parceiro       TEXT DEFAULT '',
+    parceiro              TEXT DEFAULT '',
+    codigo_top            TEXT DEFAULT '',
+    tipo_operacao         TEXT DEFAULT '',
+    ordem_carga           TEXT DEFAULT '',
+    codigo_grupo          TEXT DEFAULT '',
+    grupo                 TEXT DEFAULT '',
+    sequencia             INTEGER,
+    codigo_produto        TEXT NOT NULL,
+    descricao_produto     TEXT DEFAULT '',
+    unidade_volume        TEXT DEFAULT '',
+    quantidade            REAL DEFAULT 0,
+    valor_total_c_imposto REAL DEFAULT 0,
+    valor_ipi             REAL DEFAULT 0,
+    valor_icms            REAL DEFAULT 0,
+    valor_st              REAL DEFAULT 0,
+    valor_total_s_imposto REAL DEFAULT 0,
+    triangular            INTEGER NOT NULL DEFAULT 0,
+    duplicado             INTEGER NOT NULL DEFAULT 0,
+    periodo_valido_2026   INTEGER NOT NULL DEFAULT 1,
+    arquivo_origem        TEXT DEFAULT '',
+    importado_em          TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_fat_cod_data
+    ON faturamento_registros(codigo_produto, data_faturamento);
+CREATE INDEX IF NOT EXISTS idx_fat_operacional
+    ON faturamento_registros(ano, duplicado, triangular, data_faturamento);
+
+CREATE TABLE IF NOT EXISTS demanda_2026 (
+    codigo                TEXT PRIMARY KEY,
+    qtd_anual             REAL DEFAULT 0,
+    valor_anual           REAL DEFAULT 0,
+    qtd_trimestre         REAL DEFAULT 0,
+    valor_trimestre       REAL DEFAULT 0,
+    venda_media_mes_qtd   REAL DEFAULT 0,
+    venda_media_mes_valor REAL DEFAULT 0,
+    demanda_media_diaria  REAL DEFAULT 0,
+    desvio_padrao_diario  REAL DEFAULT 0,
+    dias_considerados     INTEGER DEFAULT 92,
+    dias_com_venda        INTEGER DEFAULT 0,
+    dias_sem_venda        INTEGER DEFAULT 92,
+    adi                   REAL DEFAULT 0,
+    cv_diario             REAL DEFAULT 0,
+    demanda_intermitente  INTEGER DEFAULT 0,
+    pct_volume            REAL DEFAULT 0,
+    acum_volume           REAL DEFAULT 0,
+    classe_abc_volume     TEXT DEFAULT 'C',
+    ranking_volume        INTEGER DEFAULT 0,
+    pct_valor             REAL DEFAULT 0,
+    acum_valor            REAL DEFAULT 0,
+    classe_abc_valor      TEXT DEFAULT 'C',
+    ranking_valor         INTEGER DEFAULT 0,
+    atualizado_em         TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS historico_importacoes (
@@ -144,5 +221,24 @@ def _migrar(conn: sqlite3.Connection) -> None:
             if "data_emissao" not in cols:
                 conn.execute(
                     "ALTER TABLE historico_importacoes ADD COLUMN data_emissao TEXT")
+        if versao < 5:
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(produtos)").fetchall()]
+            novas_colunas_produtos = [
+                ("status_cadastro", "TEXT DEFAULT 'ATIVO'"),
+                ("fabrica", "TEXT DEFAULT ''"),
+                ("tipo_produto", "TEXT DEFAULT ''"),
+                ("tercerizado", "TEXT DEFAULT ''"),
+                ("pecas_por_unidade", "REAL DEFAULT 0"),
+                ("pacote", "REAL DEFAULT 0"),
+                ("peso_unitario", "REAL"),
+                ("palete_cadastro", "REAL"),
+                ("grupo_produto", "TEXT DEFAULT ''"),
+                ("lead_time_dias", "REAL"),
+            ]
+            for nome_col, definicao in novas_colunas_produtos:
+                if nome_col not in cols:
+                    conn.execute(f"ALTER TABLE produtos ADD COLUMN {nome_col} {definicao}")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_produtos_status ON produtos(status_cadastro)")
         if versao < SCHEMA_VERSAO:
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_produtos_status ON produtos(status_cadastro)")
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSAO}")

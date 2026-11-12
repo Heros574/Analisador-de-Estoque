@@ -56,6 +56,11 @@ EXCEL_PADRAO_NOMES = [
     "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Original.xlsm",
 ]
 
+# Bases operacionais 2026 (faturamento e cadastro oficial de produtos).
+FATURAMENTO_2026_NOME = "Faturamento 2026.xlsx"
+CADASTRO_PRODUTOS_2026_NOME = "Cadastro Produtos.xlsx"
+CURVA_ABC_2026_NOME = "Curva A.B.C.xlsx"
+
 # Abas esperadas na planilha de importação.
 ABAS_ESPERADAS = {
     "entrada": ["Entrada de Produtos"],
@@ -70,6 +75,12 @@ ABAS_ESPERADAS = {
 # ERP importado — o "vintage" dos dados atuais (ver ``import_service``).
 CHAVE_VINTAGE = "vintage_dados"
 
+# Critério ativo para a Curva ABC operacional ("volume" ou "valor").
+# O padrão operacional para transferência é "volume".
+CHAVE_CRITERIO_ABC = "criterio_abc"
+CRITERIO_ABC_PADRAO = "volume"
+CRITERIOS_ABC_VALIDOS = ("volume", "valor")
+
 # ---------------------------------------------------------------------------
 # Atualização automática do aplicativo (ver ``gestao_estoque.atualizacao``)
 # ---------------------------------------------------------------------------
@@ -82,12 +93,35 @@ ATUALIZACAO_URL_PADRAO = (
 CHAVE_ATUALIZACAO_URL = "atualizacao_url"
 CHAVE_ATUALIZACAO_AUTO = "atualizacao_verificar_ao_iniciar"
 
-# Fatores e constantes de negócio extraídos da planilha.
+# Fatores e constantes de negócio extraídos da planilha original (legado).
 DIAS_MES = 30          # "Estoque / dia" = Venda média/mês / 30 (coluna Giro!D)
 CAP_POSICAO_MULT = 3   # Capacidade total/Posição (P) = Capacidade + Norma * 3
 USO_POSICAO_PALLET = 4 # Capacidade total/Posição/Pallet (Q) = 4 (valor fixo da planilha)
-LIMITE_ABC_A = 0.50    # Acumulado < 50%  -> Classe A
-LIMITE_ABC_B = 0.80    # Acumulado < 80%  -> Classe B (resto -> C)
+LIMITE_ABC_A = 0.50    # Legado: Acumulado < 50%  -> Classe A
+LIMITE_ABC_B = 0.80    # Legado: Acumulado < 80%  -> Classe B (resto -> C)
+
+# ---------------------------------------------------------------------------
+# Regras operacionais 2026 (Demanda oficial, ABC, Estoque de Segurança, ROP)
+# ---------------------------------------------------------------------------
+ANO_OPERACIONAL = 2026
+PERIODO_ESTATISTICO_INICIO = "2026-08-01"
+PERIODO_ESTATISTICO_FIM = "2026-10-31"
+DIAS_TRIMESTRE_2026 = 92       # Agosto (31) + Setembro (30) + Outubro (31) = 92 dias
+MESES_TRIMESTRE_2026 = 3
+
+# Limites aprovados da Curva ABC 2026 (aplicados independentemente em Volume e Valor)
+LIMITE_ABC_2026_A = 0.80       # Classe A: até 80% do acumulado
+LIMITE_ABC_2026_B = 0.95       # Classe B: até 95% do acumulado (restante: Classe C)
+
+# Parâmetros estatísticos de reposição (Fábrica no RJ -> CD em MG)
+LEAD_TIME_DIAS = 3.0           # Lead time operacional confirmado: L = 3 dias
+PERIODO_REVISAO_DIAS = 7.0     # Ciclo operacional de reposição/cobertura alvo: R = 7 dias
+NIVEL_SERVICO_PADRAO = 0.95    # Nível de serviço de 95%
+Z_PADRAO_95 = 1.645            # Fator z para 95% de nível de serviço
+
+# Critérios de demanda intermitente / concentrada (Syntetos-Boylan ADI > 1.32 ou >= 80% dias sem venda)
+LIMIAR_ADI_INTERMITENTE = 1.32
+LIMIAR_PCT_SEM_VENDA_CONCENTRADA = 0.80
 
 # ---------------------------------------------------------------------------
 # Capacidade física operacional do armazém (paletes)

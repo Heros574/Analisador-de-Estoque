@@ -28,7 +28,7 @@ from gestao_estoque.domain.models import NormaTransferencia, Produto
 from gestao_estoque.exports import export_service
 from gestao_estoque.importers.numeros import parse_numero
 from gestao_estoque.repositories import (
-    config_repo, giro_repo, historico_repo, norma_repo, produto_repo,
+    config_repo, faturamento_repo, giro_repo, historico_repo, norma_repo, produto_repo,
 )
 from gestao_estoque.services import backup_service, estoque_service, import_service
 
@@ -74,14 +74,14 @@ INDICADORES = [
              "gôndolas) menos os paletes ocupados."},
     {"chave": "venda", "titulo": "Venda média / mês", "unidade": "un./mês",
      "legenda": "Soma da venda média mensal", "tom": "marca",
-     "dica": "Somatório da venda média mensal dos produtos com giro."},
+     "dica": "Somatório da venda média mensal dos produtos com demanda."},
     {"chave": "excedente", "titulo": "Estoque excedente", "unidade": "produtos",
      "legenda": "Estoque acima da demanda", "tom": "ambar",
      "dica": "Produtos cujo estoque virtual ultrapassa a demanda de cobertura "
-             "(estoque de segurança = dias de estoque × giro diário)."},
+             "(estoque de segurança / ponto de ressuprimento)."},
     {"chave": "negativa", "titulo": "Disponibilidade negativa", "unidade": "produtos",
      "legenda": "Demanda maior que o disponível", "tom": "vermelho",
-     "dica": "Produtos com estoque virtual (disponível) abaixo de zero."},
+     "dica": "Produtos com estoque virtual (disponível) ou físico abaixo de zero."},
     {"chave": "ocupacao_fisica", "titulo": "Ocupação física", "unidade": "%",
      "legenda": "Ocupados ÷ capacidade física", "tom": "ambar",
      "dica": "Percentual da capacidade física do armazém (648 paletes) que está ocupado."},
@@ -92,13 +92,13 @@ INDICADORES = [
     {"chave": "volumes_compra", "titulo": "Compra recomendada", "unidade": "un",
      "legenda": "Volume sugerido de reposição", "tom": "alerta",
      "dica": "Soma dos volumes de reposição sugeridos (unidades), "
-             "conforme a classe ABC e a norma de transferência."},
+             "conforme a demanda, ROP e a norma de transferência."},
     {"chave": "mais_vendido", "titulo": "Mais vendido (média/mês)", "unidade": "",
      "legenda": "", "tom": "verde", "destaque": True,
      "dica": "Produto com maior venda média mensal"},
     {"chave": "menos_vendido", "titulo": "Menos vendido (média/mês)", "unidade": "",
      "legenda": "", "tom": "vermelho", "destaque": True,
-     "dica": "Produto com menor venda média mensal (entre os com giro)"},
+     "dica": "Produto com menor venda média mensal (entre os com venda)"},
 ]
 
 # Layout do painel: destaques no topo (50% cada) e 10 indicadores em 4 + 3 + 3.
@@ -163,7 +163,7 @@ class Fachada:
         self._cache_giro = None
 
     # ------------------------------------------------------------------
-    # Sistema
+    # Sistema e Seletor ABC (Volume / Valor)
     # ------------------------------------------------------------------
     def info_sistema(self) -> dict:
         return {
@@ -174,22 +174,45 @@ class Fachada:
             "backups": str(config.BACKUP_DIR),
             "exportacoes": str(config.EXPORT_DIR),
             "logs": str(config.LOG_DIR),
+            "criterio_abc": estoque_service.obter_criterio_abc(self.conn),
+            "modo_2026": faturamento_repo.tem_demanda_2026(self.conn),
         }
+
+    def definir_criterio_abc(self, criterio: str) -> dict:
+        """Alterna o seletor da Curva ABC entre 'volume' (padrão) e 'valor' (§5)."""
+        try:
+            novo = estoque_service.definir_criterio_abc(self.conn, criterio)
+        except ValueError as e:
+            raise ErroFachada(str(e)) from e
+        self._invalidar_cache()
+        return {"criterio_abc": novo}
 
     # ------------------------------------------------------------------
     # Painel
     # ------------------------------------------------------------------
-    def painel(self, forcar: bool = False) -> dict:
+    def painel(self, forcar: bool = False, criterio_abc: str | None = None) -> dict:
+        if criterio_abc:
+            estoque_service.definir_criterio_abc(self.conn, criterio_abc)
+            self._invalidar_cache()
         if not forcar and self._cache_painel is not None:
             return self._cache_painel
-        ind = estoque_service.indicadores_dashboard(self.conn)
+
+        crit = estoque_service.obter_criterio_abc(self.conn)
+        modo_2026 = faturamento_repo.tem_demanda_2026(self.conn)
+        ind = estoque_service.indicadores_dashboard(self.conn, criterio_abc=crit)
         self._cache_ind = ind
+
+        venda_fmt = (
+            fmt_moeda(ind.total_venda_mes)
+            if (modo_2026 and crit == "valor")
+            else fmt_num(ind.total_venda_mes, 2)
+        )
         valores = {
             "ocupacao": fmt_pct(ind.ocupacao, 1),
             "ocupacao_projetada": fmt_pct(ind.ocupacao_projetada, 1),
             "pallets_ocupados": str(int(math.ceil(ind.paletes_ocupados))),
             "pallets_disponiveis": str(int(math.ceil(ind.paletes_disponiveis))),
-            "venda": fmt_num(ind.total_venda_mes, 2),
+            "venda": venda_fmt,
             "excedente": fmt_num(ind.com_excedente_demanda),
             "negativa": fmt_num(ind.disponibilidade_negativa),
             "ocupacao_fisica": fmt_pct(ind.ocupacao_fisica, 1),
@@ -201,24 +224,46 @@ class Fachada:
             "ocupacao_fisica": ind.ocupacao_fisica,
         }
         produtos = detalhes.produtos_por_codigo(self.conn)
-        giros = sorted(giro_repo.mapa(self.conn).values(),
-                       key=lambda g: g.venda_media_mes, reverse=True)
+        if modo_2026:
+            giros = estoque_service.listar_curva_abc(self.conn, criterio=crit, incluir_sem_venda=False)
+        else:
+            giros = sorted(giro_repo.mapa(self.conn).values(),
+                           key=lambda g: g.venda_media_mes, reverse=True)
 
         indicadores = []
         for meta in INDICADORES:
             item = dict(meta)
             item.setdefault("destaque", False)
             chave = meta["chave"]
+            if chave == "venda" and modo_2026 and crit == "valor":
+                item["unidade"] = "R$/mês"
             if chave in ("mais_vendido", "menos_vendido"):
                 giro = (giros[0] if chave == "mais_vendido" else giros[-1]) if giros else None
                 if giro is None:
                     item.update(valor="—", legenda="Sem dados de giro", valor_completo="")
                 else:
                     nome = detalhes.nome_produto(produtos.get(giro.codigo), giro.codigo)
-                    exibido = (nome if len(nome) <= LARGURA_NOME_CARTAO
-                               else nome[: LARGURA_NOME_CARTAO - 1] + "…")
-                    item.update(valor=exibido, valor_completo=nome,
-                                legenda=f"{fmt_num(giro.venda_media_mes, 2)} un./mês")
+                    if modo_2026:
+                        exibido_sku = f"SKU {giro.codigo} • {nome}"
+                        exibido = (exibido_sku if len(exibido_sku) <= LARGURA_NOME_CARTAO
+                                   else exibido_sku[: LARGURA_NOME_CARTAO - 1] + "…")
+                        leg_val = (
+                            f"{fmt_moeda(giro.venda_media_mes)} / mês ({fmt_num(giro.qtd_trimestre / 3.0, 1)} un./mês)"
+                            if crit == "valor"
+                            else f"{fmt_num(giro.venda_media_mes, 2)} un./mês"
+                        )
+                        item.update(
+                            valor=exibido,
+                            valor_completo=f"SKU {giro.codigo} — {nome}",
+                            codigo=giro.codigo,
+                            legenda=leg_val,
+                        )
+                    else:
+                        exibido = (nome if len(nome) <= LARGURA_NOME_CARTAO
+                                   else nome[: LARGURA_NOME_CARTAO - 1] + "…")
+                        item.update(valor=exibido, valor_completo=nome,
+                                    codigo=giro.codigo,
+                                    legenda=f"{fmt_num(giro.venda_media_mes, 2)} un./mês")
             else:
                 item["valor"] = valores[chave]
                 if chave in brutos:
@@ -229,12 +274,22 @@ class Fachada:
             "faixa": self._faixa_atualizacao(ind.total_produtos),
             "indicadores": indicadores,
             "layout": LAYOUT_PAINEL,
-            "abc": self._contagem_abc(),
+            "criterio_abc": crit,
+            "modo_2026": modo_2026,
+            "abc": self._contagem_abc(criterio=crit),
+            "resumo_2026": faturamento_repo.resumo_auditoria(self.conn) if modo_2026 else {"ativo": False},
             "top_vendas": [
-                {"codigo": g.codigo,
-                 "nome": detalhes.nome_produto(produtos.get(g.codigo), g.codigo),
-                 "valor": g.venda_media_mes,
-                 "valor_fmt": fmt_num(g.venda_media_mes, 2)}
+                {
+                    "codigo": g.codigo,
+                    "nome": detalhes.nome_produto(produtos.get(g.codigo), g.codigo),
+                    "valor": g.venda_media_mes,
+                    "valor_fmt": (
+                        fmt_moeda(g.venda_media_mes)
+                        if (modo_2026 and crit == "valor")
+                        else fmt_num(g.venda_media_mes, 2)
+                    ),
+                    "classe": g.classificacao,
+                }
                 for g in giros[:10]
             ],
             "inconsistencias": list(ind.inconsistencias or []),
@@ -263,12 +318,19 @@ class Fachada:
         quando_vintage = fmt_data_hora(vintage) if vintage else None
         if quando_vintage:
             partes.append(f"extrato de {quando_vintage}")
+        if faturamento_repo.tem_demanda_2026(self.conn):
+            partes.append("Demanda 2026 (Ago–Out)")
         faixa.update(quando=quando, detalhe=" • ".join(partes), vazio=False)
         return faixa
 
-    def _contagem_abc(self) -> dict:
+    def _contagem_abc(self, criterio: str | None = None) -> dict:
         contagem = {"A": 0, "B": 0, "C": 0}
-        for _, _, cls in estoque_service.classificacao_abc_por_produto(self.conn).values():
+        if faturamento_repo.tem_demanda_2026(self.conn):
+            for g in estoque_service.listar_curva_abc(self.conn, criterio=criterio, incluir_sem_venda=False):
+                if g.classificacao in contagem:
+                    contagem[g.classificacao] += 1
+            return contagem
+        for _, _, cls in estoque_service.classificacao_abc_por_produto(self.conn, criterio=criterio).values():
             if cls in contagem:
                 contagem[cls] += 1
         return contagem
@@ -277,26 +339,47 @@ class Fachada:
         if chave in self._cache_detalhes:
             return self._cache_detalhes[chave]
         try:
+            crit = estoque_service.obter_criterio_abc(self.conn)
             if self._cache_ind is None:
-                self._cache_ind = estoque_service.indicadores_dashboard(self.conn)
-            res = detalhes.detalhe_indicador(self.conn, chave, ind=self._cache_ind)
+                self._cache_ind = estoque_service.indicadores_dashboard(self.conn, criterio_abc=crit)
+            res = detalhes.detalhe_indicador(self.conn, chave, ind=self._cache_ind, criterio_abc=crit)
             self._cache_detalhes[chave] = res
             return res
         except KeyError as e:
             raise ErroFachada(str(e)) from e
 
-    def categoria_abc(self, classe: str) -> dict:
-        """Somente os nomes dos produtos da categoria ABC (ordenados)."""
+    def categoria_abc(self, classe: str, criterio: str | None = None) -> dict:
+        """Produtos da categoria ABC (ordenados), com código SKU e descrição."""
         classe = str(classe).upper()
+        crit = estoque_service.obter_criterio_abc(self.conn, criterio)
         produtos = detalhes.produtos_por_codigo(self.conn)
         nomes = []
-        for codigo, (_pct, _acc, cls) in estoque_service.classificacao_abc_por_produto(self.conn).items():
-            if cls != classe:
-                continue
-            p = produtos.get(codigo)
-            nomes.append(p.descricao if p and p.descricao else codigo)
+        itens = []
+        if faturamento_repo.tem_demanda_2026(self.conn):
+            for g in estoque_service.listar_curva_abc(self.conn, criterio=crit, incluir_sem_venda=False):
+                if g.classificacao != classe:
+                    continue
+                p = produtos.get(g.codigo)
+                desc = p.descricao if p and p.descricao else g.codigo
+                nomes.append(desc)
+                itens.append({
+                    "codigo": g.codigo,
+                    "descricao": desc,
+                    "status_cadastro": g.status_cadastro,
+                    "venda_media_mes": g.venda_media_mes,
+                    "percentual": g.percentual,
+                    "acumulado": g.acumulado,
+                })
+        else:
+            for codigo, (pct, acc, cls) in estoque_service.classificacao_abc_por_produto(self.conn, criterio=crit).items():
+                if cls != classe:
+                    continue
+                p = produtos.get(codigo)
+                desc = p.descricao if p and p.descricao else codigo
+                nomes.append(desc)
+                itens.append({"codigo": codigo, "descricao": desc, "percentual": pct, "acumulado": acc})
         nomes.sort()
-        return {"classe": classe, "nomes": nomes}
+        return {"classe": classe, "criterio_abc": crit, "nomes": nomes, "itens": itens}
 
     # ------------------------------------------------------------------
     # Produtos
@@ -311,20 +394,23 @@ class Fachada:
                                        ordem=ordem, limite=5000)
         linhas = []
         for p in produtos:
+            est_txt = "Sem saldo" if p.sem_saldo else fmt_num(p.estoque)
+            disp_txt = "Sem saldo" if p.sem_saldo else fmt_num(p.disponivel)
+            tom_est = "aviso" if p.sem_saldo else ("perigo" if p.estoque < 0 else None)
+            tom_disp = "aviso" if p.sem_saldo else ("perigo" if p.disponivel < 0 else None)
             linhas.append([
                 celula(p.codigo),
                 celula(p.descricao),
                 celula(p.unidade),
-                celula(fmt_num(p.estoque), p.estoque),
-                celula(fmt_num(p.reservado), p.reservado),
-                celula(fmt_num(p.disponivel), p.disponivel,
-                       "perigo" if p.disponivel < 0 else None),
+                celula(est_txt, p.estoque, tom_est),
+                celula(fmt_num(p.reservado), p.reservado, "perigo" if p.reservado < 0 else None),
+                celula(disp_txt, p.disponivel, tom_disp),
                 celula(fmt_num(p.faturado), p.faturado),
                 celula(fmt_num(p.dias_estoque, 1), p.dias_estoque),
                 celula(fmt_num(p.carteira, 2), p.carteira),
                 celula(fmt_moeda(p.valor_unitario) if p.valor_unitario is not None else "",
                        p.valor_unitario or 0),
-                celula(p.origem),
+                celula(f"{p.origem} ({p.status_cadastro})" if p.status_cadastro and p.status_cadastro != "ATIVO" else p.origem),
                 celula(", ".join(sorted(p.manual_set)) or "—"),
             ])
         res = {
@@ -366,6 +452,17 @@ class Fachada:
             setattr(novo, campo, None if valor in (None, "") else _numero(valor, None))
 
         original = produto_repo.obter(self.conn, codigo_original) if codigo_original else None
+        if original:
+            novo.status_cadastro = original.status_cadastro
+            novo.fabrica = original.fabrica
+            novo.tipo_produto = original.tipo_produto
+            novo.tercerizado = original.tercerizado
+            novo.pecas_por_unidade = original.pecas_por_unidade
+            novo.pacote = original.pacote
+            novo.peso_unitario = original.peso_unitario
+            novo.palete_cadastro = original.palete_cadastro
+            novo.grupo_produto = original.grupo_produto
+            novo.lead_time_dias = original.lead_time_dias
         if original and original.codigo != novo.codigo:
             # código alterado: renomear (exclui antigo e insere novo)
             produto_repo.excluir(self.conn, original.codigo)
@@ -425,7 +522,8 @@ class Fachada:
             "total_normas": previa.total_normas,
             "total_giros": previa.total_giros,
             "total_carteira": previa.total_carteira,
-            "pode_importar": not previa.problemas and bool(previa.novos or previa.existentes),
+            "total_faturamento": previa.total_faturamento,
+            "pode_importar": previa.valido,
         }
 
     def aplicar_importacao(self, estrategia: str = "preservar_manual") -> dict:
@@ -465,19 +563,29 @@ class Fachada:
     # ------------------------------------------------------------------
     # Reposição
     # ------------------------------------------------------------------
-    def reposicao(self) -> dict:
+    def reposicao(self, criterio_abc: str | None = None) -> dict:
+        if criterio_abc:
+            estoque_service.definir_criterio_abc(self.conn, criterio_abc)
+            self._invalidar_cache()
         if self._cache_reposicao is not None:
             return self._cache_reposicao
-        todas = estoque_service.calcular_reposicao(self.conn)
+        crit = estoque_service.obter_criterio_abc(self.conn)
+        modo_2026 = faturamento_repo.tem_demanda_2026(self.conn)
+        todas = estoque_service.calcular_reposicao(self.conn, criterio_abc=crit)
         linhas = [l for l in todas if not l.fora_das_contas]
         fora = len(todas) - len(linhas)
         dados = []
+        detalhes_2026 = {}
         for l in linhas:
             tom_sug = None
             if l.sugestao_pallet > 0 or l.deficit_pallet > 0:
                 tom_sug = "aviso"
             if l.alertas:
                 tom_sug = "perigo"
+            est_txt = "Sem saldo" if l.sem_saldo else fmt_num(l.estoque)
+            disp_txt = "Sem saldo" if l.sem_saldo else fmt_num(l.estoque_virtual)
+            tom_est = "aviso" if l.sem_saldo else ("perigo" if l.estoque < 0 else None)
+            tom_disp = "aviso" if l.sem_saldo else ("perigo" if l.estoque_virtual < 0 else None)
             dados.append([
                 celula(l.codigo),
                 celula(l.descricao),
@@ -488,9 +596,8 @@ class Fachada:
                 celula(fmt_num(l.capacidade), l.capacidade),
                 celula(fmt_num(l.norma_palete), l.norma_palete),
                 celula(fmt_num(l.norma_transferencia), l.norma_transferencia),
-                celula(fmt_num(l.estoque), l.estoque),
-                celula(fmt_num(l.estoque_virtual), l.estoque_virtual,
-                       "perigo" if l.estoque_virtual < 0 else None),
+                celula(est_txt, l.estoque, tom_est),
+                celula(disp_txt, l.estoque_virtual, tom_disp),
                 celula(fmt_num(l.estoque_seguranca, 2), l.estoque_seguranca),
                 celula(fmt_num(l.deficit_pallet, 3), l.deficit_pallet),
                 celula(fmt_num(l.sugestao_pallet, 2), l.sugestao_pallet, tom_sug),
@@ -502,6 +609,30 @@ class Fachada:
                 celula("; ".join(l.alertas) if l.alertas else "",
                        None, "perigo" if l.alertas else None),
             ])
+            detalhes_2026[l.codigo] = {
+                "codigo": l.codigo,
+                "descricao": l.descricao,
+                "status_cadastro": l.status_cadastro,
+                "estado_estoque": l.estado_estoque,
+                "sem_saldo": l.sem_saldo,
+                "demanda_media_diaria": round(l.demanda_media_diaria, 4),
+                "desvio_padrao_diario": round(l.desvio_padrao_diario, 4),
+                "dias_com_venda": l.dias_com_venda,
+                "dias_sem_venda": l.dias_sem_venda,
+                "demanda_intermitente": l.demanda_intermitente,
+                "lead_time_dias": l.lead_time_dias,
+                "estoque_seguranca": round(l.estoque_seguranca, 2),
+                "ponto_ressuprimento": round(l.ponto_ressuprimento, 2),
+                "estoque_alvo": round(l.estoque_alvo, 2),
+                "posicao_estoque": round(l.posicao_estoque, 2),
+                "necessidade_reposicao_volumes": round(l.necessidade_reposicao_volumes, 2),
+                "classe_abc_volume": l.classe_abc_volume,
+                "classe_abc_valor": l.classe_abc_valor,
+                "qtd_vendida_trimestre": round(l.qtd_vendida_trimestre, 2),
+                "valor_vendido_trimestre": round(l.valor_vendido_trimestre, 2),
+                "elegivel_transferencia": l.elegivel_transferencia,
+                "motivo_bloqueio_transferencia": l.motivo_bloqueio_transferencia,
+            }
         hist = []
         for h in historico_repo.listar_reposicoes(self.conn, limite=100):
             hist.append([
@@ -524,6 +655,9 @@ class Fachada:
                                  "Cubagem (m³)", "Valor", "Usuário"], hist),
             "total": len(linhas),
             "fora_das_contas": fora,
+            "criterio_abc": crit,
+            "modo_2026": modo_2026,
+            "detalhes_2026": detalhes_2026,
         }
         return self._cache_reposicao
 
@@ -621,11 +755,58 @@ class Fachada:
     # ------------------------------------------------------------------
     # Giro / ABC
     # ------------------------------------------------------------------
-    def giro(self) -> dict:
+    def giro(self, criterio_abc: str | None = None) -> dict:
+        if criterio_abc:
+            estoque_service.definir_criterio_abc(self.conn, criterio_abc)
+            self._invalidar_cache()
         if self._cache_giro is not None:
             return self._cache_giro
-        abc = estoque_service.classificacao_abc_por_produto(self.conn)
+        crit = estoque_service.obter_criterio_abc(self.conn)
+        modo_2026 = faturamento_repo.tem_demanda_2026(self.conn)
         produtos = detalhes.produtos_por_codigo(self.conn)
+
+        if modo_2026:
+            giros = estoque_service.listar_curva_abc(self.conn, criterio=crit, incluir_sem_venda=False)
+            linhas = []
+            for g in giros:
+                p = produtos.get(g.codigo)
+                cls = g.classificacao
+                linhas.append([
+                    celula(str(g.ranking), g.ranking),
+                    celula(g.codigo),
+                    celula(p.descricao if p else ""),
+                    celula(g.status_cadastro, None, "aviso" if g.status_cadastro != "ATIVO" else None),
+                    celula(fmt_num(g.qtd_trimestre, 2), g.qtd_trimestre),
+                    celula(fmt_moeda(g.valor_trimestre), g.valor_trimestre),
+                    celula(fmt_num(g.demanda_media_diaria, 2), g.demanda_media_diaria),
+                    celula(fmt_num(g.desvio_padrao_diario, 2), g.desvio_padrao_diario),
+                    celula(
+                        f"{g.dias_sem_venda}/92" + (" (Interm.)" if g.demanda_intermitente else ""),
+                        g.dias_sem_venda,
+                        "aviso" if g.demanda_intermitente else None,
+                    ),
+                    celula(fmt_pct(g.percentual), g.percentual),
+                    celula(fmt_pct(g.acumulado), g.acumulado),
+                    celula(cls, None, {"A": "ok", "B": "aviso", "C": "perigo"}.get(cls)),
+                    celula(f"Vol:{g.classe_abc_volume} | Val:{g.classe_abc_valor}"),
+                ])
+            self._cache_giro = {
+                **tabela(
+                    [
+                        "Rank", "Código", "Descrição", "Status", "Volume Trim. (un)",
+                        "Valor Trim. (R$)", "Demanda/dia", "Desvio (σ)", "Dias s/ venda",
+                        "%", "Acumulado", f"Classe ({crit.capitalize()})", "Vol vs Val",
+                    ],
+                    linhas,
+                ),
+                "abc": self._contagem_abc(criterio=crit),
+                "criterio_abc": crit,
+                "modo_2026": True,
+                "resumo_2026": faturamento_repo.resumo_auditoria(self.conn),
+            }
+            return self._cache_giro
+
+        abc = estoque_service.classificacao_abc_por_produto(self.conn)
         giros = sorted(giro_repo.mapa(self.conn).values(),
                        key=lambda g: g.venda_media_mes, reverse=True)
         linhas = []
@@ -645,6 +826,8 @@ class Fachada:
             **tabela(["Código", "Descrição", "Dias estoque (Giro)", "Venda média/mês",
                       "%", "Acumulado", "Classe ABC"], linhas),
             "abc": self._contagem_abc(),
+            "criterio_abc": crit,
+            "modo_2026": False,
         }
         return self._cache_giro
 
@@ -745,4 +928,3 @@ class Fachada:
             return self.atualizador.preparar_instalacao(self.conn)
         except ErroAtualizacao as e:
             raise ErroFachada(str(e)) from e
-

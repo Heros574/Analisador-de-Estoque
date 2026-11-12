@@ -79,8 +79,26 @@ O sistema representa **duas noções de capacidade** que não devem ser confundi
   - Produtos só presentes em abas auxiliares (com descrição) são criados como cadastro mínimo para não descartar posições/giro/normas/carteira.
 - Estratégias: `preservar_manual` (padrão), `atualizar`, `manter`. Campos marcados manualmente em `produtos.manual_fields` são preservados na primeira estratégia.
 - **Estoque vazio ≠ estoque zero**: a célula de estoque vazia na origem marca `produtos.sem_saldo = 1` (`importers/numeros.celula_vazia` distingue vazio de 0 explícito). A prévia avisa quantos produtos vieram sem saldo e quantos deles ficarão fora das contas. Estoque informado à mão (campo manual) remove a marca.
-- Banco: `user_version=4`. Migrações: `estoque_seguranca_manual` em `posicoes` (v2), `sem_saldo` em `produtos` (v3) e `data_emissao` em `historico_importacoes` (v4).
+- Banco: `user_version=5`. Migrações: `estoque_seguranca_manual` em `posicoes` (v2), `sem_saldo` em `produtos` (v3), `data_emissao` em `historico_importacoes` (v4) e colunas cadastrais 2026 (`status_cadastro`, `fabrica`, `tipo_produto`, `tercerizado`, `pecas_por_unidade`, `pacote`, `peso_unitario`, `palete_cadastro`, `grupo_produto`, `lead_time_dias`) + tabelas `faturamento_registros` e `demanda_2026` (v5).
 - Padrão oficial documentado em `docs/padrao_insercao_importacao_dados.pdf` (gerado por `scripts/gerar_padrao_dados.py`).
+
+## 4c) Regras Operacionais 2026 (Demanda Oficial, Curva ABC Dupla, Estoque de Segurança e ROP)
+- **Uso exclusivo dos dados de 2026**: quando o banco contém a demanda de 2026 (`demanda_2026`), todos os cálculos operacionais de demanda, ABC, estoque de segurança, ponto de ressuprimento (`ROP`) e recomendação de transferência utilizam **exclusivamente** o faturamento de 2026 (`Faturamento 2026.xlsx`) e o cadastro atual (`Cadastro Produtos.xlsx`). Os 286 registros antigos da tabela `giro` são preservados para auditoria histórica, mas totalmente isolados das análises operacionais atuais.
+- **Deduplicação e Triangulares**: `importers/faturamento_reader.py` preserva todas as `32.031` linhas na tabela `faturamento_registros` para rastreabilidade, marcando `duplicado = 1` nas `85` duplicidades exatas e `triangular = 1` nas operações com `Triangular == "Triangular"` (`607` linhas / `61.303` volumes no trimestre). Ambas são excluídas dos cálculos operacionais.
+- **Janela Estatística**: últimos três meses completos (`01/08/2026` a `31/10/2026`, $D = 92$ dias corridos: `91.487` volumes e `R$ 12.947.557,41` em `160` SKUs com venda, sendo `154` com `STATUS == 'ATIVO'`).
+- **Curva ABC Dupla (Volume e Valor)**:
+  - Calculada independentemente para **Volume** (padrão operacional para transferência) e **Valor** (`R$`), com limites aprovados: **Classe A $\le 80\%$**, **Classe B $\le 95\%$**, **Classe C $> 95\%$**.
+  - Seletor dinâmico entre Volume (`A=44, B=36, C=80`) e Valor (`A=43, B=33, C=84`, conferido com `Curva A.B.C.xlsx`) na interface e na `Fachada`, sem alterar indicadores físicos de paletes/ocupação.
+- **Fórmulas Estatísticas (`domain/rules.py`)**:
+  - Demanda média diária: $\bar{d} = \frac{\sum Q_t}{92}$.
+  - Desvio padrão diário $\sigma$: calculado sobre os 92 dias do período, incluindo explicitamente os dias sem venda (`0.0`).
+  - Intermitência: identifica `dias_sem_venda = 92 - dias_com_venda`, $ADI = 92 / \text{dias\_com\_venda}$ e alerta quando $ADI > 1{,}32$ ou $\ge 80\%$ dos dias sem venda.
+  - Lead time operacional confirmado: $L = 3$ dias (`config.LEAD_TIME_DIAS`, com suporte a override por SKU em `produtos.lead_time_dias`).
+  - Nível de serviço de $95\%$ ($z = 1{,}645$): Estoque de segurança $ES = z \times \sigma \times \sqrt{L}$ e Ponto de ressuprimento $ROP = \bar{d} \times L + ES$.
+  - Estoque-alvo $S = \bar{d} \times (L + R) + ES$ ($R = 7$ dias) e necessidade líquida $Q = \max(0, S - IP)$ quando $IP \le ROP$.
+- **Distinção de Saldo e Elegibilidade de Transferência**:
+  - `estado_estoque_produto`: distingue `"zero"` (zero explícito, ativo, participa de ruptura/ROP/transferência), `"sem_saldo"` (dado ausente na origem, bloqueia transferência baseada em saldo presumido), `"negativo"` (estoque físico, disponível ou reserva negativa, gera alerta de investigação) e `"normal"`.
+  - Produtos `INATIVO` e `RACIONALIZAÇÃO` permanecem no histórico/ABC, mas não geram novas transferências; produtos `EXPORTAÇÃO` ficam separados do estoque doméstico; produtos ativos sem posição em `posicoes` permanecem visíveis com alerta `"Sem localização"` e recomendação de transferência bloqueada até o cadastramento da posição.
 
 ## 4b) Importação do estoque virtual Sankhya
 - Detecção em `import_service.analisar`: a planilha padrão tem prioridade
