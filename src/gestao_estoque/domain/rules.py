@@ -279,15 +279,20 @@ def demanda_media_diaria(
 def desvio_padrao_diario(
     vendas_por_dia: Sequence[float] | Mapping[str, float],
     dias_considerados: int = config.DIAS_TRIMESTRE_2026,
-    populacional: bool = True,
-) -> float:
-    """Desvio padrão diário (§6) no período válido (01/08/2026 a 31/10/2026, D=92).
+    populacional: bool = False,
+) -> float | None:
+    """Desvio padrão diário no período válido (01/08/2026 a 31/10/2026, D=92).
 
-    Inclui explicitamente os dias sem venda (com valor ``0.0``) até completar
-    ``dias_considerados``. Não arredonda internamente.
+    Regra aprovada em 14/11/2026: desvio padrão **amostral** (``n-1`` no
+    denominador), calculado sobre os ``dias_considerados`` dias da janela, com
+    os dias sem venda valendo ``0.0`` (não são descartados).
+
+    Com menos de duas observações o desvio é **indefinido** e a função retorna
+    ``None`` — não devolve zero silencioso. ``populacional=True`` existe apenas
+    para conferir comparações legadas com a planilha.
     """
-    if dias_considerados <= 0:
-        return 0.0
+    if dias_considerados < 2:
+        return None
     if isinstance(vendas_por_dia, Mapping):
         valores = [_n(v) for v in vendas_por_dia.values()]
     else:
@@ -300,7 +305,7 @@ def desvio_padrao_diario(
 
     media = sum(valores) / float(dias_considerados)
     soma_quad = sum((v - media) ** 2 for v in valores)
-    divisor = float(dias_considerados) if populacional or dias_considerados <= 1 else float(dias_considerados - 1)
+    divisor = float(dias_considerados) if populacional else float(dias_considerados - 1)
     return math.sqrt(soma_quad / divisor)
 
 

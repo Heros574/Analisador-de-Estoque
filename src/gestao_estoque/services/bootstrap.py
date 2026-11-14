@@ -36,10 +36,23 @@ _CANDIDATOS_EMBUTIDOS = (
     [str(_dir_recursos() / "data" / "samples" / config.EXCEL_PADRAO_NOMES[0])]
     if _dir_recursos() else []
 )
+
+
+def _candidatos_amostras() -> list[str]:
+    """Caminhos no layout atual (subpastas) e no antigo (plano)."""
+    caminhos: list[str] = []
+    for nome in config.EXCEL_PADRAO_NOMES:
+        encontrado = config.localizar_amostra(nome)
+        if encontrado is not None:
+            caminhos.append(str(encontrado))
+        caminhos.append(str(_dir_samples() / nome))
+    return caminhos
+
+
 CANDIDATOS = (
     [os.environ.get("ESTOQUE_EXCEL_INICIAL", "")] +
     _CANDIDATOS_EMBUTIDOS +
-    [str(_dir_samples() / n) for n in config.EXCEL_PADRAO_NOMES] +
+    _candidatos_amostras() +
     [str(Path.home() / "Desktop" / n) for n in config.EXCEL_PADRAO_NOMES]
 )
 
@@ -55,6 +68,9 @@ def localizar_base_2026(nome_arquivo: str) -> Optional[str]:
     candidatos = []
     if _dir_recursos():
         candidatos.append(str(_dir_recursos() / "data" / "samples" / nome_arquivo))
+    encontrado = config.localizar_amostra(nome_arquivo)
+    if encontrado is not None:
+        candidatos.append(str(encontrado))
     candidatos.append(str(_dir_samples() / nome_arquivo))
     candidatos.append(str(Path.home() / "Downloads" / "BASES_VAN_MG" / nome_arquivo))
     for c in candidatos:

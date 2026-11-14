@@ -24,7 +24,13 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 RAIZ = Path(__file__).resolve().parents[2]
-BASE_PADRAO = RAIZ / "data" / "samples" / "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Original.xlsm"
+sys.path.insert(0, str(RAIZ / "src"))
+from gestao_estoque import config  # noqa: E402
+
+BASE_PADRAO = (
+    config.localizar_amostra(config.EXCEL_PADRAO_NOMES[0])
+    or RAIZ / "data" / "samples" / config.EXCEL_PADRAO_NOMES[0]
+)
 ENDERECO_PADRAO = RAIZ / "Testes_PLanilhas" / "ENDEREÇAMENTO PICKING.xlsx"
 SAIDA_PADRAO = RAIZ / "data" / "samples" / "PLANILHA ATUALIZADA - COM ENDERECAMENTO.xlsm"
 

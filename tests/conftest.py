@@ -24,7 +24,9 @@ from gestao_estoque.services import bootstrap, import_service  # noqa: E402
 
 DADOS = RAIZ / "tests" / "fixtures"
 # Fonte única de verdade do nome do golden (src/gestao_estoque/config.py).
-EXCEL = RAIZ / "data" / "samples" / config.EXCEL_PADRAO_NOMES[0]
+# O resolvedor aceita tanto o layout plano quanto o layout em subpastas.
+_EXCEL = config.localizar_amostra(config.EXCEL_PADRAO_NOMES[0])
+EXCEL = _EXCEL if _EXCEL is not None else RAIZ / "data" / "samples" / config.EXCEL_PADRAO_NOMES[0]
 
 
 def ler_golden(nome: str) -> list[list[str]]:

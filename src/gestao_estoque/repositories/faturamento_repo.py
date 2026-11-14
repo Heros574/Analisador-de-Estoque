@@ -188,11 +188,17 @@ def reconstruir_demanda_2026(conn: sqlite3.Connection) -> list[DemandaProduto202
         dias_c_venda = sum(1 for v in mapa_dias.values() if v > 0)
 
         media_dia = rules.demanda_media_diaria(qtd_trim, dias_considerados=dias_trim)
+        # Desvio padrão amostral (n-1) sobre os dias da janela, dias sem
+        # venda valendo 0.0 (decisão de 14/11/2026). Janela com menos de dois
+        # dias não tem desvio definido; o modelo persistido é REAL, então o
+        # valor indefinido fica explicitamente em 0.0.
         sigma_dia = rules.desvio_padrao_diario(
             list(mapa_dias.values()),
             dias_considerados=dias_trim,
-            populacional=True,
+            populacional=False,
         )
+        if sigma_dia is None:
+            sigma_dia = 0.0
         dias_s_venda, adi, cv_dia, eh_intermitente = rules.indicadores_intermitencia(
             dias_com_venda=dias_c_venda,
             dias_considerados=dias_trim,

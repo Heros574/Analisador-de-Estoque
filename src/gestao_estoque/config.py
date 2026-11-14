@@ -61,6 +61,38 @@ FATURAMENTO_2026_NOME = "Faturamento 2026.xlsx"
 CADASTRO_PRODUTOS_2026_NOME = "Cadastro Produtos.xlsx"
 CURVA_ABC_2026_NOME = "Curva A.B.C.xlsx"
 
+# ---------------------------------------------------------------------------
+# Localização das planilhas de amostra (``data/samples``)
+# ---------------------------------------------------------------------------
+# As planilhas foram reorganizadas em subpastas (13/11/2026). O resolvedor
+# procura o arquivo pelo nome na raiz e, se preciso, em qualquer subpasta, de
+# modo que app, scripts e suíte não dependam do layout físico do diretório.
+_MEIPASS = getattr(sys, "_MEIPASS", None)
+SAMPLES_DIR: Path = (
+    Path(_MEIPASS) / "data" / "samples"
+    if _MEIPASS
+    else Path(__file__).resolve().parents[2] / "data" / "samples"
+)
+
+
+def localizar_amostra(nome: str) -> Path | None:
+    """Retorna o caminho de uma planilha de amostra, ou ``None`` se ausente.
+
+    Aceita tanto o layout plano antigo (``data/samples/<nome>``) quanto o
+    layout em subpastas (``data/samples/<pasta>/<nome>``).
+    """
+    if not nome:
+        return None
+    direto = SAMPLES_DIR / nome
+    if direto.is_file():
+        return direto
+    if not SAMPLES_DIR.is_dir():
+        return None
+    for caminho in sorted(SAMPLES_DIR.rglob(nome)):
+        if caminho.is_file():
+            return caminho
+    return None
+
 # Abas esperadas na planilha de importação.
 ABAS_ESPERADAS = {
     "entrada": ["Entrada de Produtos"],

@@ -21,8 +21,7 @@ GOLDEN_ESPERADO = "PLANILHA ATUALIZADA - COM ENTRADA DE PRODUTOS MANUAL _Origina
 
 def test_nome_do_golden_unico_e_existente():
     assert config.EXCEL_PADRAO_NOMES == [GOLDEN_ESPERADO]
-    amostras = Path(__file__).resolve().parents[1] / "data" / "samples"
-    assert (amostras / GOLDEN_ESPERADO).exists()
+    assert config.localizar_amostra(GOLDEN_ESPERADO) is not None
 
 
 def test_bootstrap_localiza_o_golden_atual():

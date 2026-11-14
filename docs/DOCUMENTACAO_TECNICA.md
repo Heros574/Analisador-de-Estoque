@@ -20,7 +20,8 @@ src/gestao_estoque/
 tests/             # testes automatizados + golden fixtures (tests/fixtures)
 scripts/diagnostics/  # utilitários de diagnóstico da planilha + dumps de referência
 scripts/gerar_padrao_dados.py  # gera o PDF normativo de inserção/importação
-data/samples/      # planilha original (golden) + cópia com endereçamento (bootstrap)
+data/samples/      # planilha original (golden) + bases 2026; aceita layout plano ou em subpastas
+                   # (config.localizar_amostra resolve pelo nome do arquivo)
 docs/              # manual do usuário + documentação técnica + PDF do padrão de dados
 INICIAR_WINDOWS.bat
 estoque.spec      # PyInstaller
@@ -83,6 +84,17 @@ O sistema representa **duas noções de capacidade** que não devem ser confundi
 - Padrão oficial documentado em `docs/padrao_insercao_importacao_dados.pdf` (gerado por `scripts/gerar_padrao_dados.py`).
 
 ## 4c) Regras Operacionais 2026 (Demanda Oficial, Curva ABC Dupla, Estoque de Segurança e ROP)
+
+> **Decisões aprovadas em 14/11/2026.** Situação por decisão:
+> **D1 implementada** — desvio padrão **amostral (n−1)** sobre os 92 dias, dia
+> sem venda = `0.0`, e `None` (indefinido) quando há menos de 2 observações.
+> **D2, D4 e D5 já estavam satisfeitas** pelo código — R = 7 dias, `IP = físico −
+> reservado + trânsito` e `ceil` apenas na recomendação final.
+> **D3 e D6 pendentes** — carteira confirmada = `estoque_atual.reservado` e
+> auditoria em três categorias (importações permanentes; alterações 24 meses;
+> logs técnicos 90 dias) entram junto com a migração.
+> Plano, impactos e pendências: `docs/MIGRACAO_SUPABASE.md` §5–§6.
+
 - **Uso exclusivo dos dados de 2026**: quando o banco contém a demanda de 2026 (`demanda_2026`), todos os cálculos operacionais de demanda, ABC, estoque de segurança, ponto de ressuprimento (`ROP`) e recomendação de transferência utilizam **exclusivamente** o faturamento de 2026 (`Faturamento 2026.xlsx`) e o cadastro atual (`Cadastro Produtos.xlsx`). Os 286 registros antigos da tabela `giro` são preservados para auditoria histórica, mas totalmente isolados das análises operacionais atuais.
 - **Deduplicação e Triangulares**: `importers/faturamento_reader.py` preserva todas as `32.031` linhas na tabela `faturamento_registros` para rastreabilidade, marcando `duplicado = 1` nas `85` duplicidades exatas e `triangular = 1` nas operações com `Triangular == "Triangular"` (`607` linhas / `61.303` volumes no trimestre). Ambas são excluídas dos cálculos operacionais.
 - **Janela Estatística**: últimos três meses completos (`01/08/2026` a `31/10/2026`, $D = 92$ dias corridos: `91.487` volumes e `R$ 12.947.557,41` em `160` SKUs com venda, sendo `154` com `STATUS == 'ATIVO'`).
@@ -91,7 +103,7 @@ O sistema representa **duas noções de capacidade** que não devem ser confundi
   - Seletor dinâmico entre Volume (`A=44, B=36, C=80`) e Valor (`A=43, B=33, C=84`, conferido com `Curva A.B.C.xlsx`) na interface e na `Fachada`, sem alterar indicadores físicos de paletes/ocupação.
 - **Fórmulas Estatísticas (`domain/rules.py`)**:
   - Demanda média diária: $\bar{d} = \frac{\sum Q_t}{92}$.
-  - Desvio padrão diário $\sigma$: calculado sobre os 92 dias do período, incluindo explicitamente os dias sem venda (`0.0`).
+  - Desvio padrão diário $\sigma$: **amostral** ($n-1$), calculado sobre os 92 dias do período, incluindo explicitamente os dias sem venda (`0.0`); com menos de 2 observações o desvio é indefinido (`None`).
   - Intermitência: identifica `dias_sem_venda = 92 - dias_com_venda`, $ADI = 92 / \text{dias\_com\_venda}$ e alerta quando $ADI > 1{,}32$ ou $\ge 80\%$ dos dias sem venda.
   - Lead time operacional confirmado: $L = 3$ dias (`config.LEAD_TIME_DIAS`, com suporte a override por SKU em `produtos.lead_time_dias`).
   - Nível de serviço de $95\%$ ($z = 1{,}645$): Estoque de segurança $ES = z \times \sigma \times \sqrt{L}$ e Ponto de ressuprimento $ROP = \bar{d} \times L + ES$.
@@ -139,6 +151,10 @@ O sistema representa **duas noções de capacidade** que não devem ser confundi
 - Testes em `tests/test_sankhya.py` (xls BIFF + xlsx + csv + rejeição de arquivo fora do padrão + dimensão quebrada + vintage).
 
 ## 5) Persistência
+> **Em migração:** o Supabase passa a ser a fonte operacional única e o SQLite
+> será removido ao final (decisão aprovada em 14/11/2026). Até a Fase 6, o
+> SQLite continua sendo a fonte real. Ver `docs/MIGRACAO_SUPABASE.md`.
+
 Diretório persistente: `%LOCALAPPDATA%\EstoqueDesktop\` (Windows). Sobrescrito por `ESTOQUE_DATA_DIR` e `ESTOQUE_DB_PATH` (testes).
 Tabelas: `config`, `produtos`, `posicoes`, `normas`, `giro`, `carteira`, `historico_importacoes`, `historico_reposicoes`, `log_operacoes`. FKs com `ON DELETE CASCADE`. WAL + `synchronous=NORMAL`.
 `produtos.sem_saldo` (0/1) registra que o produto veio da origem sem saldo no galpão (célula de estoque vazia).
@@ -165,8 +181,12 @@ Testes localizados em `tests/` com fixtures isoladas (banco temporário). Golden
 - `test_leitura.py`: normalização numérica/texto, sentinelas de erro do Excel, duplicados (primeira ocorrência), linha sem descrição (inválida) e recuperação de descrição em abas auxiliares
 - `test_export.py`: exportação xlsx/csv + backup
 - `test_dashboard.py`: UI offscreen (`QT_QPA_PLATFORM=offscreen`) — o painel expõe exatamente os doze indicadores na ordem definida e todos são clicáveis (os 10 numéricos com unidade; os 2 de destaque com legenda); o layout mantém os 2 destaques no topo (50% cada) e os outros 10 em três fileiras (4 + 3 + 3, larguras iguais dentro de cada fileira); o total de produtos ativos aparece na faixa de última atualização (o detalhamento interno de produtos continua consistente); cada detalhe é consistente com o valor do painel (excedente, disponibilidade negativa, itens com déficit e compra recomendada); o tooltip do top 10 traz o nome completo e a quantidade; o clique no ABC abre o modal com apenas os nomes da categoria (e trata categoria vazia); o painel funciona sem dados
+- `test_supabase_cliente.py`: cliente PostgREST (filtros `eq`/`is.null`/`gte`/`in`, paginação, `Content-Range`, tradução de 401/403/409, RPC) e autenticação (login, refresh automático, logout, uso do mesmo JWT no cliente) — tudo com transporte falso
+- `test_supabase_estoque.py`: posição sempre recalculada (`físico − reservado + trânsito`), coluna `disponivel` ignorada, `estoque` nulo → `sem_saldo` (não zero), reserva negativa → 0 + inconsistência (R10), numéricos em texto, filtro por empresa e detecção de SKU duplicado entre empresas
+- `test_supabase_cadastro.py`: cadastro + dimensões (`empresa`, `grupo_produto`), cruzamento por SKU com o estoque, `disponivel` recebendo a posição calculada, produto sem linha de estoque → `sem_saldo`, nulos do cadastro, `terceirizado` booleano → `"SIM"`, filtros/ordem de `listar`
+- `test_supabase_faturamento.py`: intervalo fechado via `and=(...)`, filtro `triangular=eq.false`, descarte defensivo de triangular/fora do intervalo, paginação por `id`, datas do `config`, agrupamentos por SKU e por dia
 
-Execução (a partir da raiz do repo): `$env:PYTHONUTF8=1; python -m pytest tests -q` → **94 passed** (suíte toda verde).
+Execução (a partir da raiz do repo): `$env:PYTHONUTF8=1; python -m pytest tests -q` → **149 passed, 1 skipped** (suíte toda verde; o skip é o teste xls/BIFF que depende do `xlwt` opcional). Os 45 testes novos cobrem cliente Supabase, autenticação e os repositórios de leitura (estoque, cadastro e faturamento), tudo com transporte falso e sem rede.
 
 ## 8) UI (PySide6)
 Tema centralizado (`ui/tema.py`) com paleta sóbria. Componentes reutilizáveis (`ui/widgets.py`): cartões, indicadores, tabelas ordenáveis com `Qt.UserRole` para valores numéricos. Contexto compartilhado (`ui/contexto.py`). Páginas: Dashboard, Produtos, Importação, Reposição, Normas, Posições/Capacidade, Giro/ABC, Relatórios/Backup. MainWindow com **sidebar retrátil** (botão ☰ anima `maximumWidth` via `QPropertyAnimation`) + topo + stacked pages. Matplotlib embutido para gráficos ABC e top 10.
