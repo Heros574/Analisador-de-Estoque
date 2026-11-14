@@ -1,7 +1,7 @@
 # Migração para Supabase — plano, modelo de dados e decisões
 
 - **Projeto**: `amhqvmnqtdcdrxgcijzt` (`https://amhqvmnqtdcdrxgcijzt.supabase.co`)
-- **Status**: Fase 1 concluída — Fase 2 bloqueada por R4/R5
+- **Status em 14/11/2026**: Fases 0 e 1 concluídas; Fase 2 parcialmente implementada; Fase 3 parcialmente implementada (RLS/leitura autenticada e bloqueio de escrita direta aplicados); integração com a `Fachada`, RPCs de escrita, regras finais e paridade ainda pendentes.
 - **Última atualização**: 14/11/2026
 
 Este documento é a fonte de verdade do plano de migração. Ele **não** descreve
@@ -60,8 +60,7 @@ Verificado em 14/11/2026 contra o projeto real:
 Consequências diretas:
 
 1. O app **só funciona autenticado** — o que confirma a decisão de login.
-2. **Hoje nem um usuário logado conseguiria ler nada**: faltam `GRANT` e
-   políticas. É a primeira entrega da Fase 3 (ver R4/R5).
+2. **Após a execução de `01_seguranca.sql`, usuários autenticados conseguem ler** as 13 tabelas; `anon` continua sem leitura e a escrita direta segue bloqueada. Isso foi conferido em 14/11/2026. A integração do login no fluxo de inicialização e as RPCs de escrita continuam pendentes.
 3. O `service_role` permanece fora do produto: escritas administrativas
    (importação em lote, recálculo, manutenção) vão para RPC `security definer`
    com verificação de papel.
@@ -139,7 +138,7 @@ ocorre na Fase 4, com teste em `tests/` para cada uma.
 | # | Regra | Definição final | Situação |
 |---|---|---|---|
 | D1 | Desvio padrão | **Amostral** (denominador `n−1`), sobre os **92 dias** da janela; dia sem venda vale `0.0`; com `n < 2`, σ é **indefinido** (`None`, nunca `0` silencioso) | **implementada** — `rules.desvio_padrao_diario` + testes |
-| D2 | Horizonte R | **7 dias** — o período é o dia; `d̄`, σ e `R` na mesma unidade | **já satisfeita** (`PERIODO_REVISAO_DIAS = 7.0`) |
+| D2 | Horizonte R | **7 períodos de venda** — não fixar a unidade como dias sem refletir a definição aprovada; demanda média, desvio e `R` devem usar a mesma unidade | **decisão aprovada; código ainda precisa ser alinhado** |
 | D3 | Carteira | **`estoque_atual.reservado`** representa os pedidos confirmados; **não existe** tabela de carteira separada | pendente (entra na migração) |
 | D4 | Posição | **`IP = físico − reservado + trânsito`**, com as três parcelas em colunas distintas | **já satisfeita** (`rules.posicao_estoque_operacional`) |
 | D5 | Arredondamento | `ceil` **somente** na quantidade final recomendada; múltiplo de compra = **1** | **já satisfeita** (`rules.converter_sugestao_transferencia` + teste) |
@@ -155,7 +154,7 @@ Notas de implementação:
 
 - D1 — a guarda `n < 2 ⇒ σ indefinido` continua existindo para janelas curtas
   (ex.: primeiro mês de operação), mesmo que hoje `n` seja sempre 92.
-- D2 — validar em código que a janela cobre `R` períodos (92 ≥ 7, ok).
+- D2 — `R` representa 7 períodos de venda. O código ainda usa `PERIODO_REVISAO_DIAS = 7.0`; essa implementação não deve ser considerada conforme até ser adaptada e testada com a unidade de período aprovada. Não converter silenciosamente períodos de venda em dias.
 - D3 — pedido faturado não pode permanecer em `reservado` (ver R2), senão a
   necessidade é descontada duas vezes.
 - D4 — o banco **tem** `estoque_atual.disponivel`, mas ele é ignorado no
@@ -175,6 +174,8 @@ Notas de implementação:
 - **R2 — faturamento sai do `reservado` imediatamente.** Se ficasse, a
   necessidade seria descontada duas vezes.
 - **R3 — snapshot do schema.** Executado em 14/11/2026; resultados em §4 e §7.
+
+- **Estado das decisões de reposição:** as decisões aprovadas pelo usuário incluem desvio padrão amostral, `R = 7` períodos de venda (não 7 dias), pedidos confirmados na reserva, parcelas física/reservada/trânsito separadas, arredondamento para cima apenas na quantidade final e trilha de auditoria. O detalhe de D2 exige alinhamento no código; não tratar a implementação atual em dias como validada.
 
 ### Fechadas em 14/11/2026
 
@@ -256,10 +257,7 @@ Levantadas do snapshot, não são hipóteses.
    (`usar_personalizada = 1`). Além disso, `norma_palete` (unidades/palete) não
    é a mesma coisa que a *norma de transferência* sobrescrita que o app usa.
    Ver R13.
-6. **RLS sem política.** As 13 tabelas têm RLS **ligado** e `policies = []`;
-   grants existem **apenas** para `service_role`. **Resolvido por
-   `supabase/migracoes/01_seguranca.sql`** (R4/R5): leitura liberada,
-   escrita continua restrita a RPC.
+6. **RLS e grants (estado antes/depois).** Antes de `01_seguranca.sql`, as 13 tabelas estavam sem policies e grants para `authenticated`. O script foi executado em 14/11/2026: há 13 policies de `SELECT` para `authenticated`, `anon` não lê e escrita direta continua bloqueada. A descrição anterior de `policies = []` é apenas o snapshot pré-migração, não o estado atual.
 7. **Janela das views é móvel.** `vw_curva_abc` usa
    `date_trunc('month', CURRENT_DATE) - 3 months`; em novembro/2026 dá
    01/08–31/10, mas em dezembro passa a 01/09–30/11. A view de auditoria não
@@ -285,15 +283,15 @@ Levantadas do snapshot, não são hipóteses.
 
 | Fase | Entrega | Critério de conclusão |
 |---|---|---|
-| 0 | Saneamento de amostras e baseline | suíte verde (104 passed, 1 skipped) — **concluída** |
-| 1 | Snapshot do schema + matriz coluna a coluna | **concluída** em 14/11/2026 (§4, §7) — pendências R4–R8 |
-| 2 | Cliente Supabase, repositórios, UoW, injeção na Fachada | leitura de produtos/faturamento/estoque funcionando autenticado |
-| 3 | Auth + RLS + RPC de escrita | usuário sem permissão não lê nem escreve |
-| 4 | Regras D1–D6 | testes novos + comparação com os números de referência |
-| 5 | UI/ponte (seleção de curva, avisos de origem) | painel de 12 indicadores inalterado |
-| 6 | Paridade e remoção do SQLite | 91.487 / R$ 12.947.557,41 / 160 SKUs conferidos |
+| 0 | Saneamento de amostras e baseline | documentação registra 104 passed, 1 skipped; execução atual ainda não revalidada nesta revisão |
+| 1 | Snapshot do schema + matriz coluna a coluna | **concluída** em 14/11/2026; R4–R10 decididas e/ou aplicadas conforme §6 |
+| 2 | Cliente Supabase, repositórios, UoW, injeção na Fachada | **parcial**: cliente e três repositórios de leitura implementados/testados; falta UoW, injeção na `Fachada` e integração da ABC |
+| 3 | Auth + RLS + RPC de escrita | **parcial**: módulo de autenticação existe, RLS de leitura e bloqueio de escrita direta aplicados; faltam fluxo de login no app, armazenamento seguro de sessão e RPCs transacionais |
+| 4 | Regras D1–D6 | pendente de alinhamento completo; D2 (R=7 períodos de venda) diverge do código atual e precisa de correção/testes |
+| 5 | UI/ponte (seleção de curva, avisos de origem) | pendente; preservar painel de 12 indicadores |
+| 6 | Paridade e remoção do SQLite | pendente; só após conferência de 91.487 / R$ 12.947.557,41 / 160 SKUs e demais invariantes |
 
-### Entregue na Fase 2 (14/11/2026)
+### Implementado até 14/11/2026 (componentes previstos principalmente na Fase 2)
 
 - `src/gestao_estoque/supabase/` — `config` (valida https e proíbe
   `service_role`), `client` (PostgREST: filtros, paginação, contagem, RPC,
@@ -322,8 +320,7 @@ Levantadas do snapshot, não são hipóteses.
 - **Validado contra a API real** (usuário de teste, 14/11/2026): 9.852 linhas
   no trimestre (9.266 válidas → 91.487 vol / R$ 12.947.557,41 / 160 SKUs),
   976 produtos (236 ATIVO), 964 posições de estoque, 142 com `faturado_periodo`.
-- **Falta**: unidade de trabalho, injeção na `Fachada`, ABC operacional e RPC de
-  escrita.
+- **Ainda falta para concluir a integração**: unidade de trabalho, injeção na `Fachada`, ABC operacional e RPC de escrita. Portanto, a Fase 2 não deve ser marcada como concluída.
 
 ---
 
