@@ -13,7 +13,7 @@ Aplicativo desktop completo para gestão de estoque, derivado da planilha Excel 
 - **Relatórios**: exportação .XLSX/.CSV
 - **Backup automático/manual** via API SQLite
 - **Padrão de dados em PDF**: `docs/padrao_insercao_importacao_dados.pdf`
-- **Testes automatizados** (94 passando), incluindo cálculos das regras, fachada de aplicação, atualizador e interações do painel (offscreen)
+- **Testes automatizados**, incluindo cálculos das regras, fachada de aplicação, atualizador e interações do painel (offscreen). Consulte a documentação de migração para o status e os critérios de validação atuais.
 
 ## Início rápido (Windows)
 ```cmd
@@ -47,7 +47,8 @@ O instalador requer `makensis.exe` (NSIS 3.x) no `PATH` ou na variável
 
 ## Documentação
 - [docs/MANUAL_USO.md](docs/MANUAL_USO.md) – Guia do usuário
-- [docs/DOCUMENTACAO_TECNICA.md](docs/DOCUMENTACAO_TECNICA.md) – Arquitetura, regras, migrações, testes
+- [docs/DOCUMENTACAO_TECNICA.md](docs/DOCUMENTACAO_TECNICA.md) – Arquitetura, regras e testes
+- [docs/MIGRACAO_SUPABASE.md](docs/MIGRACAO_SUPABASE.md) – Estado real, decisões e plano de migração para Supabase
 - [docs/padrao_insercao_importacao_dados.pdf](docs/padrao_insercao_importacao_dados.pdf) – Padrão oficial de inserção/importação de dados
 
 ## Estrutura

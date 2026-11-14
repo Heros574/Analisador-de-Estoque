@@ -21,6 +21,9 @@ build/
 dist/
 *.egg-info/
 
+# Arquivos temporários do Microsoft Excel (lock files)
+~$*.xls*
+
 # Windows / editores
 Thumbs.db
 Desktop.ini
