@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass, field
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 
 @dataclass
@@ -15,8 +15,11 @@ class Contexto:
     usuário trocar de página).
     """
 
-    conn: sqlite3.Connection
+    conn: Optional[sqlite3.Connection] = None
     status: Callable[[str], None] = lambda _m: None
     notificar: Callable[[], None] = lambda: None
     usuario: str = "operador"
     alteracoes: int = 0
+    # Supabase (Fase 5)
+    auth: Optional[Any] = None
+    cliente_supabase: Optional[Any] = None

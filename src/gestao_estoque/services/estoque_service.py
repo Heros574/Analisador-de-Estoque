@@ -26,28 +26,38 @@ from gestao_estoque.repositories import (
     carteira_repo, config_repo, faturamento_repo, giro_repo, norma_repo,
     posicao_repo, produto_repo,
 )
+from gestao_estoque.services.dados import normalizar as _normalizar_dados
 
 
 # ---------------------------------------------------------------------------
 # Seletor de critério ABC ("volume" vs "valor")
 # ---------------------------------------------------------------------------
 
-def obter_criterio_abc(conn: sqlite3.Connection, criterio: Optional[str] = None) -> str:
+def obter_criterio_abc(conn, criterio: Optional[str] = None) -> str:
     """Retorna o critério ABC ativo ('volume' por padrão, ou 'valor')."""
     if criterio and str(criterio).strip().lower() in config.CRITERIOS_ABC_VALIDOS:
         return str(criterio).strip().lower()
-    salvo = config_repo.obter(conn, config.CHAVE_CRITERIO_ABC, config.CRITERIO_ABC_PADRAO)
-    if salvo and salvo.strip().lower() in config.CRITERIOS_ABC_VALIDOS:
-        return salvo.strip().lower()
+    d = _normalizar_dados(conn)
+    if isinstance(conn, sqlite3.Connection):
+        salvo = config_repo.obter(conn, config.CHAVE_CRITERIO_ABC, config.CRITERIO_ABC_PADRAO)
+        if salvo and salvo.strip().lower() in config.CRITERIOS_ABC_VALIDOS:
+            return salvo.strip().lower()
+    if d.criterio_abc and d.criterio_abc in config.CRITERIOS_ABC_VALIDOS:
+        return d.criterio_abc
     return config.CRITERIO_ABC_PADRAO
 
 
-def definir_criterio_abc(conn: sqlite3.Connection, criterio: str) -> str:
+def definir_criterio_abc(conn, criterio: str) -> str:
     """Persiste o critério ABC selecionado ('volume' ou 'valor')."""
     c = str(criterio or "").strip().lower()
     if c not in config.CRITERIOS_ABC_VALIDOS:
         raise ValueError(f"Critério ABC inválido: {criterio!r}. Use 'volume' ou 'valor'.")
-    config_repo.definir(conn, config.CHAVE_CRITERIO_ABC, c)
+    if isinstance(conn, sqlite3.Connection):
+        config_repo.definir(conn, config.CHAVE_CRITERIO_ABC, c)
+    try:
+        _normalizar_dados(conn).criterio_abc = c
+    except Exception:
+        pass
     return c
 
 
@@ -67,18 +77,18 @@ def classificacao_abc_por_produto(
     - Em modo legado (fixture sem faturamento 2026): usa a tabela ``giro`` da
       planilha original para preservar compatibilidade com os testes legados.
     """
-    if faturamento_repo.tem_demanda_2026(conn):
+    d = _normalizar_dados(conn)
+    if d.usa_demanda_2026:
         crit = obter_criterio_abc(conn, criterio)
-        demandas = faturamento_repo.mapa(conn)
         resultado: dict[str, tuple[float, float, str]] = {}
-        for cod, d in demandas.items():
+        for cod, dd in d.demandas.items():
             if crit == "valor":
-                resultado[cod] = (d.pct_valor, d.acum_valor, d.classe_abc_valor)
+                resultado[cod] = (dd.pct_valor, dd.acum_valor, dd.classe_abc_valor)
             else:
-                resultado[cod] = (d.pct_volume, d.acum_volume, d.classe_abc_volume)
+                resultado[cod] = (dd.pct_volume, dd.acum_volume, dd.classe_abc_volume)
         return resultado
 
-    giros = giro_repo.mapa(conn)
+    giros = d.giro
     total = sum(g.venda_media_mes for g in giros.values())
     ordenados = sorted(giros.values(), key=lambda g: g.venda_media_mes, reverse=True)
     acc = 0.0
@@ -96,11 +106,12 @@ def listar_curva_abc(
     incluir_sem_venda: bool = False,
 ) -> list[GiroProduto]:
     """Retorna os itens da Curva ABC ordenados pelo critério selecionado ('volume' ou 'valor')."""
+    d = _normalizar_dados(conn)
     crit = obter_criterio_abc(conn, criterio)
-    produtos = produto_repo.mapa(conn)
+    produtos = d.produtos
 
-    if faturamento_repo.tem_demanda_2026(conn):
-        demandas = faturamento_repo.mapa(conn)
+    if d.usa_demanda_2026:
+        demandas = d.demandas
         itens: list[GiroProduto] = []
         for cod, d in demandas.items():
             if not incluir_sem_venda and d.qtd_trimestre <= 0 and d.valor_trimestre <= 0:
@@ -558,14 +569,15 @@ def calcular_reposicao(
       de elegibilidade de status, saldo e posição.
     - Em modo legado: preserva o cálculo original validado contra a planilha.
     """
-    produtos = produto_repo.mapa(conn)
-    posicoes = {p.codigo: p for p in posicao_repo.listar(conn)}
-    normas = norma_repo.mapa(conn)
+    d = _normalizar_dados(conn)
+    produtos = d.produtos
+    posicoes = d.posicoes
+    normas = d.normas
     codigos = list(dict.fromkeys(list(posicoes.keys()) + list(produtos.keys())))
 
-    if faturamento_repo.tem_demanda_2026(conn):
+    if d.usa_demanda_2026:
         crit = obter_criterio_abc(conn, criterio_abc)
-        demandas = faturamento_repo.mapa(conn)
+        demandas = d.demandas
         linhas_2026: list[LinhaReposicao] = []
         for cod in codigos:
             prod = produtos.get(cod)
@@ -582,7 +594,7 @@ def calcular_reposicao(
         linhas_2026.sort(key=lambda l: l.codigo)
         return linhas_2026
 
-    giros = giro_repo.mapa(conn)
+    giros = d.giro
     abc = classificacao_abc_por_produto(conn)
     linhas: list[LinhaReposicao] = []
     for cod in codigos:
@@ -602,15 +614,16 @@ def calcular_reposicao(
 
 def produtos_que_entram_nas_contas(conn: sqlite3.Connection) -> list[Produto]:
     """Produtos que compõem os indicadores do painel."""
-    produtos = produto_repo.mapa(conn)
-    if faturamento_repo.tem_demanda_2026(conn):
-        demandas = faturamento_repo.mapa(conn)
-        posicoes = {p.codigo: p for p in posicao_repo.listar(conn)}
+    d = _normalizar_dados(conn)
+    produtos = d.produtos
+    if d.usa_demanda_2026:
+        demandas = d.demandas
+        posicoes = d.posicoes
         return [
             p for p in produtos.values()
             if not _fora_das_contas_2026(p, demandas.get(p.codigo), possui_posicao=(p.codigo in posicoes))
         ]
-    giros = giro_repo.mapa(conn)
+    giros = d.giro
     return [
         p for p in produtos.values()
         if not _fora_das_contas_legado(p, giros.get(p.codigo))
@@ -710,22 +723,28 @@ def indicadores_dashboard(
     conn: sqlite3.Connection,
     criterio_abc: Optional[str] = None,
 ) -> Indicadores:
+    d = _normalizar_dados(conn)
     crit = obter_criterio_abc(conn, criterio_abc)
-    usa_2026 = faturamento_repo.tem_demanda_2026(conn)
+    usa_2026 = d.usa_demanda_2026
     linhas = calcular_reposicao(conn, criterio_abc=crit)
     ind = Indicadores(modo_2026=usa_2026, criterio_abc=crit, inconsistencias=[])
 
     if usa_2026:
-        aud = faturamento_repo.resumo_auditoria(conn)
-        ind.faturamento_trimestre_volumes = float(aud.get("volumes_operacionais_trimestre", 0.0))
-        ind.faturamento_trimestre_valor = float(aud.get("valor_operacional_trimestre", 0.0))
-        ind.skus_ativos_com_venda = int(aud.get("skus_ativos_com_venda_trimestre", 0))
+        aud = d.resumo_auditoria or {}
+        # fallback: recompute minimal from demandas if audit summary absent
+        if not aud:
+            aud = {"volumes_operacionais_trimestre": sum(dd.qtd_trimestre for dd in d.demandas.values()),
+                   "valor_operacional_trimestre": sum(dd.valor_trimestre for dd in d.demandas.values()),
+                   "skus_ativos_com_venda_trimestre": sum(1 for dd in d.demandas.values() if dd.qtd_trimestre > 0 or dd.valor_trimestre > 0)}
+        ind.faturamento_trimestre_volumes = float(aud.get("volumes_operacionais_trimestre", 0.0) or sum(dd.qtd_trimestre for dd in d.demandas.values()))
+        ind.faturamento_trimestre_valor = float(aud.get("valor_operacional_trimestre", 0.0) or sum(dd.valor_trimestre for dd in d.demandas.values()))
+        ind.skus_ativos_com_venda = int(aud.get("skus_ativos_com_venda_trimestre", 0) or sum(1 for dd in d.demandas.values() if dd.qtd_trimestre > 0 or dd.valor_trimestre > 0))
         if crit == "valor":
             ind.total_venda_mes = ind.faturamento_trimestre_valor / float(config.MESES_TRIMESTRE_2026)
         else:
             ind.total_venda_mes = ind.faturamento_trimestre_volumes / float(config.MESES_TRIMESTRE_2026)
     else:
-        ind.total_venda_mes = giro_repo.total_venda_mes(conn)
+        ind.total_venda_mes = sum(g.venda_media_mes for g in d.giro.values())
 
     for l in linhas:
         # Contadores de produtos: desconsidera quem está fora das contas

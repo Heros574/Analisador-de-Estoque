@@ -31,6 +31,7 @@ from gestao_estoque.repositories import (
     config_repo, faturamento_repo, giro_repo, historico_repo, norma_repo, produto_repo,
 )
 from gestao_estoque.services import backup_service, estoque_service, import_service
+from gestao_estoque.services.dados import DadosOperacionais
 
 # Largura máxima do nome do produto exibido no valor do cartão de destaque.
 LARGURA_NOME_CARTAO = 24
@@ -137,11 +138,14 @@ def _numero(valor, padrao: float = 0.0) -> float:
 class Fachada:
     """Ponto único de acesso do front-end web aos serviços do aplicativo."""
 
-    def __init__(self, conn: sqlite3.Connection, usuario: str = "operador",
-                 atualizador: ServicoAtualizacao | None = None):
+    def __init__(self, conn = None, usuario: str = "operador",
+                 atualizador: ServicoAtualizacao | None = None,
+                 dados: Any = None, cliente_supabase: Any = None):
         self.conn = conn
         self.usuario = usuario
         self._previa = None
+        self._dados = dados
+        self._cliente_supabase = cliente_supabase
         self.atualizador = atualizador or ServicoAtualizacao()
         self._cache_painel: dict | None = None
         self._cache_ind = None
@@ -151,6 +155,18 @@ class Fachada:
         self._cache_normas: dict | None = None
         self._cache_posicoes: dict[bool, dict] = {}
         self._cache_giro: dict | None = None
+
+    def _fonte(self):
+        return self._dados if self._dados is not None else self.conn
+
+    def _usa_2026(self) -> bool:
+        f = self._fonte()
+        if isinstance(f, DadosOperacionais):
+            return bool(f.usa_demanda_2026)
+        try:
+            return bool(faturamento_repo.tem_demanda_2026(f))
+        except Exception:
+            return False
 
     def _invalidar_cache(self) -> None:
         self._cache_painel = None
@@ -166,22 +182,35 @@ class Fachada:
     # Sistema e Seletor ABC (Volume / Valor)
     # ------------------------------------------------------------------
     def info_sistema(self) -> dict:
+        fonte = self._fonte()
+        modo = True
+        try:
+            modo = faturamento_repo.tem_demanda_2026(fonte)
+        except Exception:
+            modo = True if self._dados is not None else False
+        banco = "Supabase" if self._dados is not None else str(config.DB_PATH)
         return {
             "titulo": config.APP_TITULO,
             "versao": config.APP_VERSAO,
-            "banco": str(config.DB_PATH),
+            "banco": banco,
             "dados": str(config.DATA_DIR),
             "backups": str(config.BACKUP_DIR),
             "exportacoes": str(config.EXPORT_DIR),
             "logs": str(config.LOG_DIR),
-            "criterio_abc": estoque_service.obter_criterio_abc(self.conn),
-            "modo_2026": faturamento_repo.tem_demanda_2026(self.conn),
+            "criterio_abc": estoque_service.obter_criterio_abc(fonte),
+            "modo_2026": modo,
         }
 
     def definir_criterio_abc(self, criterio: str) -> dict:
         """Alterna o seletor da Curva ABC entre 'volume' (padrão) e 'valor' (§5)."""
         try:
-            novo = estoque_service.definir_criterio_abc(self.conn, criterio)
+            if self._dados is not None and self._cliente_supabase is not None:
+                from gestao_estoque.repositories.supabase_escrita import RepositorioEscrita
+                RepositorioEscrita(self._cliente_supabase).definir_criterio_abc(criterio)
+                self._dados.criterio_abc = criterio
+                novo = criterio
+            else:
+                novo = estoque_service.definir_criterio_abc(self._fonte(), criterio)
         except ValueError as e:
             raise ErroFachada(str(e)) from e
         self._invalidar_cache()
@@ -192,14 +221,14 @@ class Fachada:
     # ------------------------------------------------------------------
     def painel(self, forcar: bool = False, criterio_abc: str | None = None) -> dict:
         if criterio_abc:
-            estoque_service.definir_criterio_abc(self.conn, criterio_abc)
+            estoque_service.definir_criterio_abc(self._fonte(), criterio_abc)
             self._invalidar_cache()
         if not forcar and self._cache_painel is not None:
             return self._cache_painel
 
-        crit = estoque_service.obter_criterio_abc(self.conn)
-        modo_2026 = faturamento_repo.tem_demanda_2026(self.conn)
-        ind = estoque_service.indicadores_dashboard(self.conn, criterio_abc=crit)
+        crit = estoque_service.obter_criterio_abc(self._fonte())
+        modo_2026 = self._usa_2026()
+        ind = estoque_service.indicadores_dashboard(self._fonte(), criterio_abc=crit)
         self._cache_ind = ind
 
         venda_fmt = (
@@ -223,12 +252,15 @@ class Fachada:
             "ocupacao": ind.ocupacao, "ocupacao_projetada": ind.ocupacao_projetada,
             "ocupacao_fisica": ind.ocupacao_fisica,
         }
-        produtos = detalhes.produtos_por_codigo(self.conn)
+        produtos = detalhes.produtos_por_codigo(self._fonte())
         if modo_2026:
-            giros = estoque_service.listar_curva_abc(self.conn, criterio=crit, incluir_sem_venda=False)
+            giros = estoque_service.listar_curva_abc(self._fonte(), criterio=crit, incluir_sem_venda=False)
         else:
-            giros = sorted(giro_repo.mapa(self.conn).values(),
-                           key=lambda g: g.venda_media_mes, reverse=True)
+            if isinstance(self._fonte(), DadosOperacionais):
+                giros = []
+            else:
+                giros = sorted(giro_repo.mapa(self._fonte()).values(),
+                                   key=lambda g: g.venda_media_mes, reverse=True)
 
         indicadores = []
         for meta in INDICADORES:
@@ -277,7 +309,7 @@ class Fachada:
             "criterio_abc": crit,
             "modo_2026": modo_2026,
             "abc": self._contagem_abc(criterio=crit),
-            "resumo_2026": faturamento_repo.resumo_auditoria(self.conn) if modo_2026 else {"ativo": False},
+            "resumo_2026": (self._fonte().resumo_auditoria if isinstance(self._fonte(), DadosOperacionais) else faturamento_repo.resumo_auditoria(self._fonte())) if modo_2026 else {"ativo": False},
             "top_vendas": [
                 {
                     "codigo": g.codigo,
@@ -297,8 +329,8 @@ class Fachada:
         return self._cache_painel
 
     def _faixa_atualizacao(self, total_produtos: int) -> dict:
-        registro = historico_repo.ultima_importacao(self.conn)
-        carimbo = registro["data"] if registro is not None else produto_repo.ultima_atualizacao(self.conn)
+        registro = historico_repo.ultima_importacao(self._fonte())
+        carimbo = registro["data"] if registro is not None else produto_repo.ultima_atualizacao(self._fonte())
         quando = fmt_data_hora(carimbo)
         faixa = {"produtos": fmt_num(total_produtos), "produtos_bruto": total_produtos}
         if quando is None:
@@ -314,23 +346,23 @@ class Fachada:
                 partes.append(f"{registro['atualizados']} atualizados")
             if arquivo:
                 partes.append(os.path.basename(arquivo))
-        vintage = config_repo.obter(self.conn, config.CHAVE_VINTAGE)
+        vintage = config_repo.obter(self._fonte(), config.CHAVE_VINTAGE)
         quando_vintage = fmt_data_hora(vintage) if vintage else None
         if quando_vintage:
             partes.append(f"extrato de {quando_vintage}")
-        if faturamento_repo.tem_demanda_2026(self.conn):
+        if self._usa_2026():
             partes.append("Demanda 2026 (Ago–Out)")
         faixa.update(quando=quando, detalhe=" • ".join(partes), vazio=False)
         return faixa
 
     def _contagem_abc(self, criterio: str | None = None) -> dict:
         contagem = {"A": 0, "B": 0, "C": 0}
-        if faturamento_repo.tem_demanda_2026(self.conn):
-            for g in estoque_service.listar_curva_abc(self.conn, criterio=criterio, incluir_sem_venda=False):
+        if self._usa_2026():
+            for g in estoque_service.listar_curva_abc(self._fonte(), criterio=criterio, incluir_sem_venda=False):
                 if g.classificacao in contagem:
                     contagem[g.classificacao] += 1
             return contagem
-        for _, _, cls in estoque_service.classificacao_abc_por_produto(self.conn, criterio=criterio).values():
+        for _, _, cls in estoque_service.classificacao_abc_por_produto(self._fonte(), criterio=criterio).values():
             if cls in contagem:
                 contagem[cls] += 1
         return contagem
@@ -339,10 +371,10 @@ class Fachada:
         if chave in self._cache_detalhes:
             return self._cache_detalhes[chave]
         try:
-            crit = estoque_service.obter_criterio_abc(self.conn)
+            crit = estoque_service.obter_criterio_abc(self._fonte())
             if self._cache_ind is None:
-                self._cache_ind = estoque_service.indicadores_dashboard(self.conn, criterio_abc=crit)
-            res = detalhes.detalhe_indicador(self.conn, chave, ind=self._cache_ind, criterio_abc=crit)
+                self._cache_ind = estoque_service.indicadores_dashboard(self._fonte(), criterio_abc=crit)
+            res = detalhes.detalhe_indicador(self._fonte(), chave, ind=self._cache_ind, criterio_abc=crit)
             self._cache_detalhes[chave] = res
             return res
         except KeyError as e:
@@ -351,12 +383,12 @@ class Fachada:
     def categoria_abc(self, classe: str, criterio: str | None = None) -> dict:
         """Produtos da categoria ABC (ordenados), com código SKU e descrição."""
         classe = str(classe).upper()
-        crit = estoque_service.obter_criterio_abc(self.conn, criterio)
-        produtos = detalhes.produtos_por_codigo(self.conn)
+        crit = estoque_service.obter_criterio_abc(self._fonte(), criterio)
+        produtos = detalhes.produtos_por_codigo(self._fonte())
         nomes = []
         itens = []
-        if faturamento_repo.tem_demanda_2026(self.conn):
-            for g in estoque_service.listar_curva_abc(self.conn, criterio=crit, incluir_sem_venda=False):
+        if self._usa_2026():
+            for g in estoque_service.listar_curva_abc(self._fonte(), criterio=crit, incluir_sem_venda=False):
                 if g.classificacao != classe:
                     continue
                 p = produtos.get(g.codigo)
@@ -371,7 +403,7 @@ class Fachada:
                     "acumulado": g.acumulado,
                 })
         else:
-            for codigo, (pct, acc, cls) in estoque_service.classificacao_abc_por_produto(self.conn, criterio=crit).items():
+            for codigo, (pct, acc, cls) in estoque_service.classificacao_abc_por_produto(self._fonte(), criterio=crit).items():
                 if cls != classe:
                     continue
                 p = produtos.get(codigo)
@@ -390,8 +422,24 @@ class Fachada:
         chave_cache = ((busca or "").strip(), ordem)
         if chave_cache in self._cache_produtos:
             return self._cache_produtos[chave_cache]
-        produtos = produto_repo.listar(self.conn, busca=chave_cache[0],
-                                       ordem=ordem, limite=5000)
+        fonte = self._fonte()
+        if isinstance(fonte, DadosOperacionais):
+            busca_l = (chave_cache[0] or "").strip().lower()
+            produtos = list(fonte.produtos.values())
+            if busca_l:
+                produtos = [p for p in produtos
+                            if busca_l in (p.codigo or "").lower()
+                            or busca_l in (p.descricao or "").lower()]
+            if ordem == "descricao":
+                produtos.sort(key=lambda p: (p.descricao or "").lower())
+            elif ordem == "estoque":
+                produtos.sort(key=lambda p: p.estoque, reverse=True)
+            else:
+                produtos.sort(key=lambda p: p.codigo)
+            produtos = produtos[:5000]
+        else:
+            produtos = produto_repo.listar(fonte, busca=chave_cache[0],
+                                           ordem=ordem, limite=5000)
         linhas = []
         for p in produtos:
             est_txt = "Sem saldo" if p.sem_saldo else fmt_num(p.estoque)
@@ -427,7 +475,7 @@ class Fachada:
         return {"numericos": [{"campo": c, "rotulo": r} for c, r in CAMPOS_NUM]}
 
     def obter_produto(self, codigo: str) -> dict | None:
-        p = produto_repo.obter(self.conn, codigo)
+        p = produto_repo.obter(self._fonte(), codigo)
         if p is None:
             return None
         dados = asdict(p)
@@ -442,6 +490,20 @@ class Fachada:
             raise ErroFachada("Informe o código do produto.")
         if not str(dados.get("descricao") or "").strip():
             raise ErroFachada("Informe a descrição do produto.")
+        if self._dados is not None and self._cliente_supabase is not None:
+            from gestao_estoque.repositories.supabase_escrita import RepositorioEscrita
+            rw = RepositorioEscrita(self._cliente_supabase)
+            rw.salvar_produto(
+                sku=int(codigo),
+                descricao=str(dados.get("descricao") or "").strip(),
+                unidade=str(dados.get("unidade") or "").strip(),
+                status="ATIVO",
+                cubagem=_numero(dados.get("cubagem_unitaria")) if dados.get("cubagem_unitaria") not in (None, "") else None,
+                peso=_numero(dados.get("peso_unitario")) if dados.get("peso_unitario") not in (None, "") else None,
+                palete=_numero(dados.get("palete_cadastro")) if dados.get("palete_cadastro") not in (None, "") else None,
+            )
+            self._invalidar_cache()
+            return {"codigo": codigo, "manuais": []}
         novo = Produto(codigo=codigo)
         for campo in CAMPOS_TEXTO:
             setattr(novo, campo, str(dados.get(campo) or "").strip())
@@ -487,6 +549,11 @@ class Fachada:
         codigo = str(codigo or "").strip()
         if not codigo:
             raise ErroFachada("Selecione um produto.")
+        if self._dados is not None and self._cliente_supabase is not None:
+            from gestao_estoque.repositories.supabase_escrita import RepositorioEscrita
+            RepositorioEscrita(self._cliente_supabase).excluir_produto(int(codigo))
+            self._invalidar_cache()
+            return {"codigo": codigo}
         produto_repo.excluir(self.conn, codigo)
         self.conn.commit()
         self._invalidar_cache()
@@ -501,7 +568,7 @@ class Fachada:
     def analisar_importacao(self, caminho: str) -> dict:
         if not caminho:
             raise ErroFachada("Escolha um arquivo primeiro.")
-        previa = import_service.analisar(caminho, self.conn)
+        previa = import_service.analisar(caminho, self.conn, cliente_supabase=self._cliente_supabase)
         self._previa = previa
         return {
             "arquivo": previa.arquivo,
@@ -530,14 +597,15 @@ class Fachada:
         if self._previa is None:
             raise ErroFachada("Analise um arquivo antes de importar.")
         resumo = import_service.aplicar(self._previa, self.conn, estrategia=estrategia,
-                                        usuario=self.usuario)
+                                        usuario=self.usuario,
+                                        cliente_supabase=self._cliente_supabase)
         self._previa = None
         self._invalidar_cache()
         return resumo
 
     def historico_importacoes(self) -> dict:
         linhas = []
-        for h in historico_repo.listar_importacoes(self.conn, limite=100):
+        for h in historico_repo.listar_importacoes(self._fonte(), limite=100):
             linhas.append([
                 celula(h["data"]),
                 celula(h["arquivo"] or ""),
@@ -565,13 +633,13 @@ class Fachada:
     # ------------------------------------------------------------------
     def reposicao(self, criterio_abc: str | None = None) -> dict:
         if criterio_abc:
-            estoque_service.definir_criterio_abc(self.conn, criterio_abc)
+            estoque_service.definir_criterio_abc(self._fonte(), criterio_abc)
             self._invalidar_cache()
         if self._cache_reposicao is not None:
             return self._cache_reposicao
-        crit = estoque_service.obter_criterio_abc(self.conn)
-        modo_2026 = faturamento_repo.tem_demanda_2026(self.conn)
-        todas = estoque_service.calcular_reposicao(self.conn, criterio_abc=crit)
+        crit = estoque_service.obter_criterio_abc(self._fonte())
+        modo_2026 = self._usa_2026()
+        todas = estoque_service.calcular_reposicao(self._fonte(), criterio_abc=crit)
         linhas = [l for l in todas if not l.fora_das_contas]
         fora = len(todas) - len(linhas)
         dados = []
@@ -634,7 +702,7 @@ class Fachada:
                 "motivo_bloqueio_transferencia": l.motivo_bloqueio_transferencia,
             }
         hist = []
-        for h in historico_repo.listar_reposicoes(self.conn, limite=100):
+        for h in historico_repo.listar_reposicoes(self._fonte(), limite=100):
             hist.append([
                 celula(h["data"]),
                 celula(h["codigo"]),
@@ -667,9 +735,9 @@ class Fachada:
     def normas(self) -> dict:
         if self._cache_normas is not None:
             return self._cache_normas
-        produtos = detalhes.produtos_por_codigo(self.conn)
+        produtos = detalhes.produtos_por_codigo(self._fonte())
         linhas = []
-        for n in norma_repo.listar(self.conn):
+        for n in norma_repo.listar(self._fonte()):
             p = produtos.get(n.codigo)
             linhas.append([
                 celula(n.codigo),
@@ -684,8 +752,8 @@ class Fachada:
         return self._cache_normas
 
     def obter_norma(self, codigo: str) -> dict:
-        n = norma_repo.obter(self.conn, codigo) or NormaTransferencia(codigo)
-        p = produto_repo.obter(self.conn, codigo)
+        n = norma_repo.obter(self._fonte(), codigo) or NormaTransferencia(codigo)
+        p = produto_repo.obter(self._fonte(), codigo)
         return {"codigo": codigo, "descricao": p.descricao if p else "",
                 "usar_personalizada": bool(n.usar_personalizada),
                 "norma_personalizada": n.norma_personalizada or 0}
@@ -693,6 +761,30 @@ class Fachada:
     def salvar_norma(self, codigo: str, usar_personalizada: bool, valor) -> dict:
         if not codigo:
             raise ErroFachada("Selecione um produto.")
+        if self._dados is not None and self._cliente_supabase is not None:
+            from gestao_estoque.repositories.supabase_escrita import RepositorioEscrita
+            from gestao_estoque.repositories.supabase_posicoes import RepositorioPosicoes
+            pos = RepositorioPosicoes(self._cliente_supabase).obter(codigo)
+            if pos is None:
+                raise ErroFachada("Produto sem posição cadastrada.")
+            rw = RepositorioEscrita(self._cliente_supabase)
+            rw.salvar_posicao(
+                sku=int(codigo),
+                rua=pos.rua or 0,
+                nivel=pos.nivel or 0,
+                posicao=pos.posicao or 0,
+                capacidade=pos.capacidade,
+                und=pos.und,
+                confirmacao=pos.confirmacao_pedido_pallet,
+                es_manual=pos.estoque_seguranca_manual,
+                laco=pos.laco,
+                altura=pos.altura,
+                norma_transferencia=(_numero(valor) if usar_personalizada else None),
+                usar_personalizada=bool(usar_personalizada),
+                uso_por_pallet=pos.uso_por_pallet,
+            )
+            self._invalidar_cache()
+            return self.obter_norma(codigo)
         n = NormaTransferencia(codigo)
         n.usar_personalizada = bool(usar_personalizada)
         n.norma_personalizada = _numero(valor) if n.usar_personalizada else None
@@ -708,7 +800,7 @@ class Fachada:
         chave = bool(projetado)
         if chave in self._cache_posicoes:
             return self._cache_posicoes[chave]
-        cons = estoque_service.consolidar_posicoes(self.conn, projetado=chave)
+        cons = estoque_service.consolidar_posicoes(self._fonte(), projetado=chave)
         linhas = []
         for p in cons:
             uso = p.uso_projetado if projetado else p.uso_total
@@ -757,16 +849,16 @@ class Fachada:
     # ------------------------------------------------------------------
     def giro(self, criterio_abc: str | None = None) -> dict:
         if criterio_abc:
-            estoque_service.definir_criterio_abc(self.conn, criterio_abc)
+            estoque_service.definir_criterio_abc(self._fonte(), criterio_abc)
             self._invalidar_cache()
         if self._cache_giro is not None:
             return self._cache_giro
-        crit = estoque_service.obter_criterio_abc(self.conn)
-        modo_2026 = faturamento_repo.tem_demanda_2026(self.conn)
-        produtos = detalhes.produtos_por_codigo(self.conn)
+        crit = estoque_service.obter_criterio_abc(self._fonte())
+        modo_2026 = self._usa_2026()
+        produtos = detalhes.produtos_por_codigo(self._fonte())
 
         if modo_2026:
-            giros = estoque_service.listar_curva_abc(self.conn, criterio=crit, incluir_sem_venda=False)
+            giros = estoque_service.listar_curva_abc(self._fonte(), criterio=crit, incluir_sem_venda=False)
             linhas = []
             for g in giros:
                 p = produtos.get(g.codigo)
@@ -802,13 +894,16 @@ class Fachada:
                 "abc": self._contagem_abc(criterio=crit),
                 "criterio_abc": crit,
                 "modo_2026": True,
-                "resumo_2026": faturamento_repo.resumo_auditoria(self.conn),
+                "resumo_2026": (self._fonte().resumo_auditoria if isinstance(self._fonte(), DadosOperacionais) else faturamento_repo.resumo_auditoria(self._fonte())),
             }
             return self._cache_giro
 
-        abc = estoque_service.classificacao_abc_por_produto(self.conn)
-        giros = sorted(giro_repo.mapa(self.conn).values(),
-                       key=lambda g: g.venda_media_mes, reverse=True)
+        abc = estoque_service.classificacao_abc_por_produto(self._fonte())
+        if isinstance(self._fonte(), DadosOperacionais):
+            giros = []
+        else:
+            giros = sorted(giro_repo.mapa(self._fonte()).values(),
+                                   key=lambda g: g.venda_media_mes, reverse=True)
         linhas = []
         for g in giros:
             p = produtos.get(g.codigo)
@@ -851,28 +946,32 @@ class Fachada:
         if not caminho:
             raise ErroFachada("Informe o arquivo de destino.")
         if tipo == "produtos":
-            cab, dados = export_service.linhas_produtos(
-                produto_repo.listar(self.conn, limite=100000))
+            fonte = self._fonte()
+            if isinstance(fonte, DadosOperacionais):
+                produtos_exp = list(fonte.produtos.values())
+            else:
+                produtos_exp = produto_repo.listar(fonte, limite=100000)
+            cab, dados = export_service.linhas_produtos(produtos_exp)
         elif tipo == "reposicao":
             cab, dados = export_service.linhas_reposicao(
-                [l for l in estoque_service.calcular_reposicao(self.conn)
+                [l for l in estoque_service.calcular_reposicao(self._fonte())
                  if not l.fora_das_contas])
         elif tipo == "consolidado":
             cab, dados = export_service.linhas_consolidado(
-                estoque_service.consolidar_posicoes(self.conn, projetado=False))
+                estoque_service.consolidar_posicoes(self._fonte(), projetado=False))
         elif tipo == "consolidado_projetado":
-            cons = estoque_service.consolidar_posicoes(self.conn, projetado=True)
+            cons = estoque_service.consolidar_posicoes(self._fonte(), projetado=True)
             cab = ["Posição", "Produtos", "Capacidade total", "Uso projetado",
                    "Ocupação projetada (%)"]
             dados = [[c.posicao, c.n_produtos, round(c.capacidade_total, 2),
                       round(c.uso_projetado, 2), round(c.ocupacao_projetada * 100, 2)]
                      for c in cons]
         else:  # normas
-            produtos = detalhes.produtos_por_codigo(self.conn)
+            produtos = detalhes.produtos_por_codigo(self._fonte())
             cab = ["Código", "Descrição", "Usa personalizada", "Norma personalizada"]
             dados = [[n.codigo, (produtos[n.codigo].descricao if n.codigo in produtos else ""),
                       "SIM" if n.usar_personalizada else "NÃO", n.norma_personalizada or 0]
-                     for n in norma_repo.listar(self.conn)]
+                     for n in norma_repo.listar(self._fonte())]
         export_service.exportar_tabela(caminho, self.TIPOS_EXPORTACAO[tipo], cab, dados)
         return {"caminho": str(caminho), "linhas": len(dados)}
 
@@ -920,7 +1019,7 @@ class Fachada:
     def configurar_atualizacao(self, origem: str | None = None,
                                verificar_ao_iniciar: bool | None = None) -> dict:
         self.atualizador.configurar(
-            self.conn, origem=origem, verificar_ao_iniciar=verificar_ao_iniciar)
+            self._fonte(), origem=origem, verificar_ao_iniciar=verificar_ao_iniciar)
         return self.status_atualizacao()
 
     def preparar_instalacao_atualizacao(self) -> Path:

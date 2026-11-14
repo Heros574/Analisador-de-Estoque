@@ -1,0 +1,126 @@
+"""Unidade de Trabalho (UoW) da aplicação.
+
+``DadosOperacionais`` é o agregado que a UI/serviços consomem. Ele pode ser
+montado a partir do SQLite (``carregar_sqlite``) ou do Supabase
+(``carregar_supabase``) — a partir daí o restante do código não precisa saber
+de onde vieram os dados.
+"""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Mapping, Optional
+
+from gestao_estoque import config
+from gestao_estoque.domain.models import (
+    DemandaProduto2026, GiroProduto, NormaTransferencia, PosicaoEstoque, Produto,
+)
+from gestao_estoque.repositories import (
+    faturamento_repo, giro_repo, norma_repo, posicao_repo, produto_repo,
+)
+from gestao_estoque.repositories import config_repo
+from gestao_estoque.repositories.supabase_cadastro import RepositorioProdutos
+from gestao_estoque.repositories.supabase_estoque import RepositorioEstoque
+from gestao_estoque.repositories.supabase_faturamento import RepositorioFaturamento
+from gestao_estoque.repositories.supabase_normas import RepositorioNormas
+from gestao_estoque.repositories.supabase_posicoes import RepositorioPosicoes
+from gestao_estoque.services import demanda_2026
+from gestao_estoque.supabase import ClienteSupabase
+
+
+@dataclass
+class DadosOperacionais:
+    produtos: Mapping[str, Produto] = field(default_factory=dict)
+    posicoes: Mapping[str, PosicaoEstoque] = field(default_factory=dict)
+    normas: Mapping[str, NormaTransferencia] = field(default_factory=dict)
+    giro: Mapping[str, GiroProduto] = field(default_factory=dict)
+    demandas: Mapping[str, DemandaProduto2026] = field(default_factory=dict)
+    usa_demanda_2026: bool = False
+    criterio_abc: str = config.CRITERIO_ABC_PADRAO
+    resumo_auditoria: dict = field(default_factory=dict)
+    carimbo: str = ""
+
+
+def config_repo_obter(conn) -> str:
+    salvo = config_repo.obter(conn, config.CHAVE_CRITERIO_ABC, config.CRITERIO_ABC_PADRAO)
+    if salvo and salvo.strip().lower() in config.CRITERIOS_ABC_VALIDOS:
+        return salvo.strip().lower()
+    return config.CRITERIO_ABC_PADRAO
+
+
+def carregar_sqlite(conn: sqlite3.Connection) -> DadosOperacionais:
+    usa = faturamento_repo.tem_demanda_2026(conn)
+    demandas = faturamento_repo.mapa(conn) if usa else {}
+    return DadosOperacionais(
+        produtos=produto_repo.mapa(conn),
+        posicoes={p.codigo: p for p in posicao_repo.listar(conn)},
+        normas=norma_repo.mapa(conn),
+        giro=giro_repo.mapa(conn),
+        demandas=demandas,
+        usa_demanda_2026=usa,
+        criterio_abc=config_repo_obter(conn),
+        resumo_auditoria=faturamento_repo.resumo_auditoria(conn) if usa else {},
+        carimbo=datetime.now().isoformat(timespec="seconds"),
+    )
+
+
+def carregar_supabase(
+    cliente: ClienteSupabase,
+    *,
+    empresa_estoque: int = 15,
+    empresa_faturamento: int = 15,
+) -> DadosOperacionais:
+    estoque_repo = RepositorioEstoque(cliente)
+    estoque_mapa = estoque_repo.mapa()
+    produtos = RepositorioProdutos(cliente).carregar(estoque=estoque_mapa)
+    posicoes = RepositorioPosicoes(cliente).mapa()
+    normas = RepositorioNormas(cliente).mapa()
+
+    fat_repo = RepositorioFaturamento(cliente, empresa_id=empresa_faturamento)
+    vendas_ano = fat_repo.ano_2026()
+    vendas_trim = fat_repo.trimestre_2026()
+
+    status = {sku: p.status_cadastro for sku, p in produtos.items()}
+    demandas_lista = demanda_2026.calcular(
+        vendas_ano, vendas_trim, status.keys(), status
+    )
+    demandas = {d.codigo: d for d in demandas_lista}
+
+    skus_com_venda = len({v.sku for v in vendas_trim})
+    ativos_com_venda = sum(
+        1 for d in demandas_lista
+        if (d.qtd_trimestre > 0 or d.valor_trimestre > 0)
+        and status.get(d.codigo, "ATIVO").strip().upper() == "ATIVO"
+    )
+    resumo = {
+        "ativo": True,
+        "ano_operacional": config.ANO_OPERACIONAL,
+        "periodo_inicio": config.PERIODO_ESTATISTICO_INICIO,
+        "periodo_fim": config.PERIODO_ESTATISTICO_FIM,
+        "dias_considerados": config.DIAS_TRIMESTRE_2026,
+        "volumes_operacionais_trimestre": sum(v.quantidade for v in vendas_trim),
+        "valor_operacional_trimestre": sum(v.valor for v in vendas_trim),
+        "skus_com_venda_trimestre": skus_com_venda,
+        "skus_ativos_com_venda_trimestre": ativos_com_venda,
+    }
+
+    return DadosOperacionais(
+        produtos=produtos,
+        posicoes=posicoes,
+        normas=normas,
+        giro={},
+        demandas=demandas,
+        usa_demanda_2026=True,
+        criterio_abc=config.CRITERIO_ABC_PADRAO,
+        resumo_auditoria=resumo,
+        carimbo=datetime.now().isoformat(timespec="seconds"),
+    )
+
+
+def normalizar(dados_ou_conn) -> DadosOperacionais:
+    if isinstance(dados_ou_conn, DadosOperacionais):
+        return dados_ou_conn
+    if isinstance(dados_ou_conn, sqlite3.Connection):
+        return carregar_sqlite(dados_ou_conn)
+    raise TypeError(f"Tipo não suportado: {type(dados_ou_conn)!r}")

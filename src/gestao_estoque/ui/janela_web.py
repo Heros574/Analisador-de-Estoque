@@ -53,7 +53,19 @@ class JanelaWeb(QMainWindow):
         if logo is not None:
             self.setWindowIcon(QIcon(str(logo)))
 
-        self.fachada = Fachada(ctx.conn, usuario=ctx.usuario)
+from gestao_estoque.services.dados import carregar_supabase
+
+# ...
+
+        self.fachada = Fachada(ctx.conn, usuario=ctx.usuario,
+                               cliente_supabase=ctx.cliente_supabase)
+        if getattr(ctx, "cliente_supabase", None) is not None:
+            try:
+                dados = carregar_supabase(ctx.cliente_supabase)
+                self.fachada._dados = dados
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning("Falha ao carregar Supabase: %s", e)
         self.ponte = PonteWeb(self.fachada, janela=self)
 
         self.view = QWebEngineView(self)

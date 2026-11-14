@@ -15,6 +15,12 @@ APP_TITULO = "Gestão de Estoque"
 APP_VERSAO = "1.0.0"
 
 # ---------------------------------------------------------------------------
+# Supabase (fonte oficial de dados operacionais) — chave publicável, segura.
+# ---------------------------------------------------------------------------
+SUPABASE_URL = "https://amhqvmnqtdcdrxgcijzt.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_j0zJq0cZ3yUSitvQD4qqMA_ejfPPyza"
+
+# ---------------------------------------------------------------------------
 # Diretório de dados persistente
 # ---------------------------------------------------------------------------
 

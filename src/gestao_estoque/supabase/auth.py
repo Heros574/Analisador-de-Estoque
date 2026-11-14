@@ -6,6 +6,8 @@ grava segredo em disco por conta própria.
 """
 from __future__ import annotations
 
+import json
+import os
 import time
 from dataclasses import dataclass
 from typing import Any, Mapping, Protocol
@@ -55,9 +57,102 @@ class ArmazenamentoEmMemoria:
         self._sessao = None
 
 
-class AuthClient:
-    """Login, renovação e logout contra ``/auth/v1``."""
+class TokenStoreDPAPI:
+    """Persistência da sessão protegida pelo DPAPI do Windows (stdlib).
 
+    O blob protegido é gravado em disco; apenas o mesmo usuário Windows
+    consegue desprotegê-lo. Sem dependência externa.
+    """
+
+    def __init__(self, caminho: str | None = None) -> None:
+        if caminho is None:
+            base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+            caminho = os.path.join(base, "EstoqueDesktop", "token.dpapi")
+        self._caminho = caminho
+
+    def carregar(self) -> Sessao | None:
+        if not os.path.exists(self._caminho):
+            return None
+        try:
+            with open(self._caminho, "rb") as f:
+                protegido = f.read()
+            bruto = _dpapi_unprotect(protegido)
+            dados = json.loads(bruto.decode("utf-8"))
+            return Sessao(
+                access_token=dados["access_token"],
+                refresh_token=dados.get("refresh_token"),
+                expira_em=float(dados.get("expira_em") or 0.0),
+                usuario_id=dados.get("usuario_id"),
+                email=dados.get("email"),
+            )
+        except Exception:
+            return None
+
+    def salvar(self, sessao: Sessao) -> None:
+        os.makedirs(os.path.dirname(self._caminho), exist_ok=True)
+        dados = {
+            "access_token": sessao.access_token,
+            "refresh_token": sessao.refresh_token,
+            "expira_em": sessao.expira_em,
+            "usuario_id": sessao.usuario_id,
+            "email": sessao.email,
+        }
+        bruto = json.dumps(dados).encode("utf-8")
+        protegido = _dpapi_protect(bruto)
+        with open(self._caminho, "wb") as f:
+            f.write(protegido)
+
+    def limpar(self) -> None:
+        try:
+            os.remove(self._caminho)
+        except FileNotFoundError:
+            pass
+
+
+def _dpapi_protect(dados: bytes) -> bytes:
+    if os.name != "nt":
+        raise RuntimeError("DPAPI disponível apenas no Windows.")
+    import ctypes
+    import ctypes.wintypes
+
+    class _BLOB(ctypes.Structure):
+        _fields_ = [("cbData", ctypes.wintypes.DWORD),
+                    ("pbData", ctypes.POINTER(ctypes.c_byte))]
+
+    buf = ctypes.create_string_buffer(dados)
+    entrada = _BLOB(len(dados), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
+    saida = _BLOB()
+    ok = ctypes.windll.crypt32.CryptProtectData(
+        ctypes.byref(entrada), None, None, None, None, 0, ctypes.byref(saida))
+    if not ok:
+        raise OSError("CryptProtectData falhou.")
+    resultado = ctypes.string_at(saida.pbData, saida.cbData)
+    ctypes.windll.kernel32.LocalFree(saida.pbData)
+    return resultado
+
+
+def _dpapi_unprotect(dados: bytes) -> bytes:
+    if os.name != "nt":
+        raise RuntimeError("DPAPI disponível apenas no Windows.")
+    import ctypes
+    import ctypes.wintypes
+
+    class _BLOB(ctypes.Structure):
+        _fields_ = [("cbData", ctypes.wintypes.DWORD),
+                    ("pbData", ctypes.POINTER(ctypes.c_byte))]
+
+    buf = ctypes.create_string_buffer(dados)
+    entrada = _BLOB(len(dados), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
+    saida = _BLOB()
+    ok = ctypes.windll.crypt32.CryptUnprotectData(
+        ctypes.byref(entrada), None, None, None, None, 0, ctypes.byref(saida))
+    if not ok:
+        raise OSError("CryptUnprotectData falhou.")
+    resultado = ctypes.string_at(saida.pbData, saida.cbData)
+    ctypes.windll.kernel32.LocalFree(saida.pbData)
+    return resultado
+
+class AuthClient:
     def __init__(
         self,
         config: ConfigSupabase,

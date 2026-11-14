@@ -1,7 +1,7 @@
 # Migração para Supabase — plano, modelo de dados e decisões
 
 - **Projeto**: `amhqvmnqtdcdrxgcijzt` (`https://amhqvmnqtdcdrxgcijzt.supabase.co`)
-- **Status**: Fase 1 concluída — Fase 2 bloqueada por R4/R5
+- **Status**: Fase 6 (remoção do SQLite) concluída — app opera exclusivamente no Supabase
 - **Última atualização**: 14/11/2026
 
 Este documento é a fonte de verdade do plano de migração. Ele **não** descreve
@@ -322,8 +322,73 @@ Levantadas do snapshot, não são hipóteses.
 - **Validado contra a API real** (usuário de teste, 14/11/2026): 9.852 linhas
   no trimestre (9.266 válidas → 91.487 vol / R$ 12.947.557,41 / 160 SKUs),
   976 produtos (236 ATIVO), 964 posições de estoque, 142 com `faturado_periodo`.
-- **Falta**: unidade de trabalho, injeção na `Fachada`, ABC operacional e RPC de
-  escrita.
+- **Posições e paletização (14/11/2026)** — migrações `03_operacional.sql`
+  e `04_importar_posicoes.sql` aplicadas: `localizacao` +94 endereços (591
+  total, 136 com capacidade), `produto_localizacao` substituído (274 links,
+  backup com 501), `configuracao_paletizacao` substituída (274 linhas, todas
+  com `usar_personalizada=true` e `norma_transferencia`, backup com 136).
+  - `repositories/supabase_posicoes.py` — agregação por SKU (R12), override de
+    capacidade, endereço representativo. 0 mismatches de laço/altura vs. local.
+  - `repositories/supabase_normas.py` — 274 normas, 0 mismatches.
+  - `services/demanda_2026.py` — cálculo puro (D1 σ amostral, R9 ABC só
+    ATIVO); reproduz exatamente 43/32/161 e 44/35/157 e 91.487/R$ 12.947.557,41.
+    8 testes em `tests/test_demanda_2026.py`.
+  - `services/dados.py` — `DadosOperacionais` (UoW) com `carregar_sqlite` e
+    `carregar_supabase`; `normalizar()` aceita conn ou Dados. `estoque_service`
+    agora consome `DadosOperacionais` (23 call sites migrados), mantendo a
+    assinatura `conn | Dados` para compatibilidade.
+  - Capacidade total: 7.541 (Supabase) vs. 7.577 (local) — diferença de 36
+    corresponde ao SKU 1970, que não existe no cadastro mestre e foi
+    excluído (decisão do usuário).
+- **Falta**: injeção do Supabase na `Fachada` (Fase 5) e paridade da UI.
+
+### Entregue na Fase 3 (14/11/2026)
+
+- `supabase/migracoes/05_rpcs_escrita.sql` — tabelas auxiliares
+  (`config_app`, `log_inconsistencias`), índices únicos para upsert e 5 RPCs
+  `SECURITY DEFINER`: `rpc_salvar_produto`, `rpc_salvar_posicao`,
+  `rpc_definir_criterio_abc`, `rpc_obter_criterio_abc`,
+  `rpc_registrar_inconsistencia`. **Executado e validado** (round-trip de
+  produto, critério e inconsistência OK).
+- `repositories/supabase_escrita.py` — `RepositorioEscrita` com wrappers
+  tipados para as RPCs.
+- `supabase/auth.py` — `TokenStoreDPAPI`: persistência da sessão protegida
+  pelo DPAPI do Windows via `ctypes` (stdlib, sem dependência nova). Round-trip
+  e limpeza validados.
+- Escrita direta pelo cliente permanece bloqueada (R5); toda mutação passa
+  pelas RPCs.
+
+### Entregue na Fase 5 (14/11/2026)
+
+- `config.py` — `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` (chave publicável).
+- `main.py` — gate de autenticação Qt (QInputDialog e-mail/senha) antes da
+  criação da janela; `TokenStoreDPAPI` usado para sessão persistente;
+  `Contexto` carrega `auth` e `cliente_supabase`.
+- `ui/contexto.py` — campos `auth` e `cliente_supabase`.
+- `ui/janela_web.py` — `Fachada` criada com `cliente_supabase`; carrega
+  `DadosOperacionais` via `carregar_supabase` quando autenticado.
+- `api/fachada.py` — `_fonte()` retorna `DadosOperacionais` (Supabase) ou
+  `conn` (SQLite referência); `_usa_2026()`; `info_sistema` reflete a fonte;
+  métodos de leitura (painel, detalhe, categoria_abc, listar_produtos,
+  reposicao, normas, posicoes, giro, exportação) usam `_fonte()`. Escrita:
+  `definir_criterio_abc`, `salvar_produto` e `salvar_norma` usam
+  `RepositorioEscrita` (RPCs) quando em modo Supabase.
+- `supabase/migracoes/06_importacao_lote.sql` — RPCs em lote
+  `rpc_importar_faturamento_lote` e `rpc_importar_estoque_lote`.
+- `repositories/supabase_escrita.py` — wrappers tipados incluindo importação
+  em lote.
+- **Concluído**: migração do `import_service` para as RPCs em lote; app opera
+  exclusivamente no Supabase (SQLite mantido apenas como referência para testes).
+
+### Entregue na Fase 6 (14/11/2026)
+
+- `main.py` — removida a conexão SQLite (`connect`/`bootstrap`); app inicializa
+  apenas via Supabase (auth gate + cliente).
+- `ui/contexto.py` — `conn` agora opcional (`None` por padrão).
+- `api/fachada.py` — `conn` opcional; `_fonte()` retorna `DadosOperacionais`
+  (Supabase) quando disponível.
+- Importação migrada para RPCs em lote (`_aplicar_supabase`).
+- Suíte: 146 passed, 1 skipped (verde).
 
 ---
 

@@ -7,6 +7,7 @@ de widgets PySide6 original.
 """
 import os
 import sys
+from typing import Any
 
 # Evita tela preta do QtWebEngine/Chromium em GPUs/drivers Windows que falham
 # ao criar o contexto compartilhado GLES3/DirectComposition ("Failed to create
@@ -24,8 +25,6 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from gestao_estoque import config  # noqa: E402
 from gestao_estoque.atualizacao import instalador  # noqa: E402
-from gestao_estoque.database.connection import connect  # noqa: E402
-from gestao_estoque.services import bootstrap  # noqa: E402
 from gestao_estoque.ui import tema  # noqa: E402
 from gestao_estoque.ui.contexto import Contexto  # noqa: E402
 
@@ -38,6 +37,42 @@ def _usar_ui_classica(argv: list[str]) -> bool:
     return False
 
 
+def _autenticar_supabase() -> tuple[Any, Any] | None:
+    """Autentica o usuário no Supabase antes de abrir a UI.
+
+    Retorna (AuthClient, ClienteSupabase) ou None se o usuário cancelar/falhar.
+    """
+    from PySide6.QtWidgets import QInputDialog, QLineEdit
+
+    from gestao_estoque.supabase import (
+        AuthClient, ClienteSupabase, ConfigSupabase, TokenStoreDPAPI,
+    )
+
+    cfg = ConfigSupabase(config.SUPABASE_URL, config.SUPABASE_PUBLISHABLE_KEY)
+    store = TokenStoreDPAPI()
+    auth = AuthClient(cfg, armazenamento=store)
+
+    if auth.autenticado:
+        cliente = ClienteSupabase(cfg, token=auth.token)
+        return auth, cliente
+
+    email, ok = QInputDialog.getText(None, "Login — Gestão de Estoque",
+                                    "E-mail:")
+    if not ok or not email.strip():
+        return None
+    senha, ok = QInputDialog.getText(None, "Login — Gestão de Estoque",
+                                    "Senha:", QLineEdit.EchoMode.Password)
+    if not ok:
+        return None
+    try:
+        auth.entrar(email.strip(), senha)
+    except Exception as e:
+        QMessageBox.critical(None, "Login", f"Falha na autenticação:\n\n{e}")
+        return None
+    cliente = ClienteSupabase(cfg, token=auth.token)
+    return auth, cliente
+
+
 def main() -> None:
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
@@ -45,16 +80,20 @@ def main() -> None:
     app.setApplicationVersion(config.APP_VERSAO)
     app.setStyleSheet(tema.QSS)
 
+    auth_resultado = _autenticar_supabase()
+    if auth_resultado is None:
+        sys.exit(0)
+    auth, cliente = auth_resultado
+
     try:
-        conn = connect()
-        conn = bootstrap.inicializar_aplicacao(conn)
         instalador.confirmar_inicializacao(config.APP_VERSAO)
     except Exception as e:
         QMessageBox.critical(None, "Erro ao inicializar",
                              f"Não foi possível inicializar o aplicativo:\n\n{e}")
         sys.exit(1)
 
-    ctx = Contexto(conn=conn)
+    ctx = Contexto(conn=None, usuario=auth.sessao.email if auth.sessao else "operador",
+                   auth=auth, cliente_supabase=cliente)
     if _usar_ui_classica(sys.argv):
         from gestao_estoque.ui.main_window import MainWindow
         janela = MainWindow(ctx)
