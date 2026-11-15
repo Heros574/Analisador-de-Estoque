@@ -60,6 +60,7 @@ class PonteWeb(QObject):
         "configurar_atualizacao",
         "vendas_por_grupo",
         "vendas_por_linha",
+        "obter_ranking_vendas_categorias",
     }
 
     def __init__(self, fachada: Fachada, janela: Optional[QWidget] = None,

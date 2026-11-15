@@ -36,8 +36,8 @@
   --info-claro: #EBF1F5;
 
   /* Sombras sem blur Gaussiano para máxima fluidez de renderização */
-  --sombra-suave: none;
-  --sombra-card: none;
+  --sombra-suave: 0 1px 2px rgba(43, 37, 33, 0.06);
+  --sombra-card: 0 2px 8px rgba(43, 37, 33, 0.08);
   --sombra-elevada: 0 2px 0 rgba(43, 37, 33, 0.14);
   --raio-sm: 6px;
   --raio-md: 10px;
@@ -333,7 +333,7 @@ input, select, textarea, table {
 .page-stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   max-width: 1680px;
   margin: 0 auto;
 }
@@ -414,8 +414,8 @@ input, select, textarea, table {
   background: var(--branco);
   border: 1px solid var(--cinza-borda);
   border-radius: var(--raio-md);
-  padding: 16px 18px;
-  box-shadow: var(--sombra-suave);
+  padding: 18px 20px;
+  box-shadow: var(--sombra-card);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -445,12 +445,12 @@ input, select, textarea, table {
 .kpi-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .kpi-row {
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 
 .kpi-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -823,7 +823,7 @@ input, select, textarea, table {
 .graficos-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 @media (max-width: 1020px) {
@@ -935,7 +935,7 @@ input, select, textarea, table {
 .split-2 {
   display: grid;
   grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr);
-  gap: 16px;
+  gap: 20px;
   align-items: start;
 }
 
@@ -1020,4 +1020,78 @@ input, select, textarea, table {
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* ==========================================================================
+   Ranking de vendas (Top 10)
+   ========================================================================== */
+.ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ranking-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.ranking-row:hover {
+  background: var(--marca-clara);
+}
+
+.ranking-pos {
+  font-weight: 600;
+  color: var(--cinza-suave);
+}
+
+.ranking-nome {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ranking-bar-track {
+  height: 6px;
+  background: var(--cinza-fundo-2);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.ranking-bar-fill {
+  height: 100%;
+  background: var(--marca);
+  border-radius: 3px;
+}
+
+.ranking-valor {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ranking-toggle {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--cinza-borda-forte);
+  background: transparent;
+  color: var(--cinza-texto);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ranking-toggle.ativo {
+  background: var(--marca);
+  border-color: var(--marca);
+  color: var(--branco);
+}
+
+.ranking-footer {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--cinza-suave);
+  text-align: right;
 }

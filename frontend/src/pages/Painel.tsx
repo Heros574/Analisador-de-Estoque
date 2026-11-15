@@ -463,31 +463,15 @@ function RankingVendasCard({
         <div style={{ display: "flex", gap: 6 }}>
           <button
             type="button"
+            className={`ranking-toggle ${metrica === "quantidade" ? "ativo" : ""}`}
             onClick={() => setMetrica("quantidade")}
-            style={{
-              padding: "4px 10px",
-              borderRadius: 6,
-              border: "1px solid var(--cinza-borda, #ddd)",
-              background: metrica === "quantidade" ? "var(--marca)" : "transparent",
-              color: metrica === "quantidade" ? "#fff" : "inherit",
-              cursor: "pointer",
-              fontSize: 12,
-            }}
           >
             Quantidade
           </button>
           <button
             type="button"
+            className={`ranking-toggle ${metrica === "valor" ? "ativo" : ""}`}
             onClick={() => setMetrica("valor")}
-            style={{
-              padding: "4px 10px",
-              borderRadius: 6,
-              border: "1px solid var(--cinza-borda, #ddd)",
-              background: metrica === "valor" ? "var(--marca)" : "transparent",
-              color: metrica === "valor" ? "#fff" : "inherit",
-              cursor: "pointer",
-              fontSize: 12,
-            }}
           >
             Valor
           </button>
@@ -507,38 +491,20 @@ function RankingVendasCard({
               return (
                 <div
                   key={`${item.posicao}-${item.nome}`}
+                  className="ranking-row"
                   title={`Quantidade: ${item.quantidade_vendida.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} | Valor: ${fmtMoedaLocal(item.valor_total_vendido)}`}
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "28px 1fr auto",
-                    gap: 8,
-                    alignItems: "center",
-                  }}
                 >
-                  <span style={{ fontWeight: 600, color: "var(--cinza-suave)" }}>
-                    {item.posicao}
-                  </span>
+                  <span className="ranking-pos">{item.posicao}</span>
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 500 }}>{item.nome}</div>
-                    <div
-                      style={{
-                        height: 6,
-                        background: "var(--cinza-fundo-2, #eee)",
-                        borderRadius: 3,
-                        marginTop: 3,
-                        overflow: "hidden",
-                      }}
-                    >
+                    <div className="ranking-nome">{item.nome}</div>
+                    <div className="ranking-bar-track">
                       <div
-                        style={{
-                          width: `${Math.min(100, Math.max(0, percentual))}%`,
-                          height: "100%",
-                          background: "var(--marca)",
-                        }}
+                        className="ranking-bar-fill"
+                        style={{ width: `${Math.min(100, Math.max(0, percentual))}%` }}
                       />
                     </div>
                   </div>
-                  <span style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                  <span className="ranking-valor">
                     {metrica === "quantidade"
                       ? valorExibido.toLocaleString("pt-BR", { minimumFractionDigits: 2 })
                       : fmtMoedaLocal(valorExibido)}
@@ -546,14 +512,7 @@ function RankingVendasCard({
                 </div>
               );
             })}
-            <div
-              style={{
-                marginTop: 8,
-                fontSize: 12,
-                color: "var(--cinza-suave)",
-                textAlign: "right",
-              }}
-            >
+            <div className="ranking-footer">
               Total:{" "}
               {metrica === "quantidade"
                 ? total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })
