@@ -28,6 +28,54 @@ export interface IndicadorItem {
   fracao?: number;
 }
 
+export interface RankingItem {
+  posicao: number;
+  nome: string;
+  quantidade_vendida: number;
+  valor_total_vendido: number;
+  percentual: number;
+  percentual_quantidade: number;
+  percentual_valor: number;
+}
+
+export interface RankingMetrica {
+  itens: RankingItem[];
+  total: number;
+  total_quantidade: number;
+  total_valor: number;
+  quantidade_itens: number;
+}
+
+export interface RankingClassificacao {
+  quantidade: RankingMetrica;
+  valor: RankingMetrica;
+}
+
+export interface RankingVendasCategorias {
+  ativo: boolean;
+  erro?: string | null;
+  linhas: RankingClassificacao;
+  grupos: RankingClassificacao;
+}
+
+export interface OcupacaoGalpao {
+  ativo: boolean;
+  sem_dados: boolean;
+  capacidade_total: number;
+  capacidade_piso: number;
+  capacidade_gondolas: number;
+  ocupado: number;
+  disponivel: number;
+  ocupado_grafico: number;
+  disponivel_grafico: number;
+  percentual_ocupado: number;
+  percentual_disponivel: number;
+  excedente: number;
+  negativo: boolean;
+  inconsistente: boolean;
+  mensagem: string;
+}
+
 export interface DadosPainel {
   faixa: {
     quando: string;
@@ -43,6 +91,7 @@ export interface DadosPainel {
   };
   criterio_abc?: "volume" | "valor";
   modo_2026?: boolean;
+  ocupacao_galpao: OcupacaoGalpao;
   abc: { A: number; B: number; C: number };
   resumo_2026?: Record<string, unknown>;
   top_vendas: { codigo: string; nome: string; valor: number; valor_fmt: string; classe?: string }[];
@@ -57,6 +106,7 @@ export interface DetalheIndicador {
   criterio: string;
   colunas: string[];
   linhas: Celula[][];
+  cellTitulos?: string[];
 }
 
 export interface StatusAtualizacao {

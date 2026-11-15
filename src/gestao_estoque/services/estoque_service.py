@@ -806,3 +806,51 @@ def indicadores_dashboard(
             "Os paletes ocupados ultrapassam a capacidade física do armazém."
         )
     return ind
+
+
+def resumo_ocupacao_galpao(ind: Indicadores) -> dict:
+    """Resumo serializável da ocupação física do galpão (paletes).
+
+    Centraliza a regra usada pelos gráficos do desktop e da web:
+
+    * ``ativo`` só é verdadeiro quando há dados de ocupação (posições
+      cadastradas ou paletes ocupados). Assim, ausência de dados é diferente de
+      galpão vazio (ocupação igual a zero).
+    * ``disponivel`` é a capacidade restante, nunca negativa.
+    * ``ocupado_grafico``/``disponivel_grafico`` limitam os setores do donut à
+      capacidade física; quando há excesso, ``inconsistente`` sinaliza o
+      problema em vez de gerar um arco negativo ou maior que a circunferência.
+    """
+    capacidade = float(ind.paletes_capacidade_fisica or 0.0)
+    ocupado = float(ind.paletes_ocupados or 0.0)
+    ativo = bool(ind.n_posicoes) or ocupado > 0.0
+
+    negativo = ativo and ocupado < 0.0
+    disponivel = min(max(capacidade - ocupado, 0.0), capacidade) if ativo else 0.0
+    excedente = max(ocupado - capacidade, 0.0) if ativo else 0.0
+    ocupado_grafico = min(max(ocupado, 0.0), capacidade) if ativo and capacidade else 0.0
+    disponivel_grafico = max(capacidade - ocupado_grafico, 0.0) if ativo else 0.0
+
+    percentual_ocupado = (ocupado / capacidade * 100.0) if ativo and capacidade else 0.0
+    percentual_ocupado = max(percentual_ocupado, 0.0)
+    percentual_disponivel = (
+        disponivel_grafico / capacidade * 100.0 if ativo and capacidade else 0.0
+    )
+    return {
+        "ativo": ativo,
+        "sem_dados": not ativo,
+        "capacidade_total": capacidade,
+        "capacidade_piso": float(config.CAPACIDADE_PISO_PALLETS),
+        "capacidade_gondolas": float(config.CAPACIDADE_GONDOLAS_PALLETS),
+        "ocupado": ocupado,
+        "disponivel": disponivel,
+        "ocupado_grafico": ocupado_grafico,
+        "disponivel_grafico": disponivel_grafico,
+        "percentual_ocupado": percentual_ocupado,
+        "percentual_disponivel": percentual_disponivel,
+        "excedente": excedente,
+        "negativo": negativo,
+        "inconsistente": excedente > 1e-9 or negativo,
+    }
+
+# Aliases de compatibilidade para o ranking de vendas por categoria.\nfrom gestao_estoque.services import ranking_vendas as _ranking_vendas_compat\n\ndef ranking_vendas_categorias(*args, **kwargs):\n    return _ranking_vendas_compat.ranking_vendas_categorias(*args, **kwargs)\n\n\ndef montar_ranking_vendas_categorias(*args, **kwargs):\n    return _ranking_vendas_compat.montar_ranking_vendas_categorias(*args, **kwargs)\n\n\ndef separar_ranking_vendas_categorias(*args, **kwargs):\n    return _ranking_vendas_compat.separar_ranking_vendas_categorias(*args, **kwargs)\n\n\ndef obter_ranking_vendas_categorias(*args, **kwargs):\n    return _ranking_vendas_compat.obter_ranking_vendas_categorias(*args, **kwargs)\n

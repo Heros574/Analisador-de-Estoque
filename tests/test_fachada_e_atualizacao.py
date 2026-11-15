@@ -16,14 +16,9 @@ from gestao_estoque.atualizacao.servico import ServicoAtualizacao
 from gestao_estoque.services import estoque_service
 
 TITULOS_ESPERADOS = [
-    "Ocupação atual",
-    "Ocupação projetada",
-    "Pallets ocupados",
-    "Pallets disponíveis",
     "Venda média / mês",
     "Estoque excedente",
     "Disponibilidade negativa",
-    "Ocupação física",
     "Itens com déficit",
     "Compra recomendada",
     "Mais vendido (média/mês)",
@@ -35,20 +30,25 @@ TITULOS_ESPERADOS = [
 # 1) Fachada — Painel e detalhes (paridade com test_dashboard.py)
 # ---------------------------------------------------------------------------
 
-def test_fachada_painel_tem_doze_indicadores_na_ordem_e_layout(conexao):
+def test_fachada_painel_indicadores_na_ordem_e_layout(conexao):
     f = Fachada(conexao)
     dados = f.painel()
     inds = dados["indicadores"]
-    assert len(inds) == 12
+    assert len(inds) == 7
     assert [i["titulo"] for i in inds] == TITULOS_ESPERADOS
 
     layout = dados["layout"]
     assert layout["destaques"] == ["mais_vendido", "menos_vendido"]
-    assert [len(f_) for f_ in layout["fileiras"]] == [4, 3, 3]
-    # Os 10 primeiros têm unidade explícita; os 2 destaques têm legenda ("un./mês")
-    for i in inds[:10]:
+    assert [len(f_) for f_ in layout["fileiras"]] == [3, 2]
+    # Ocupação saiu dos cartões: é exclusiva do donut da seção de gráficos.
+    chaves = [i["chave"] for i in inds]
+    assert "ocupacao" not in chaves
+    assert "pallets_ocupados" not in chaves
+    assert "pallets_disponiveis" not in chaves
+    # Os 5 primeiros têm unidade explícita; os 2 destaques têm legenda ("un./mês")
+    for i in inds[:5]:
         assert i["unidade"] != ""
-    for i in inds[10:]:
+    for i in inds[5:]:
         assert i["unidade"] == ""
         assert "un./mês" in i["legenda"]
 
@@ -75,9 +75,9 @@ def test_fachada_produtos_na_faixa_e_detalhes_consistentes(conexao):
 def test_fachada_todas_as_chaves_de_detalhe_e_abc(conexao):
     f = Fachada(conexao)
     chaves = [
-        "produtos", "ocupacao", "ocupacao_projetada", "pallets_ocupados",
+        "produtos", "ocupacao", "pallets_ocupados",
         "pallets_disponiveis", "venda", "excedente", "negativa",
-        "ocupacao_fisica", "itens_deficit", "volumes_compra",
+        "itens_deficit", "volumes_compra",
         "mais_vendido", "menos_vendido",
     ]
     for c in chaves:

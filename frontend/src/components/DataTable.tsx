@@ -27,6 +27,7 @@ interface Props {
   alturaMax?: number;
   vazioTexto?: string;
   tamanhoPagina?: number;
+  cellTitulos?: string[]; // título para o tooltip da primeira coluna (linha a linha)
 }
 
 export const DataTable: React.FC<Props> = ({
@@ -40,6 +41,7 @@ export const DataTable: React.FC<Props> = ({
   alturaMax = 540,
   vazioTexto = "Nenhum registro encontrado.",
   tamanhoPagina = 50,
+  cellTitulos,
 }) => {
   const [buscaLocal, setBuscaLocal] = useState("");
   const [ordemCol, setOrdemCol] = useState<number | null>(null);
@@ -210,7 +212,8 @@ export const DataTable: React.FC<Props> = ({
             </thead>
             <tbody>
               {visiveis.map((linha, rIdx) => {
-                const chave = linha[0]?.t ?? String(rIdx);
+                const originalIdx = paginaSegura * tamanhoPagina + rIdx;
+                const chave = linha[0]?.t ?? String(originalIdx);
                 const sel = chaveSelecionada != null && chaveSelecionada === chave;
                 return (
                   <tr
@@ -224,8 +227,9 @@ export const DataTable: React.FC<Props> = ({
                       if (typeof cel.v === "number") classes.push("num");
                       else if (cIdx === 0) classes.push("col-chave");
                       if (cel.tom) classes.push(`tom-${cel.tom}`);
+                      const title = cellTitulos && cIdx === 0 ? cellTitulos[originalIdx] : undefined;
                       return (
-                        <td key={cIdx} className={classes.join(" ") || undefined}>
+                        <td key={cIdx} className={classes.join(" ") || undefined} title={String(title || "")}>
                           {cel.t}
                         </td>
                       );

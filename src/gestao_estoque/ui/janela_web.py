@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QMainWindow
 
 from gestao_estoque import config
 from gestao_estoque.api.fachada import Fachada
+from gestao_estoque.services.dados import carregar_supabase
 from gestao_estoque.ui import recursos, tema
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.ponte import PonteWeb
@@ -52,10 +53,6 @@ class JanelaWeb(QMainWindow):
         logo = recursos.caminho_recurso("logo.png")
         if logo is not None:
             self.setWindowIcon(QIcon(str(logo)))
-
-from gestao_estoque.services.dados import carregar_supabase
-
-# ...
 
         self.fachada = Fachada(ctx.conn, usuario=ctx.usuario,
                                cliente_supabase=ctx.cliente_supabase)

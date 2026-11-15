@@ -183,9 +183,8 @@ class PaginaDashboard(PaginaBase):
             ao_clicar=lambda: self._detalhar("menos_vendido"))
 
         self._na_ordem = (
-            self.ind_ocupacao, self.ind_ocupacao_proj,
-            self.ind_paletes_ocupados, self.ind_paletes_disp, self.ind_venda,
-            self.ind_excedente, self.ind_negativo, self.ind_ocupacao_fisica,
+            self.ind_ocupacao, self.ind_paletes_ocupados, self.ind_paletes_disp,
+            self.ind_venda, self.ind_excedente, self.ind_negativo,
             self.ind_deficit, self.ind_compra,
             self.ind_mais_vendido, self.ind_menos_vendido,
         )
@@ -201,12 +200,11 @@ class PaginaDashboard(PaginaBase):
         # Destaques na parte de cima, dividindo a largura total.
         self._fileira(cartoes=(self.ind_mais_vendido, self.ind_menos_vendido))
 
-        # Os outros 10 indicadores em exatamente 3 fileiras: 4 + 3 + 3.
+        # Os restantes 8 indicadores em exatamente 3 fileiras: 3 + 3 + 2.
         fileiras = (
-            (self.ind_ocupacao, self.ind_ocupacao_proj,
-             self.ind_paletes_ocupados, self.ind_paletes_disp),
+            (self.ind_ocupacao, self.ind_paletes_ocupados, self.ind_paletes_disp),
             (self.ind_venda, self.ind_excedente, self.ind_negativo),
-            (self.ind_ocupacao_fisica, self.ind_deficit, self.ind_compra),
+            (self.ind_deficit, self.ind_compra),
         )
         for cartoes in fileiras:
             self._fileira(cartoes)

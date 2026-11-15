@@ -65,6 +65,507 @@ interface Props {
   aoStatus: (msg: string) => void;
 }
 
+// Formata quantidades de paletes sem inventar casas decimais.
+const formatarPaletes = (v: number) =>
+  v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+
+// Valores monetários das vendas usam R$ e duas casas, como no restante do painel.
+const formatarMoeda = (v: number) =>
+  v.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+// Percentuais seguem o padrão pt-BR (vírgula decimal).
+const formatarPct = (v: number) =>
+  `${v.toLocaleString("pt-BR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })}%`;
+
+interface FatiaDonut {
+  nome: string;
+  /** Valor usado para desenhar o arco (já limitado à capacidade). */
+  valor: number;
+  /** Valor exibido no tooltip/legenda (pode ser o bruto, acima da capacidade). */
+  exibicao?: number;
+  /** Percentual exibido; quando omitido, é calculado sobre o total dos arcos. */
+  percentual?: number;
+  cor?: string;
+}
+
+// Donut puro (SVG), sem dependências externas. Recebe os números já calculados
+// pelo backend: o front-end apenas desenha e formata.
+function DonutChart({
+  dados,
+  percentualCentral,
+  rotuloCentral,
+  centroValor,
+  centroRotulo,
+  tamanho = 210,
+  formatar = formatarPaletes,
+}: {
+  dados: FatiaDonut[];
+  percentualCentral?: number;
+  rotuloCentral?: string;
+  centroValor?: string;
+  centroRotulo?: string;
+  tamanho?: number;
+  formatar?: (v: number) => string;
+}) {
+  const total = dados.reduce((s, d) => s + d.valor, 0);
+  const cx = tamanho / 2;
+  const cy = tamanho / 2;
+  const r = tamanho * 0.38;
+  const rInner = tamanho * 0.27;
+
+  let acumulado = 0;
+  const arcos = dados.map((d, indice) => {
+    const fracao = total > 0 ? d.valor / total : 0;
+    const angulo = fracao * 360;
+    const startRad = acumulado * 2 * Math.PI - Math.PI / 2;
+    acumulado += fracao;
+    const endRad = acumulado * 2 * Math.PI - Math.PI / 2;
+    const grandeArco = angulo > 180 ? 1 : 0;
+    const x1 = cx + r * Math.cos(startRad);
+    const y1 = cy + r * Math.sin(startRad);
+    const x2 = cx + r * Math.cos(endRad);
+    const y2 = cy + r * Math.sin(endRad);
+    const x1in = cx + rInner * Math.cos(startRad);
+    const y1in = cy + rInner * Math.sin(startRad);
+    const x2in = cx + rInner * Math.cos(endRad);
+    const y2in = cy + rInner * Math.sin(endRad);
+    // Fatias zeradas não são desenhadas; continuam na legenda.
+    if (fracao <= 0) return null;
+    const pctItem = d.percentual ?? (total > 0 ? fracao * 100 : 0);
+    const absoluto = d.exibicao ?? d.valor;
+    const titulo = `${d.nome}: ${formatar(absoluto)} (${formatarPct(pctItem)})`;
+    // Um arco de 360° tem início e fim no mesmo ponto e não é renderizado pelo SVG.
+    // Para 100% (galpão cheio ou vazio) desenhamos um anel completo.
+    if (fracao >= 1 - 1e-9) {
+      return (
+        <circle
+          key={`${d.nome}-${indice}`}
+          cx={cx}
+          cy={cy}
+          r={(r + rInner) / 2}
+          fill="none"
+          stroke={d.cor || "var(--marca)"}
+          strokeWidth={r - rInner}
+        >
+          <title>{titulo}</title>
+        </circle>
+      );
+    }
+    return (
+      <path
+        key={`${d.nome}-${indice}`}
+        d={`M ${x1in} ${y1in} L ${x1} ${y1} A ${r} ${r} 0 ${grandeArco} 1 ${x2} ${y2} L ${x2in} ${y2in} A ${rInner} ${rInner} 0 ${grandeArco} 0 ${x1in} ${y1in} Z`}
+        fill={d.cor || "var(--marca)"}
+        stroke="var(--branco)"
+        strokeWidth={1.5}
+      >
+        <title>{titulo}</title>
+      </path>
+    );
+  });
+
+  return (
+    <div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 24,
+          padding: "4px 8px 14px",
+          flexWrap: "wrap",
+        }}
+      >
+        <svg
+          width={tamanho}
+          height={tamanho}
+          viewBox={`0 0 ${tamanho} ${tamanho}`}
+          role="img"
+          aria-label="Gráfico donut"
+        >
+          <circle cx={cx} cy={cy} r={r} fill="var(--cinza-fundo-2)" />
+          {arcos}
+          <circle cx={cx} cy={cy} r={rInner} fill="var(--branco)" />
+          {percentualCentral !== undefined && (
+            <>
+              <text
+                x={cx}
+                y={cy - 2}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                style={{ fontSize: tamanho * 0.12, fontWeight: 800, fill: "var(--grafite)" }}
+              >
+                {formatarPct(percentualCentral)}
+              </text>
+              <text
+                x={cx}
+                y={cy + tamanho * 0.1}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                style={{ fontSize: tamanho * 0.052, fontWeight: 700, fill: "var(--cinza-suave)" }}
+              >
+                {rotuloCentral || ""}
+              </text>
+            </>
+          )}
+        </svg>
+        {(centroValor || centroRotulo) && percentualCentral === undefined && (
+          <div style={{ textAlign: "center", minWidth: 110 }}>
+            {centroValor && (
+              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--grafite)" }}>
+                {centroValor}
+              </div>
+            )}
+            {centroRotulo && (
+              <div style={{ fontSize: 11, color: "var(--cinza-suave)" }}>{centroRotulo}</div>
+            )}
+          </div>
+        )}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+        {dados.map((d, indice) => {
+          const pctItem = d.percentual ?? (total > 0 ? (d.valor / total) * 100 : 0);
+          return (
+            <div
+              key={`${d.nome}-legenda-${indice}`}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "3px 6px",
+                borderRadius: 6,
+                background: "var(--cinza-fundo)",
+              }}
+            >
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: 3,
+                  background: d.cor || "var(--marca)",
+                  flex: "0 0 auto",
+                }}
+              />
+              <span style={{ color: "var(--cinza-texto)", fontWeight: 600 }}>{d.nome}</span>
+              <span
+                style={{
+                  marginLeft: "auto",
+                  fontWeight: 800,
+                  color: "var(--grafite)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {formatar(d.exibicao ?? d.valor)}
+              </span>
+              <span
+                style={{
+                  width: 58,
+                  textAlign: "right",
+                  fontWeight: 700,
+                  color: "var(--cinza-suave)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {formatarPct(pctItem)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Componente de gráfico de barras simples (SVG puro)
+function BarrasChart({
+  dados,
+  cor = "var(--marca)",
+}: {
+  dados: { nome: string; valor: number }[];
+  cor?: string;
+}) {
+  const maxValor = Math.max(...dados.map((d) => d.valor), 1);
+  return (
+    <div style={{ padding: 12 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "flex-end",
+          gap: 10,
+          height: 160,
+          paddingBottom: 24,
+        }}
+      >
+        {dados.map((d) => {
+          const altura = (d.valor / maxValor) * 100;
+          return (
+            <div
+              key={d.nome}
+              title={`${d.nome}: ${d.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`}
+              style={{
+                display: "flex",
+                flexDirection: "column-reverse",
+                alignItems: "center",
+                gap: 4,
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              <div
+                style={{
+                  width: "62%",
+                  height: `${altura}%`,
+                  background: cor,
+                  borderRadius: "4px 4px 0 0",
+                }}
+              />
+              <span
+                style={{
+                  fontSize: 10,
+                  color: "var(--cinza-suave)",
+                  writingMode: "vertical-rl",
+                  textOrientation: "mixed",
+                }}
+              >
+                {d.nome}
+              </span>
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 600,
+                  color: "var(--grafite)",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {d.valor.toLocaleString("pt-BR", { minimumFractionDigits: 0 })}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+interface RankingItem {
+  posicao: number;
+  nome: string;
+  quantidade_vendida: number;
+  valor_total_vendido: number;
+  percentual: number;
+  percentual_quantidade: number;
+  percentual_valor: number;
+}
+
+interface RankingMetrica {
+  itens: RankingItem[];
+  total: number;
+  total_quantidade: number;
+  total_valor: number;
+  quantidade_itens: number;
+}
+
+interface RankingClassificacao {
+  quantidade: RankingMetrica;
+  valor: RankingMetrica;
+}
+
+interface RankingVendasCategorias {
+  ativo: boolean;
+  erro?: string | null;
+  linhas: RankingClassificacao;
+  grupos: RankingClassificacao;
+}
+
+function RankingVendasCard({
+  titulo,
+  subtitulo,
+  classificacao,
+  dados,
+  erro,
+}: {
+  titulo: string;
+  subtitulo: string;
+  classificacao: "linhas" | "grupos";
+  dados: RankingVendasCategorias | null;
+  erro: string | null;
+}) {
+  const [metrica, setMetrica] = useState<"quantidade" | "valor">("quantidade");
+
+  const fmtMoedaLocal = (v: number) =>
+    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  if (erro) {
+    return (
+      <div className="cartao">
+        <div className="cartao-header">
+          <div>
+            <h3 className="cartao-titulo">{titulo}</h3>
+            <div className="cartao-subtitulo">{subtitulo}</div>
+          </div>
+        </div>
+        <div style={{ padding: 16, color: "var(--vermelho)" }}>{erro}</div>
+      </div>
+    );
+  }
+
+  if (!dados) {
+    return (
+      <div className="cartao">
+        <div className="cartao-header">
+          <div>
+            <h3 className="cartao-titulo">{titulo}</h3>
+            <div className="cartao-subtitulo">{subtitulo}</div>
+          </div>
+        </div>
+        <div style={{ padding: 16 }}>Carregando ranking...</div>
+      </div>
+    );
+  }
+
+  if (!dados.ativo) {
+    return (
+      <div className="cartao">
+        <div className="cartao-header">
+          <div>
+            <h3 className="cartao-titulo">{titulo}</h3>
+            <div className="cartao-subtitulo">{subtitulo}</div>
+          </div>
+        </div>
+        <div style={{ padding: 16 }}>Sem dados de ranking disponiveis.</div>
+      </div>
+    );
+  }
+
+  const bloco = dados[classificacao];
+  const metricaDados = bloco?.[metrica];
+  const itens = metricaDados?.itens ?? [];
+  const total =
+    metrica === "quantidade"
+      ? metricaDados?.total_quantidade ?? 0
+      : metricaDados?.total_valor ?? 0;
+
+  return (
+    <div className="cartao">
+      <div className="cartao-header">
+        <div>
+          <h3 className="cartao-titulo">{titulo}</h3>
+          <div className="cartao-subtitulo">{subtitulo}</div>
+        </div>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button
+            type="button"
+            onClick={() => setMetrica("quantidade")}
+            style={{
+              padding: "4px 10px",
+              borderRadius: 6,
+              border: "1px solid var(--cinza-borda, #ddd)",
+              background: metrica === "quantidade" ? "var(--marca)" : "transparent",
+              color: metrica === "quantidade" ? "#fff" : "inherit",
+              cursor: "pointer",
+              fontSize: 12,
+            }}
+          >
+            Quantidade
+          </button>
+          <button
+            type="button"
+            onClick={() => setMetrica("valor")}
+            style={{
+              padding: "4px 10px",
+              borderRadius: 6,
+              border: "1px solid var(--cinza-borda, #ddd)",
+              background: metrica === "valor" ? "var(--marca)" : "transparent",
+              color: metrica === "valor" ? "#fff" : "inherit",
+              cursor: "pointer",
+              fontSize: 12,
+            }}
+          >
+            Valor
+          </button>
+        </div>
+      </div>
+      <div style={{ padding: 16 }}>
+        {itens.length === 0 ? (
+          <div>Sem registros.</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {itens.map((item) => {
+              const valorExibido =
+                metrica === "quantidade"
+                  ? item.quantidade_vendida
+                  : item.valor_total_vendido;
+              const percentual = item.percentual;
+              return (
+                <div
+                  key={`${item.posicao}-${item.nome}`}
+                  title={`Quantidade: ${item.quantidade_vendida.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} | Valor: ${fmtMoedaLocal(item.valor_total_vendido)}`}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "28px 1fr auto",
+                    gap: 8,
+                    alignItems: "center",
+                  }}
+                >
+                  <span style={{ fontWeight: 600, color: "var(--cinza-suave)" }}>
+                    {item.posicao}
+                  </span>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 500 }}>{item.nome}</div>
+                    <div
+                      style={{
+                        height: 6,
+                        background: "var(--cinza-fundo-2, #eee)",
+                        borderRadius: 3,
+                        marginTop: 3,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${Math.min(100, Math.max(0, percentual))}%`,
+                          height: "100%",
+                          background: "var(--marca)",
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <span style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+                    {metrica === "quantidade"
+                      ? valorExibido.toLocaleString("pt-BR", { minimumFractionDigits: 2 })
+                      : fmtMoedaLocal(valorExibido)}
+                  </span>
+                </div>
+              );
+            })}
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 12,
+                color: "var(--cinza-suave)",
+                textAlign: "right",
+              }}
+            >
+              Total:{" "}
+              {metrica === "quantidade"
+                ? total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })
+                : fmtMoedaLocal(total)}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
   const [dados, setDados] = useState<DadosPainel | null>(null);
   const [detalhe, setDetalhe] = useState<DetalheIndicador | null>(null);
@@ -73,18 +574,96 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
     nomes: string[];
     itens?: { codigo: string; descricao: string }[];
   } | null>(null);
+  const [modoAnalise, setModoAnalise] = useState<"rop" | "consumo">("rop");
+  const [ropData, setRopData] = useState<{
+    ativo: boolean;
+    produtos_abaixo: number;
+    produtos_acima: number;
+    deficit_total: number;
+    rop_estimado: number;
+    itens: Array<{codigo: string; descricao: string; estoque_atual: number; rop_calculado: number; abaixo_rop: boolean; acima_rop: boolean; deficit: number; status: string}>;
+  } | null>(null);
+  const [consumoData, setConsumoData] = useState<{
+    ativo: boolean;
+    media_diaria_geral: number;
+    qtd_total_vendida: number;
+    produtos_sem_historico: number;
+    produtos_necessitam_reposicao: number;
+    itens: Array<{codigo: string; descricao: string; qtd_vendida_trimestre: number; media_diaria: number; desvio_padrao: number; coeficiente_variacao: number; cobertura_dias: number; status: string}>;
+  } | null>(null);
+  const [rankingVendas, setRankingVendas] = useState<RankingVendasCategorias | null>(null);
+  const [erroRankingVendas, setErroRankingVendas] = useState<string | null>(null);
 
   const carregar = async (forcar = false) => {
     try {
       const d = await chamar<DadosPainel>("painel", forcar ? { forcar: true } : {});
       setDados(d);
+
+      // Carrega ranking de vendas por linha e grupo (uma unica consulta)
+      try {
+        const rv = await chamar<RankingVendasCategorias>("obter_ranking_vendas_categorias", {});
+        setRankingVendas(rv);
+        setErroRankingVendas(null);
+      } catch (e) {
+        setRankingVendas(null);
+        setErroRankingVendas((e as Error).message || "Erro ao carregar ranking de vendas");
+      }
     } catch (e) {
       aoStatus((e as Error).message);
     }
   };
 
+  const carregarAnalise = async (novo: "rop" | "consumo") => {
+    try {
+      if (novo === "rop") {
+        const r = await chamar<any>("rop_analise", {});
+        setRopData({
+          ativo: r.ativo,
+          produtos_abaixo: r.produtos_abaixo,
+          produtos_acima: r.produtos_acima,
+          deficit_total: r.deficit_total,
+          rop_estimado: r.rop_estimado,
+          itens: (r.itens || []).map((i: any) => ({
+            codigo: i.codigo,
+            descricao: i.descricao || i.codigo,
+            estoque_atual: i.estoque_atual,
+            rop_calculado: i.rop_calculado,
+            abaixo_rop: i.abaixo_rop,
+            acima_rop: i.acima_rop,
+            deficit: i.deficit,
+            status: i.status,
+          })),
+        });
+      } else {
+        const c = await chamar<any>("consumo_analise", {});
+        setConsumoData({
+          ativo: c.ativo,
+          media_diaria_geral: c.media_diaria_geral,
+          qtd_total_vendida: c.qtd_total_vendida,
+          produtos_sem_historico: c.produtos_sem_historico,
+          produtos_necessitam_reposicao: c.produtos_necessitam_reposicao,
+          itens: (c.itens || []).map((i: any) => ({
+            codigo: i.codigo,
+            descricao: i.descricao || i.codigo,
+            qtd_vendida_trimestre: i.qtd_vendida_trimestre,
+            media_diaria: i.media_diaria,
+            desvio_padrao: i.desvio_padrao,
+            coeficiente_variacao: i.coeficiente_variacao,
+            cobertura_dias: i.cobertura_dias,
+            status: i.status,
+          })),
+        });
+      }
+    } catch (e) {
+      aoStatus((e as Error).message);
+      if (novo === "rop") setRopData(null);
+      else setConsumoData(null);
+    }
+  };
+
   useEffect(() => {
     carregar();
+    carregarAnalise("rop");
   }, []);
 
   const trocarCriterioAbc = async (novo: "volume" | "valor") => {
@@ -92,10 +671,19 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
       await chamar("definir_criterio_abc", { criterio: novo });
       invalidarCacheCliente();
       await carregar(true);
+      await carregarAnalise(modoAnalise);
       aoStatus(`Critério ABC alterado para ${novo === "volume" ? "Volume (unidades)" : "Valor (R$)"}`);
     } catch (e) {
       aoStatus((e as Error).message);
     }
+  };
+
+  const trocarModoAnalise = async (novo: "rop" | "consumo") => {
+    setModoAnalise(novo);
+    await carregarAnalise(novo);
+    aoStatus(
+      `Análise alterada para ${novo === "rop" ? "Ponto de Ressuprimento" : "Média de Consumo"}`
+    );
   };
 
   const abrirDetalhe = async (chave: string) => {
@@ -149,8 +737,8 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
         }
         title={ind.valor_completo ? `${ind.valor_completo} — ${ind.dica}` : ind.dica}
         onClick={() => abrirDetalhe(ind.chave)}
-        data-testid={`kpi-${ind.chave}`}
-      >
+        data-testid={`kpi-${ind.chave}`}>
+
         <div className="kpi-top">
           <span className="kpi-titulo">{ind.titulo}</span>
           <span className="kpi-icon-badge">{iconeIndicador(ind.chave)}</span>
@@ -227,10 +815,30 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
           >
             Valor (R$)
           </button>
+          <button
+            type="button"
+            className={`btn ${modoAnalise === "rop" ? "btn-primario" : ""}`}
+            style={{ padding: "4px 10px", fontSize: 12 }}
+            onClick={() => trocarModoAnalise("rop")}
+            data-testid="seletor-rop"
+            title="Ponto de Ressuprimento"
+          >
+            Ponto de Ressuprimento
+          </button>
+          <button
+            type="button"
+            className={`btn ${modoAnalise === "consumo" ? "btn-primario" : ""}`}
+            style={{ padding: "4px 10px", fontSize: 12 }}
+            onClick={() => trocarModoAnalise("consumo")}
+            data-testid="seletor-consumo"
+            title="Média de Consumo"
+          >
+            Média de Consumo
+          </button>
         </div>
       </div>
 
-      {/* 12 indicadores: 2 destaques no topo (50/50) + 3 fileiras (4 + 3 + 3) */}
+      {/* 7 indicadores: 2 destaques no topo (50/50) + 2 fileiras (3 + 2) */}
       <div className="kpi-stack" data-testid="barra-resumo">
         <div className="kpi-row kpi-row-2">
           {dados.layout.destaques.map((c) => renderCard(c))}
@@ -242,8 +850,82 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
         ))}
       </div>
 
-      {/* Gráficos: Classificação ABC e Top 10 Vendas */}
+      {/* Gráficos: Ocupação, Classificação ABC, Top 10 e Vendas por Linha/Grupo */}
       <div className="graficos-grid">
+        {/* Ocupação física do galpão (donut) — fonte única da informação */}
+        <div className="cartao" data-testid="grafico-ocupacao">
+          <div className="cartao-header">
+            <div>
+              <h3 className="cartao-titulo">Ocupação do Galpão</h3>
+              <div className="cartao-subtitulo">
+                Capacidade física: {formatarPaletes(dados.ocupacao_galpao.capacidade_piso)} piso +{" "}
+                {formatarPaletes(dados.ocupacao_galpao.capacidade_gondolas)} gôndolas ={" "}
+                {formatarPaletes(dados.ocupacao_galpao.capacidade_total)} paletes
+              </div>
+            </div>
+          </div>
+          {!dados.ocupacao_galpao.ativo ? (
+            <div
+              style={{
+                padding: 48,
+                textAlign: "center",
+                color: "var(--cinza-suave)",
+                fontWeight: 600,
+              }}
+            >
+              Sem dados de ocupação do galpão.
+            </div>
+          ) : (
+            <div style={{ padding: "10px 16px 16px" }}>
+              {dados.ocupacao_galpao.inconsistente && (
+                <div className="alerta-box perigo" style={{ marginBottom: 12 }}>
+                  {dados.ocupacao_galpao.mensagem}
+                </div>
+              )}
+              <DonutChart
+                dados={[
+                  {
+                    nome: "Ocupado",
+                    valor: dados.ocupacao_galpao.ocupado_grafico,
+                    // O valor bruto pode ser negativo em dados inválidos; o gráfico
+                    // nunca exibe negativo (a inconsistência aparece no alerta).
+                    exibicao: Math.max(dados.ocupacao_galpao.ocupado, 0),
+                    percentual: dados.ocupacao_galpao.percentual_ocupado,
+                    cor: "#D97B2B",
+                  },
+                  {
+                    nome: "Disponível",
+                    valor: dados.ocupacao_galpao.disponivel_grafico,
+                    exibicao: dados.ocupacao_galpao.disponivel,
+                    percentual: dados.ocupacao_galpao.percentual_disponivel,
+                    cor: "#2E9E6B",
+                  },
+                ]}
+                percentualCentral={dados.ocupacao_galpao.percentual_ocupado}
+                rotuloCentral="ocupado"
+              />
+              <div
+                style={{
+                  marginTop: 10,
+                  paddingTop: 10,
+                  borderTop: "1px solid var(--cinza-borda)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontSize: 12,
+                  color: "var(--cinza-suave)",
+                  fontWeight: 600,
+                }}
+              >
+                <span>Capacidade total</span>
+                <span style={{ color: "var(--grafite)", fontWeight: 800 }}>
+                  {formatarPaletes(dados.ocupacao_galpao.capacidade_total)} paletes
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ABC */}
         <div className="cartao">
           <div className="cartao-header">
             <div>
@@ -255,7 +937,6 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
               </div>
             </div>
           </div>
-
           {somaAbc === 0 ? (
             <div style={{ padding: 48, textAlign: "center", color: "var(--cinza-suave)" }}>
               Sem dados de giro
@@ -263,6 +944,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
           ) : (
             <div className="abc-chart">
               {(
+
                 [
                   { cls: "A", val: dados.abc.A, cor: "var(--verde)" },
                   { cls: "B", val: dados.abc.B, cor: "var(--marca-ambar)" },
@@ -291,6 +973,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
           )}
         </div>
 
+        {/* Top 10 Vendas */}
         <div className="cartao">
           <div className="cartao-header">
             <div>
@@ -302,7 +985,6 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
               </div>
             </div>
           </div>
-
           {dados.top_vendas.length === 0 ? (
             <div style={{ padding: 48, textAlign: "center", color: "var(--cinza-suave)" }}>
               Sem dados de giro
@@ -330,7 +1012,138 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
             </div>
           )}
         </div>
+
+        {/* Ranking de Vendas por Grupo (Top 10) */}
+        <RankingVendasCard
+          titulo="Ranking de Vendas por Grupo"
+          subtitulo="Top 10 - faturamento trimestre 2026"
+          classificacao="grupos"
+          dados={rankingVendas}
+          erro={erroRankingVendas}
+        />
+
+        {/* Ranking de Vendas por Linha (Top 10) */}
+        <RankingVendasCard
+          titulo="Ranking de Vendas por Linha"
+          subtitulo="Top 10 - faturamento trimestre 2026"
+          classificacao="linhas"
+          dados={rankingVendas}
+          erro={erroRankingVendas}
+        />
       </div>
+
+      {/* Seção de Análise Ativa (ROP ou Consumo) */}
+      {modoAnalise === "rop" && ropData && (
+        <div className="cartao" style={{ marginTop: 16 }}>
+          <div className="cartao-header">
+            <div>
+              <h3 className="cartao-titulo">Análise: Ponto de Ressuprimento (ROP)</h3>
+              <div className="cartao-subtitulo">
+                ROP estimado: {ropData.rop_estimado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} •
+                {ropData.produtos_abaixo} abaixo • {ropData.produtos_acima} acima
+              </div>
+            </div>
+          </div>
+          <div style={{ padding: 12 }}>
+            <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Abaixo ROP</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--vermelho)" }}>{ropData.produtos_abaixo}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Acima ROP</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--verde)" }}>{ropData.produtos_acima}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Déficit Total</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{ropData.deficit_total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
+              </div>
+            </div>
+            <div style={{ maxHeight: 300, overflow: "auto" }}>
+              <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ textAlign: "left", borderBottom: "1px solid var(--cinza-borda-forte)" }}>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>SKU</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Descrição</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Estoque Atual</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>ROP</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Déficit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ropData.itens.filter((i) => i.abaixo_rop).slice(0, 10).map((i) => (
+                    <tr key={i.codigo} style={{ borderBottom: "1px solid #F0EBE4" }}>
+                      <td style={{ padding: 4, fontWeight: 600 }}>{i.codigo}</td>
+                      <td style={{ padding: 4 }}>{i.descricao}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.estoque_atual.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.rop_calculado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: 4, textAlign: "right", color: "var(--vermelho)", fontWeight: 600 }}>{i.deficit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modoAnalise === "consumo" && consumoData && (
+        <div className="cartao" style={{ marginTop: 16 }}>
+          <div className="cartao-header">
+            <div>
+              <h3 className="cartao-titulo">Análise: Média de Consumo</h3>
+              <div className="cartao-subtitulo">
+                Média diária: {consumoData.media_diaria_geral.toFixed(4)} un/dia •
+                Total trimestre: {consumoData.qtd_total_vendida.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+          </div>
+          <div style={{ padding: 12 }}>
+            <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Média Diária</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{consumoData.media_diaria_geral.toFixed(4)}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Sem Histórico</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--vermelho)" }}>{consumoData.produtos_sem_historico}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Reposição Necessária</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{consumoData.produtos_necessitam_reposicao}</div>
+              </div>
+            </div>
+            <div style={{ maxHeight: 300, overflow: "auto" }}>
+              <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ textAlign: "left", borderBottom: "1px solid var(--cinza-borda-forte)" }}>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>SKU</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Descrição</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Venda Trim.</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Média/Dia</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>CV %</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Cobertura (dias)</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {consumoData.itens.filter((i) => i.status === "insuficiente").slice(0, 10).map((i) => (
+                    <tr key={i.codigo} style={{ borderBottom: "1px solid #F0EBE4" }}>
+                      <td style={{ padding: 4, fontWeight: 600 }}>{i.codigo}</td>
+                      <td style={{ padding: 4 }}>{i.descricao}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.qtd_vendida_trimestre.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.media_diaria.toFixed(4)}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.coeficiente_variacao.toFixed(1)}%</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.cobertura_dias.toFixed(1)}</td>
+                      <td style={{ padding: 4, color: "var(--vermelho)", fontWeight: 600 }}>Insuficiente</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal de Detalhe do Indicador */}
       {detalhe && (
@@ -413,3 +1226,5 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
     </div>
   );
 };
+
+export { DonutChart, BarrasChart };

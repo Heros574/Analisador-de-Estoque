@@ -140,3 +140,78 @@ class RepositorioFaturamento:
         for venda in vendas:
             por_dia[venda.dia] = por_dia.get(venda.dia, 0.0) + venda.quantidade
         return por_dia
+
+    def buscar_ranking_vendas_categorias(self) -> list[dict[str, Any]]:
+        from gestao_estoque.repositories.supabase_ranking_vendas import COLUNAS
+        from gestao_estoque.supabase.conversao import numero, numero_opcional, texto
+
+        linhas = self._cliente.selecionar(
+            "vw_ranking_vendas_categorias",
+            colunas=COLUNAS,
+            ordem="classificacao.asc,posicao.asc",
+        )
+        assert isinstance(linhas, list)
+        resultado: list[dict[str, Any]] = []
+        for linha in linhas:
+            posicao = numero_opcional(linha.get("posicao"))
+            resultado.append(
+                {
+                    "classificacao": texto(linha.get("classificacao")).strip().lower(),
+                    "posicao": int(posicao) if posicao is not None else None,
+                    "nome": texto(linha.get("nome")).strip() or "Nao informado",
+                    "quantidade_vendida": numero(linha.get("quantidade_vendida")),
+                    "valor_total_vendido": numero(linha.get("valor_total_vendido")),
+                }
+            )
+        return resultado
+
+    def buscar_ranking_vendas_categorias(self) -> list[dict[str, Any]]:
+        from gestao_estoque.repositories.supabase_ranking_vendas import COLUNAS
+        from gestao_estoque.supabase.conversao import numero, numero_opcional, texto
+
+        linhas = self._cliente.selecionar(
+            "vw_ranking_vendas_categorias",
+            colunas=COLUNAS,
+            ordem="classificacao.asc,posicao.asc",
+        )
+        assert isinstance(linhas, list)
+        resultado: list[dict[str, Any]] = []
+        for linha in linhas:
+            posicao = numero_opcional(linha.get("posicao"))
+            resultado.append(
+                {
+                    "classificacao": texto(linha.get("classificacao")).strip().lower(),
+                    "posicao": int(posicao) if posicao is not None else None,
+                    "nome": texto(linha.get("nome")).strip() or "Nao informado",
+                    "quantidade_vendida": numero(linha.get("quantidade_vendida")),
+                    "valor_total_vendido": numero(linha.get("valor_total_vendido")),
+                }
+            )
+        return resultado
+
+    def buscar_ranking_vendas_categorias(self) -> list[dict[str, Any]]:
+        from gestao_estoque.repositories.supabase_ranking_vendas import COLUNAS
+        from gestao_estoque.supabase.conversao import numero, numero_opcional, texto
+
+        linhas = self._cliente.selecionar(
+            "vw_ranking_vendas_categorias",
+            colunas=COLUNAS,
+            ordem="classificacao.asc,posicao.asc",
+        )
+        assert isinstance(linhas, list)
+        resultado: list[dict[str, Any]] = []
+        for linha in linhas:
+            posicao = numero_opcional(linha.get("posicao"))
+            resultado.append(
+                {
+                    "classificacao": texto(linha.get("classificacao")).strip().lower(),
+                    "posicao": int(posicao) if posicao is not None else None,
+                    "nome": texto(linha.get("nome")).strip() or "Nao informado",
+                    "quantidade_vendida": numero(linha.get("quantidade_vendida")),
+                    "valor_total_vendido": numero(linha.get("valor_total_vendido")),
+                }
+            )
+        return resultado
+
+from .supabase_ranking_vendas import RepositorioRankingVendas, RepositorioRankingVendasCategorias, RepositorioRanking
+

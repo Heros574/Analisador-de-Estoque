@@ -13,10 +13,11 @@ from gestao_estoque import config
 from gestao_estoque.api.formatacao import celula, fmt_moeda, fmt_num, fmt_pct
 from gestao_estoque.repositories import faturamento_repo, giro_repo, produto_repo
 from gestao_estoque.services import estoque_service
+from gestao_estoque.services.dados import DadosOperacionais
 
 CHAVES = (
-    "ocupacao", "ocupacao_projetada", "pallets_ocupados", "pallets_disponiveis",
-    "venda", "excedente", "negativa", "ocupacao_fisica", "itens_deficit",
+    "ocupacao", "pallets_ocupados", "pallets_disponiveis",
+    "venda", "excedente", "negativa", "itens_deficit",
     "volumes_compra", "mais_vendido", "menos_vendido", "produtos",
 )
 
@@ -26,7 +27,9 @@ def nome_produto(produto, codigo: str) -> str:
     return ((produto.descricao if produto and produto.descricao else "") or str(codigo))
 
 
-def produtos_por_codigo(conn: sqlite3.Connection) -> dict:
+def produtos_por_codigo(conn) -> dict:
+    if isinstance(conn, DadosOperacionais):
+        return dict(conn.produtos)
     return produto_repo.mapa(conn)
 
 
@@ -76,7 +79,10 @@ def detalhe_indicador(
     crit = estoque_service.obter_criterio_abc(conn, criterio_abc)
     if ind is None:
         ind = estoque_service.indicadores_dashboard(conn, criterio_abc=crit)
-    modo_2026 = faturamento_repo.tem_demanda_2026(conn)
+    if isinstance(conn, DadosOperacionais):
+        modo_2026 = conn.usa_demanda_2026
+    else:
+        modo_2026 = faturamento_repo.tem_demanda_2026(conn)
 
     if chave == "produtos":
         produtos = estoque_service.produtos_que_entram_nas_contas(conn)
@@ -161,8 +167,11 @@ def detalhe_indicador(
                 ("Código", "Descrição", "Venda média/mês", "Demanda/dia", "Cobertura (dias)"),
                 _linhas_giro(giros, produtos_por_codigo(conn), criterio_abc=crit, modo_2026=True))
 
-        giros = sorted(giro_repo.mapa(conn).values(),
-                       key=lambda g: g.venda_media_mes, reverse=True)
+        if isinstance(conn, DadosOperacionais):
+            giros = []
+        else:
+            giros = sorted(giro_repo.mapa(conn).values(),
+                           key=lambda g: g.venda_media_mes, reverse=True)
         return _detalhe(
             chave, "Venda média por mês", fmt_num(ind.total_venda_mes, 2), "un./mês",
             "Somatório da venda média mensal de todos os produtos com giro (aba 'Giro').",
@@ -186,8 +195,11 @@ def detalhe_indicador(
                 ("Código", "Descrição", "Venda média/mês", "Demanda/dia", "Cobertura (dias)"),
                 _linhas_giro(giros, produtos, criterio_abc=crit, modo_2026=True))
 
-        giros = sorted(giro_repo.mapa(conn).values(),
-                       key=lambda g: g.venda_media_mes, reverse=maior)
+        if isinstance(conn, DadosOperacionais):
+            giros = []
+        else:
+            giros = sorted(giro_repo.mapa(conn).values(),
+                           key=lambda g: g.venda_media_mes, reverse=maior)
         valor = (nome_produto(produtos.get(giros[0].codigo), giros[0].codigo)
                  if giros else "—")
         ordem = "maior para o menor" if maior else "menor para o maior"

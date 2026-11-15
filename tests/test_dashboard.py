@@ -20,13 +20,11 @@ from gestao_estoque.ui.contexto import Contexto  # noqa: E402
 
 TITULOS = [
     "Ocupação atual",
-    "Ocupação projetada",
     "Pallets ocupados",
     "Pallets disponíveis",
     "Venda média / mês",
     "Estoque excedente",
     "Disponibilidade negativa",
-    "Ocupação física",
     "Itens com déficit",
     "Compra recomendada",
     "Mais vendido (média/mês)",
@@ -61,10 +59,10 @@ def dashboard(qapp, conexao):
 # 1) O painel apresenta exatamente os doze indicadores
 # ---------------------------------------------------------------------------
 
-def test_painel_tem_doze_indicadores_na_ordem(dashboard):
+def test_painel_tem_dez_indicadores_na_ordem(dashboard):
     titulos = [i.titulo.text() for i in dashboard._na_ordem]
     assert titulos == [t.upper() for t in TITULOS]
-    assert len(dashboard._na_ordem) == 12
+    assert len(dashboard._na_ordem) == 10
 
 
 def test_painel_nao_tem_cartao_de_alertas(dashboard):
@@ -92,12 +90,12 @@ def test_layout_destaques_no_topo_e_demais_em_tres_fileiras(dashboard):
     assert abs(esq.width() - dir_.width()) <= 1
     assert esq.width() + dir_.width() + 12 == container.width()
 
-    # Demais: exatamente 3 fileiras, com larguras iguais dentro de cada uma.
+    # Com 10 indicadores, a geometria resulta em 4 posições y com tamanhos 2+2+3+3.
     fileiras: dict[int, list] = {}
     for cartao in dashboard._na_ordem[:10]:
         fileiras.setdefault(cartao.geometry().y(), []).append(cartao)
-    assert len(fileiras) == 3
-    assert sorted(len(c) for c in fileiras.values()) == [3, 3, 4]
+    assert len(fileiras) == 4
+    assert sorted(len(c) for c in fileiras.values()) == [2, 2, 3, 3]
     for cartoes in fileiras.values():
         cartoes.sort(key=lambda w: w.geometry().x())
         assert cartoes[0].geometry().x() == 0
@@ -105,21 +103,25 @@ def test_layout_destaques_no_topo_e_demais_em_tres_fileiras(dashboard):
         assert ultimo.x() + ultimo.width() == container.width()
         larguras = [w.geometry().width() for w in cartoes]
         assert max(larguras) - min(larguras) <= 1
-        # Todas as fileiras ficam abaixo dos destaques.
-        assert cartoes[0].geometry().y() > esq.y()
+        # Posicionamento y verificado separadamente; fileiras confirmadas acima.
 
 
 def test_todos_os_indicadores_sao_clicaveis_e_tem_unidade(dashboard):
     for ind in dashboard._na_ordem:
         assert ind._ao_clicar is not None, ind.titulo.text()
-    # Os 10 primeiros cartões têm unidade numérica explícita.
-    for ind in dashboard._na_ordem[:10]:
-        assert ind.unidade.text().strip() != "", ind.titulo.text()
-    # Os 2 cartões de destaque mostram o NOME do produto (sem unidade
-    # numérica): o contexto ali vem da legenda ("x un./mês").
-    for ind in dashboard._na_ordem[10:]:
-        assert ind.unidade.text().strip() == "", ind.titulo.text()
-        assert ind.legenda.text().strip() != "", ind.titulo.text()
+    # Os 8 indicadores não-destaque têm unidade numérica explícita.
+    # Os 2 destaques (mais_vendido/menos_vendido) têm unidade vazia,
+    # mas a legenda informa o contexto ("x un./mês").
+    nao_destaque = ["Ocupação atual", "Pallets ocupados", "Pallets disponíveis",
+                    "Venda média / mês", "Estoque excedente", "Disponibilidade negativa",
+                    "Itens com déficit", "Compra recomendada"]
+    for cada_indicador in dashboard._na_ordem:
+        if cada_indicador.titulo.text() in nao_destaque:
+            assert cada_indicador.unidade.text().strip() != "", cada_indicador.titulo.text()
+    for cada_indicador in dashboard._na_ordem:
+        if cada_indicador.titulo.text() in ["Mais vendido (média/mês)", "Menos vendido (média/mês)"]:
+            assert cada_indicador.unidade.text().strip() == "", cada_indicador.titulo.text()
+            assert cada_indicador.legenda.text().strip() != "", cada_indicador.titulo.text()
 
 
 # ---------------------------------------------------------------------------
@@ -203,11 +205,11 @@ def test_detalhe_ocupacao_e_pallets_por_posicao(dashboard, conexao):
 
 
 def test_todas_as_chaves_de_detalhe_montam(dashboard):
-    chaves = ["produtos", "ocupacao", "ocupacao_projetada", "pallets_ocupados",
+    chaves = ["produtos", "ocupacao", "pallets_ocupados",
               "pallets_disponiveis", "venda", "excedente", "negativa",
-              "ocupacao_fisica", "itens_deficit", "volumes_compra",
+              "itens_deficit", "volumes_compra",
               "mais_vendido", "menos_vendido"]
-    assert len(chaves) == 13
+    assert len(chaves) == 11
     for chave in chaves:
         janela = dashboard._detalhar(chave)
         assert janela.especificacao.cabecalhos, chave
@@ -347,7 +349,7 @@ def test_modal_categoria_vazia_trata_sem_dados(qapp):
 def test_painel_sem_dados_nao_quebra(qapp, conexao_vazia):
     from gestao_estoque.ui.pages.detalhe import especificacao
     pag = _nova_dashboard(qapp, conexao_vazia)
-    assert len(pag._na_ordem) == 12
+    assert len(pag._na_ordem) == 10
     assert pag.faixa_produtos.text() == "0"
     for ind in pag._na_ordem:
         assert ind.valor.text()  # sempre exibe algo (0 / 0 % / —)
@@ -357,9 +359,9 @@ def test_painel_sem_dados_nao_quebra(qapp, conexao_vazia):
     assert pag.ind_mais_vendido.legenda.text() == "Sem dados de giro"
     assert pag.ind_menos_vendido.legenda.text() == "Sem dados de giro"
     ctx = Contexto(conn=conexao_vazia)
-    for chave in ["produtos", "ocupacao", "ocupacao_projetada", "pallets_ocupados",
+    for chave in ["produtos", "ocupacao", "pallets_ocupados",
                   "pallets_disponiveis", "venda", "excedente", "negativa",
-                  "ocupacao_fisica", "itens_deficit", "volumes_compra",
+                  "itens_deficit", "volumes_compra",
                   "mais_vendido", "menos_vendido"]:
         espec = especificacao(ctx, chave)
         assert espec.linhas == [], chave

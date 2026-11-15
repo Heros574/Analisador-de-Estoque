@@ -19,6 +19,7 @@ from pathlib import Path
 
 from gestao_estoque import config
 from gestao_estoque.api import detalhes
+from gestao_estoque.domain import rules as R
 from gestao_estoque.api.formatacao import (
     celula, fmt_data_hora, fmt_moeda, fmt_num, fmt_pct, tabela,
 )
@@ -55,24 +56,11 @@ ESTRATEGIAS = [
 
 ORDENS_PRODUTOS = ["codigo", "descricao", "estoque", "disponivel", "dias_estoque", "carteira"]
 
-# Metadados fixos dos doze indicadores, na ordem definida para a operação.
+# Metadados fixos dos indicadores, na ordem definida para a operação.
+# A ocupação do galpão não é mais um cartão: ela é representada pelo donut da
+# seção de gráficos (``ocupacao_galpao``), evitando informação duplicada.
 # ``tom`` é o nome do token de cor do design system (ver frontend/src/theme).
 INDICADORES = [
-    {"chave": "ocupacao", "titulo": "Ocupação atual", "unidade": "%",
-     "legenda": "Uso ÷ capacidade das posições", "tom": "verde",
-     "dica": "Uso total das posições dividido pela capacidade calculada das "
-             "posições (unidades). Diferente da ocupação física em paletes."},
-    {"chave": "ocupacao_projetada", "titulo": "Ocupação projetada", "unidade": "%",
-     "legenda": "Com os pedidos confirmados", "tom": "queimada",
-     "dica": "Ocupação das posições (unidades) considerando a projeção de "
-             "estoque (pedidos confirmados). Não é a ocupação física."},
-    {"chave": "pallets_ocupados", "titulo": "Pallets ocupados", "unidade": "paletes",
-     "legenda": "Paletes efetivamente usados", "tom": "queimada",
-     "dica": "Soma dos paletes ocupados pelas posições (Controle!O, 'Pallets')."},
-    {"chave": "pallets_disponiveis", "titulo": "Pallets disponíveis", "unidade": "paletes",
-     "legenda": "Capacidade física − ocupado", "tom": "verde",
-     "dica": "Paletes ainda livres: capacidade física (648 = 90 piso + 558 "
-             "gôndolas) menos os paletes ocupados."},
     {"chave": "venda", "titulo": "Venda média / mês", "unidade": "un./mês",
      "legenda": "Soma da venda média mensal", "tom": "marca",
      "dica": "Somatório da venda média mensal dos produtos com demanda."},
@@ -83,9 +71,6 @@ INDICADORES = [
     {"chave": "negativa", "titulo": "Disponibilidade negativa", "unidade": "produtos",
      "legenda": "Demanda maior que o disponível", "tom": "vermelho",
      "dica": "Produtos com estoque virtual (disponível) ou físico abaixo de zero."},
-    {"chave": "ocupacao_fisica", "titulo": "Ocupação física", "unidade": "%",
-     "legenda": "Ocupados ÷ capacidade física", "tom": "ambar",
-     "dica": "Percentual da capacidade física do armazém (648 paletes) que está ocupado."},
     {"chave": "itens_deficit", "titulo": "Itens com déficit", "unidade": "itens",
      "legenda": "Abaixo da segurança, com saldo positivo", "tom": "vermelho",
      "dica": "Produtos com déficit de cobertura e disponibilidade >= 0. "
@@ -102,13 +87,12 @@ INDICADORES = [
      "dica": "Produto com menor venda média mensal (entre os com venda)"},
 ]
 
-# Layout do painel: destaques no topo (50% cada) e 10 indicadores em 4 + 3 + 3.
+# Layout do painel: destaques no topo (50% cada) e os demais em 3 + 2.
 LAYOUT_PAINEL = {
     "destaques": ["mais_vendido", "menos_vendido"],
     "fileiras": [
-        ["ocupacao", "ocupacao_projetada", "pallets_ocupados", "pallets_disponiveis"],
         ["venda", "excedente", "negativa"],
-        ["ocupacao_fisica", "itens_deficit", "volumes_compra"],
+        ["itens_deficit", "volumes_compra"],
     ],
 }
 
@@ -308,6 +292,7 @@ class Fachada:
             "layout": LAYOUT_PAINEL,
             "criterio_abc": crit,
             "modo_2026": modo_2026,
+            "ocupacao_galpao": self._ocupacao_galpao_dict(ind),
             "abc": self._contagem_abc(criterio=crit),
             "resumo_2026": (self._fonte().resumo_auditoria if isinstance(self._fonte(), DadosOperacionais) else faturamento_repo.resumo_auditoria(self._fonte())) if modo_2026 else {"ativo": False},
             "top_vendas": [
@@ -328,9 +313,67 @@ class Fachada:
         }
         return self._cache_painel
 
+    @staticmethod
+    def _ocupacao_galpao_dict(ind) -> dict:
+        """Resumo da ocupação física + mensagem amigável de inconsistência."""
+        resumo = estoque_service.resumo_ocupacao_galpao(ind)
+        if resumo.get("negativo"):
+            resumo["mensagem"] = (
+                "Ocupação física inválida: valor negativo de paletes ocupados. "
+                "Verifique os dados de posições do galpão."
+            )
+        elif resumo["inconsistente"]:
+            resumo["mensagem"] = (
+                "Ocupação acima da capacidade física: "
+                f"{fmt_num(resumo['excedente'], 1)} palete(s) além dos "
+                f"{fmt_num(resumo['capacidade_total'])} disponíveis."
+            )
+        else:
+            resumo["mensagem"] = ""
+        return resumo
+
+    def ocupacao_galpao(self) -> dict:
+        """Ocupação física do galpão em paletes (fonte única do donut)."""
+        crit = estoque_service.obter_criterio_abc(self._fonte())
+        if self._cache_ind is None:
+            self._cache_ind = estoque_service.indicadores_dashboard(
+                self._fonte(), criterio_abc=crit)
+        return self._ocupacao_galpao_dict(self._cache_ind)
+
     def _faixa_atualizacao(self, total_produtos: int) -> dict:
-        registro = historico_repo.ultima_importacao(self._fonte())
-        carimbo = registro["data"] if registro is not None else produto_repo.ultima_atualizacao(self._fonte())
+        fonte = self._fonte()
+        registro = None
+        if isinstance(fonte, DadosOperacionais) and self._cliente_supabase is not None:
+            try:
+                rows = self._cliente_supabase.selecionar(
+                    "historico_importacoes", colunas="*", limite=1, ordem="id.desc")
+                registro = rows[0] if rows else None
+            except Exception:
+                registro = None
+        else:
+            try:
+                registro = historico_repo.ultima_importacao(fonte)
+            except Exception:
+                registro = None
+
+        carimbo = None
+        if registro is not None:
+            if isinstance(registro, dict):
+                carimbo = registro.get("data_inicio") or registro.get("criado_em") or registro.get("data")
+            else:
+                try:
+                    carimbo = registro["data_inicio"] if "data_inicio" in registro.keys() else (
+                        registro["data"] if "data" in registro.keys() else None)
+                except Exception:
+                    carimbo = None
+        if carimbo is None and isinstance(fonte, DadosOperacionais):
+            carimbo = fonte.carimbo
+        elif carimbo is None:
+            try:
+                carimbo = produto_repo.ultima_atualizacao(fonte)
+            except Exception:
+                carimbo = None
+
         quando = fmt_data_hora(carimbo)
         faixa = {"produtos": fmt_num(total_produtos), "produtos_bruto": total_produtos}
         if quando is None:
@@ -339,14 +382,26 @@ class Fachada:
             return faixa
         partes = []
         if registro is not None:
-            arquivo = registro["arquivo"] or ""
-            if registro["novos"]:
-                partes.append(f"+{registro['novos']} novos")
-            if registro["atualizados"]:
-                partes.append(f"{registro['atualizados']} atualizados")
+            if isinstance(registro, dict):
+                arquivo = registro.get("arquivo") or ""
+                novos = registro.get("novos") or 0
+                atualizados = registro.get("atualizados") or 0
+            else:
+                arquivo = registro["arquivo"] or ""
+                novos = registro["novos"] or 0
+                atualizados = registro["atualizados"] or 0
+            if novos:
+                partes.append(f"+{novos} novos")
+            if atualizados:
+                partes.append(f"{atualizados} atualizados")
             if arquivo:
                 partes.append(os.path.basename(arquivo))
-        vintage = config_repo.obter(self._fonte(), config.CHAVE_VINTAGE)
+        vintage = None
+        if not isinstance(fonte, DadosOperacionais):
+            try:
+                vintage = config_repo.obter(fonte, config.CHAVE_VINTAGE)
+            except Exception:
+                vintage = None
         quando_vintage = fmt_data_hora(vintage) if vintage else None
         if quando_vintage:
             partes.append(f"extrato de {quando_vintage}")
@@ -1015,6 +1070,292 @@ class Fachada:
     def cancelar_atualizacao(self) -> dict:
         self.atualizador.cancelar()
         return self.status_atualizacao()
+
+    def rop_analise(self, criterio_abc: str | None = None) -> dict:
+        """Análise Ponto de Ressuprimento (ROP).
+
+        Retorna por produto:
+        - rop: valor calculado (média_diária × lead_time_dias + estoque_seguranca)
+        - estoque_atual: estoque disponível/físico
+        - abaixo_rop: estoque < rop
+        - acima_rop: estoque > rop
+        - deficit: rop - estoque (quando negativo)
+        - status: 'abaixo', 'acima' ou 'no_limite' (estoque ≈ rop ± margem)
+
+        No nível agregado (retornado no topo do dict):
+        - ativo: se dados 2026 estão disponíveis
+        - produtos_abaixo: quantidade de produtos com estoque < ROP
+        - produtos_acima: quantidade de produtos com estoque > ROP
+        - deficit_total: soma dos déficits dos produtos abaixo do ROP
+        """
+        fonte = self._fonte()
+        usa_2026 = isinstance(fonte, DadosOperacionais) and getattr(fonte, "usa_demanda_2026", False)
+        if not usa_2026:
+            return {
+                "ativo": False,
+                "produtos_abaixo": 0,
+                "produtos_acima": 0,
+                "deficit_total": 0.0,
+                "itens": [],
+            }
+
+        crit = estoque_service.obter_criterio_abc(fonte)
+        linhas = estoque_service.calcular_reposicao(fonte, criterio_abc=crit)
+
+        # Média geral para estimativa do ROP (usando vendas trimestre / meses)
+        resumo = fonte.resumo_auditoria if isinstance(fonte, DadosOperacionais) else faturamento_repo.resumo_auditoria(fonte)
+        media_geral = 0.0
+        if crit == "volume":
+            media_geral = (resumo.get("volumes_operacionais_trimestre", 0.0) or 0.0) / config.MESES_TRIMESTRE_2026
+        else:
+            media_geral = (resumo.get("valor_operacional_trimestre", 0.0) or 0.0) / config.MESES_TRIMESTRE_2026
+
+        rop_estimado = R.ponto_ressuprimento(media_diaria=media_geral)
+
+        itens = []
+        produtos_abaixo = 0
+        produtos_acima = 0
+        deficit_total = 0.0
+
+        for l in linhas:
+            if l.fora_das_contas:
+                continue
+            estoque_atual = l.estoque_virtual if hasattr(l, "estoque_virtual") else getattr(l, "estoque", 0.0)
+            abaixo = estoque_atual < rop_estimado
+            acima = estoque_atual > rop_estimado
+
+            if abaixo:
+                produtos_abaixo += 1
+                deficit = max(0.0, rop_estimado - estoque_atual)
+                deficit_total += deficit
+                status = "abaixo"
+            elif acima:
+                produtos_acima += 1
+                status = "acima"
+            else:
+                status = "no_limite"
+
+            itens.append({
+                "codigo": l.codigo,
+                "descricao": l.descricao or "",
+                "estoque_atual": estoque_atual,
+                "rop_calculado": rop_estimado,
+                "abaixo_rop": abaixo,
+                "acima_rop": acima,
+                "deficit": round(deficit, 2) if abaixo else 0.0,
+                "status": status,
+            })
+
+        return {
+            "ativo": True,
+            "produtos_abaixo": produtos_abaixo,
+            "produtos_acima": produtos_acima,
+            "deficit_total": round(deficit_total, 2),
+            "itens": itens,
+            "rop_estimado": rop_estimado,
+            "criterio": crit,
+        }
+
+    def consumo_analise(self, criterio_abc: str | None = None) -> dict:
+        """Análise Média de Consumo.
+
+        Retorna por produto:
+        - qtd_vendida_trimestre: quantidade total vendida no trimestre
+        - media_diaria: média diária de consumo (unidades/dia)
+        - desvio_padrao: desvio padrão amostral da demanda diária
+        - coeficiente_variacao: CV = σ / μ (quando μ > 0)
+        - cobertura_dias: quantos dias o estoque atual cobre (= estoque / média_diária)
+        - status: 'suficiente', 'insuficiente', 'zero', 'negativo'
+
+        No nível agregado:
+        - ativo: se dados 2026 estão disponíveis
+        - media_diaria_geral: média diária em todos os produtos ativos
+        - qtd_total_vendida: soma da quantidade vendida no trimestre
+        - produtos_sem_historico: produtos sem venda registrada no período
+        - produtos_necessitam_reposicao: produtos com estoque abaixo de uma fração da média
+        """
+        fonte = self._fonte()
+        usa_2026 = isinstance(fonte, DadosOperacionais) and getattr(fonte, "usa_demanda_2026", False)
+        if not usa_2026:
+            return {
+                "ativo": False,
+                "media_diaria_geral": 0.0,
+                "qtd_total_vendida": 0.0,
+                "produtos_sem_historico": 0,
+                "produtos_necessitam_reposicao": 0,
+                "itens": [],
+            }
+
+        itens = []
+        media_diaria_geral = 0.0
+        qtd_total_vendida = 0.0
+        produtos_sem_historico = 0
+        produtos_necessitam_reposicao = 0
+        total_produtos_analisados = 0
+
+        # Usa dados já carregados em DadosOperacionais
+        demandas: dict = fonte.demandas if isinstance(fonte, DadosOperacionais) else {}
+        produtos: dict = fonte.produtos if isinstance(fonte, DadosOperacionais) else {}
+
+        # Monta mapa de qtd vendida por sku a partir das vendas do trimestre
+        from gestao_estoque.repositories.supabase_faturamento import RepositorioFaturamento
+        fat_repo = RepositorioFaturamento(self._cliente_supabase) if self._cliente_supabase else None
+        vendas_trim = fat_repo.trimestre_2026() if fat_repo else []
+
+        qtd_por_sku: dict[str, float] = {}
+        for v in vendas_trim:
+            qtd_por_sku[v.sku] = qtd_por_sku.get(v.sku, 0.0) + float(v.quantidade or 0)
+
+        for sku, produto in produtos.items():
+            total_produtos_analisados += 1
+            d = demandas.get(sku)
+            qtd_vendida = qtd_por_sku.get(sku, 0.0)
+
+            # Média diária deste produto
+            if d is not None and hasattr(d, "demanda_media_diaria") and d.demanda_media_diaria > 0:
+                md = float(d.demanda_media_diaria)
+            else:
+                # Estimativa a partir da quantidade trimestral / dias
+                md = round(qtd_vendida / config.DIAS_TRIMESTRE_2026, 4) if qtd_vendida > 0 else 0.0
+
+            media_diaria_geral += md
+
+            # Cobertura em dias = estoque / média diária
+            estoque_atual = 0.0
+            if hasattr(produto, "estoque") and produto.estoque is not None:
+                estoque_atual = float(produto.estoque)
+            elif hasattr(produto, "disponivel") and produto.disponivel is not None:
+                estoque_atual = float(produto.disponivel)
+
+            cobertura_dias = round(estoque_atual / md, 2) if md > 0 else 0.0
+
+            # Status do produto
+            if qtd_vendida == 0 and estoque_atual == 0:
+                status = "zero"
+                produtos_sem_historico += 1
+            elif qtd_vendida == 0 and estoque_atual > 0:
+                status = "suficiente"  # sem demanda, estoque isolado
+            elif md == 0:
+                status = "suficiente"
+            elif estoque_atual <= 0:
+                status = "negativo"
+            elif estoque_atual < md * 0.5:  # estoque cobre menos que 50% da média diária
+                status = "insuficiente"
+                produtos_necessitam_reposicao += 1
+            else:
+                status = "suficiente"
+
+            # Histórico: se não tem venda registrada, conta como sem histórico
+            if qtd_vendida == 0:
+                produtos_sem_historico += 1
+
+            # Reposição: estoque abaixo de 1 mês de média
+            if md > 0 and estoque_atual < md * config.MESES_TRIMESTRE_2026:
+                produtos_necessitam_reposicao += 1
+
+            itens.append({
+                "codigo": sku,
+                "descricao": produto.descricao if hasattr(produto, "descricao") else sku,
+                "qtd_vendida_trimestre": round(qtd_vendida, 2),
+                "media_diaria": md,
+                "desvio_padrao": float(getattr(d, "desvio_padrao_diario", 0.0) or 0.0),
+                "coeficiente_variacao": round((getattr(d, "desvio_padrao_diario", 0.0) / md * 100) if md > 0 else 0.0, 1),
+                "cobertura_dias": cobertura_dias,
+                "status": status,
+            })
+
+        # Média geral
+        if total_produtos_analisados > 0:
+            media_diaria_geral = round(media_diaria_geral / total_produtos_analisados, 4)
+        else:
+            media_diaria_geral = 0.0
+
+        qtd_total_vendida = round(sum(qtd_por_sku.values()), 2)
+
+        return {
+            "ativo": True,
+            "media_diaria_geral": media_diaria_geral,
+            "qtd_total_vendida": qtd_total_vendida,
+            "produtos_sem_historico": produtos_sem_historico,
+            "produtos_necessitam_reposicao": produtos_necessitam_reposicao,
+            "itens": itens,
+        }
+
+    # ------------------------------------------------------------------
+    # ------------------------------------------------------------------
+    # Ranking de vendas por linha e grupo (view vw_ranking_vendas_categorias)
+    # ------------------------------------------------------------------
+    def obter_ranking_vendas_categorias(self) -> dict:
+        """Ranking (Top 10) de vendas por linha e por grupo.
+
+        Usa ``public.vw_ranking_vendas_categorias``. A ordenacao por quantidade
+        pode usar a ``posicao`` da view; a ordenacao por valor recalcula a
+        ordem e as posicoes no servico.
+        """
+        fonte = self._fonte()
+        usa_2026 = isinstance(fonte, DadosOperacionais) and getattr(
+            fonte, "usa_demanda_2026", False
+        )
+        from gestao_estoque.services import ranking_vendas as _rv
+
+        if not usa_2026 or self._cliente_supabase is None:
+            vazio = _rv._vazio()
+            return {
+                "ativo": False,
+                "erro": None,
+                "linhas": {"quantidade": dict(vazio), "valor": dict(vazio)},
+                "grupos": {"quantidade": dict(vazio), "valor": dict(vazio)},
+            }
+
+        try:
+            from gestao_estoque.repositories.supabase_ranking_vendas import (
+                RepositorioRankingVendas,
+            )
+
+            rows = RepositorioRankingVendas(
+                self._cliente_supabase
+            ).buscar_ranking_vendas_categorias()
+            erro = None
+        except Exception as exc:  # pragma: no cover - depende de rede
+            rows = None
+            erro = str(exc)
+
+        if erro is not None:
+            vazio = _rv._vazio()
+            return {
+                "ativo": False,
+                "erro": erro,
+                "linhas": {"quantidade": dict(vazio), "valor": dict(vazio)},
+                "grupos": {"quantidade": dict(vazio), "valor": dict(vazio)},
+            }
+
+        resultado = _rv.obter_ranking_vendas_categorias(rows=rows)
+        resultado["erro"] = None
+        return resultado
+
+    def vendas_por_grupo(self) -> dict:
+        """Compatibilidade: ranking por grupo (metrica valor)."""
+        resultado = self.obter_ranking_vendas_categorias()
+        if not resultado.get("ativo"):
+            return {"ativo": False, "itens": [], "total": 0.0}
+        grupos = resultado["grupos"]["valor"]
+        return {
+            "ativo": True,
+            "itens": grupos.get("itens", []),
+            "total": grupos.get("total_valor", grupos.get("total", 0.0)),
+        }
+
+    def vendas_por_linha(self) -> dict:
+        """Compatibilidade: ranking por linha (metrica valor)."""
+        resultado = self.obter_ranking_vendas_categorias()
+        if not resultado.get("ativo"):
+            return {"ativo": False, "itens": [], "total": 0.0}
+        linhas = resultado["linhas"]["valor"]
+        return {
+            "ativo": True,
+            "itens": linhas.get("itens", []),
+            "total": linhas.get("total_valor", linhas.get("total", 0.0)),
+        }
 
     def configurar_atualizacao(self, origem: str | None = None,
                                verificar_ao_iniciar: bool | None = None) -> dict:

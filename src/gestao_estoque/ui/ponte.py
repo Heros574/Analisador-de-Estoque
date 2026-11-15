@@ -30,6 +30,7 @@ class PonteWeb(QObject):
         "info_sistema",
         "definir_criterio_abc",
         "painel",
+        "ocupacao_galpao",
         "detalhe_indicador",
         "categoria_abc",
         "listar_produtos",
@@ -49,6 +50,7 @@ class PonteWeb(QObject):
         "posicoes",
         "giro",
         "exportar",
+        "exportar_tabela_detalhe",
         "listar_backups",
         "criar_backup",
         "status_atualizacao",
@@ -56,6 +58,8 @@ class PonteWeb(QObject):
         "baixar_atualizacao",
         "cancelar_atualizacao",
         "configurar_atualizacao",
+        "vendas_por_grupo",
+        "vendas_por_linha",
     }
 
     def __init__(self, fachada: Fachada, janela: Optional[QWidget] = None,
@@ -73,6 +77,16 @@ class PonteWeb(QObject):
                 dados = self._escolher_arquivo_importacao()
             elif metodo == "exportar_com_dialogo":
                 dados = self._exportar_com_dialogo(str(kwargs.get("tipo") or ""))
+            elif metodo == "exportar_tabela_com_dialogo":
+                dados = self._exportar_tabela_com_dialogo(
+                    str(kwargs.get("titulo") or "Detalhamento"),
+                    list(kwargs.get("cabecalhos") or []),
+                    list(kwargs.get("linhas") or []),
+                )
+            elif metodo == "rop_analise":
+                dados = self.fachada.rop_analise(**kwargs)
+            elif metodo == "consumo_analise":
+                dados = self.fachada.consumo_analise(**kwargs)
             elif metodo == "abrir_pasta_backups":
                 dados = self._abrir_pasta(config.BACKUP_DIR)
             elif metodo == "abrir_pasta_dados":
@@ -120,6 +134,18 @@ class PonteWeb(QObject):
         if not caminho:
             return {"cancelado": True, "caminho": None, "linhas": 0}
         res = self.fachada.exportar(tipo, caminho)
+        res["cancelado"] = False
+        return res
+
+    def _exportar_tabela_com_dialogo(self, titulo: str, cabecalhos: list, linhas: list) -> dict:
+        sugestao = f"{titulo}.xlsx".replace(" ", "_")
+        padrao = str(config.EXPORT_DIR / sugestao)
+        caminho, _ = QFileDialog.getSaveFileName(
+            self.janela, "Exportar detalhamento", padrao,
+            "Excel (*.xlsx);;CSV (*.csv)")
+        if not caminho:
+            return {"cancelado": True, "caminho": None, "linhas": 0}
+        res = self.fachada.exportar_tabela_detalhe(titulo, cabecalhos, linhas, caminho)
         res["cancelado"] = False
         return res
 
