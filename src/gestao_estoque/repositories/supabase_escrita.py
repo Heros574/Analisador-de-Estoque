@@ -108,5 +108,7 @@ class RepositorioEscrita:
         if isinstance(res, list) and res:
             res = res[0]
         if isinstance(res, dict):
+            if res.get("ok") is False:
+                raise ValueError(res.get("erro") or "Falha na importacao.")
             return res
         return {"ok": True, "raw": res}

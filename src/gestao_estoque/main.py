@@ -109,7 +109,7 @@ def main() -> None:
     try:
         app.exec()
     finally:
-        conn.close()
+        pass
 
 
 if __name__ == "__main__":

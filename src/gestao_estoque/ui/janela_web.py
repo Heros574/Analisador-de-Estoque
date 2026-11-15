@@ -61,8 +61,14 @@ class JanelaWeb(QMainWindow):
                 dados = carregar_supabase(ctx.cliente_supabase)
                 self.fachada._dados = dados
             except Exception as e:
-                import logging
-                logging.getLogger(__name__).warning("Falha ao carregar Supabase: %s", e)
+                from PySide6.QtWidgets import QMessageBox
+                QMessageBox.critical(
+                    None,
+                    "Erro de conexao",
+                    f"Nao foi possivel carregar os dados do Supabase:\n\n{e}\n\n"
+                    "O aplicativo sera fechado.",
+                )
+                raise SystemExit(1) from e
         self.ponte = PonteWeb(self.fachada, janela=self)
 
         self.view = QWebEngineView(self)

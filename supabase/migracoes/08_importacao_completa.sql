@@ -326,9 +326,9 @@ BEGIN
         'faturamento_triangulares', v_fat_tri
     );
 EXCEPTION WHEN OTHERS THEN
-    UPDATE historico_importacoes SET status = 'erro', erro = SQLERRM, data_fim = now()
-     WHERE id = v_hist_id;
-    RETURN jsonb_build_object('ok', false, 'erro', SQLERRM);
+    -- Falha deve abortar a transacao (rollback total). O registro de erro,
+    -- quando necessario, deve ser feito em outra transacao/RPC pelo backend.
+    RAISE;
 END;
 $$;
 

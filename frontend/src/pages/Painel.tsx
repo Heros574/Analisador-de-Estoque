@@ -998,7 +998,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
             <div>
               <h3 className="cartao-titulo">Análise: Ponto de Ressuprimento (ROP)</h3>
               <div className="cartao-subtitulo">
-                ROP estimado: {ropData.rop_estimado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} •
+                ROP médio: {ropData.rop_estimado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} •
                 {ropData.produtos_abaixo} abaixo • {ropData.produtos_acima} acima
               </div>
             </div>

@@ -5,6 +5,7 @@ Usa login de usuário para obter token JWT com permissões RLS.
 """
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Optional
 
@@ -14,9 +15,9 @@ from gestao_estoque import config
 from gestao_estoque.api.fachada import Fachada
 from gestao_estoque.supabase import AuthClient, ClienteSupabase, ConfigSupabase
 
-# Credenciais de teste para acesso somente leitura (mesmas do desktop)
-SB_EMAIL = "teste@gmail.com"
-SB_PASS = "1234567"
+# Credenciais lidas de variaveis de ambiente; nenhuma credencial fica no codigo.
+SB_EMAIL = os.getenv("ESTOQUE_SB_EMAIL", "")
+SB_PASS = os.getenv("ESTOQUE_SB_PASSWORD", "")
 
 
 @lru_cache()
@@ -25,11 +26,24 @@ def _supabase_config() -> ConfigSupabase:
 
 
 def _autenticar() -> str:
-    """Faz login no Supabase e retorna o token JWT do usuário."""
+    """Obtem token do usuario autenticado (DPAPI) ou das variaveis de ambiente."""
+    from gestao_estoque.supabase import TokenStoreDPAPI
+
     cfg = _supabase_config()
-    auth = AuthClient(cfg)
-    auth.entrar(SB_EMAIL, SB_PASS)
-    return auth.token()
+    store = TokenStoreDPAPI()
+    auth = AuthClient(cfg, armazenamento=store)
+    if auth.autenticado:
+        return auth.token
+
+    if SB_EMAIL and SB_PASS:
+        auth = AuthClient(cfg)
+        auth.entrar(SB_EMAIL, SB_PASS)
+        return auth.token
+
+    raise RuntimeError(
+        "Nenhuma sessao Supabase disponivel. Autentique-se pelo desktop "
+        "ou defina ESTOQUE_SB_EMAIL/ESTOQUE_SB_PASSWORD."
+    )
 
 
 def get_cliente_supabase(token: Optional[str] = None) -> ClienteSupabase:

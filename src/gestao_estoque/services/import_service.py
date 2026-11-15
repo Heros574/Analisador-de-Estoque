@@ -924,6 +924,30 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
         "p_faturamento": faturamento_payload,
     })
 
+    # Snapshot de estoque (Sankhya): grava em estoque_atual via RPC separada.
+    # A empresa operacional do estoque/faturamento atual e 15.
+    if previa.origem == "Sankhya" and previa._leitura is not None:
+        estoque_payload = []
+        for item in previa._leitura.produtos:
+            estoque_payload.append({
+                "empresa_id": 15,
+                "produto_sku": int(item["codigo"]),
+                "estoque": None if item.get("sem_saldo") else float(item.get("estoque") or 0.0),
+                "reservado": float(item.get("reservado") or 0.0),
+                "disponivel": float(item.get("disponivel") or 0.0),
+                "faturado_periodo": float(item.get("faturado") or 0.0),
+                "data_referencia": (
+                    previa.data_emissao.date().isoformat()
+                    if previa.data_emissao is not None
+                    else datetime.now().date().isoformat()
+                ),
+                "atualizado_em": datetime.now().isoformat(timespec="seconds"),
+                "fonte": previa.arquivo,
+                "em_transito": 0.0,
+            })
+        if estoque_payload:
+            rw.importar_estoque_lote(estoque_payload)
+
     if resultado.get("ok"):
         resumo["novos"] = resultado.get("novos", 0)
         resumo["atualizados"] = resultado.get("atualizados", 0)
