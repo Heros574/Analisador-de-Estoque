@@ -391,15 +391,15 @@ function RankingVendasCard({
   classificacao,
   dados,
   erro,
+  metrica,
 }: {
   titulo: string;
   subtitulo: string;
   classificacao: "linhas" | "grupos";
   dados: RankingVendasCategorias | null;
   erro: string | null;
+  metrica: "quantidade" | "valor";
 }) {
-  const [metrica, setMetrica] = useState<"quantidade" | "valor">("quantidade");
-
   const fmtMoedaLocal = (v: number) =>
     v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -459,22 +459,6 @@ function RankingVendasCard({
         <div>
           <h3 className="cartao-titulo">{titulo}</h3>
           <div className="cartao-subtitulo">{subtitulo}</div>
-        </div>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button
-            type="button"
-            className={`ranking-toggle ${metrica === "quantidade" ? "ativo" : ""}`}
-            onClick={() => setMetrica("quantidade")}
-          >
-            Quantidade
-          </button>
-          <button
-            type="button"
-            className={`ranking-toggle ${metrica === "valor" ? "ativo" : ""}`}
-            onClick={() => setMetrica("valor")}
-          >
-            Valor
-          </button>
         </div>
       </div>
       <div style={{ padding: 16 }}>
@@ -754,7 +738,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
         <div className="faixa-detalhe">{dados.faixa.detalhe}</div>
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ fontSize: 11.5, color: "var(--cinza-suave)", fontWeight: 600 }}>
-            Critério ABC:
+            Unidade Analisada:
           </span>
           <button
             type="button"
@@ -763,7 +747,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
             onClick={() => trocarCriterioAbc("volume")}
             data-testid="seletor-abc-volume"
           >
-            Volume (Padrão)
+            Volume
           </button>
           <button
             type="button"
@@ -772,30 +756,159 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
             onClick={() => trocarCriterioAbc("valor")}
             data-testid="seletor-abc-valor"
           >
-            Valor (R$)
-          </button>
-          <button
-            type="button"
-            className={`btn ${modoAnalise === "rop" ? "btn-primario" : ""}`}
-            style={{ padding: "4px 10px", fontSize: 12 }}
-            onClick={() => trocarModoAnalise("rop")}
-            data-testid="seletor-rop"
-            title="Ponto de Ressuprimento"
-          >
-            Ponto de Ressuprimento
-          </button>
-          <button
-            type="button"
-            className={`btn ${modoAnalise === "consumo" ? "btn-primario" : ""}`}
-            style={{ padding: "4px 10px", fontSize: 12 }}
-            onClick={() => trocarModoAnalise("consumo")}
-            data-testid="seletor-consumo"
-            title="Média de Consumo"
-          >
-            Média de Consumo
+            Valor
           </button>
         </div>
       </div>
+
+      {/* Seção de Análise Ativa (ROP ou Consumo) */}
+      {modoAnalise === "rop" && ropData && (
+        <div className="cartao" style={{ marginTop: 16 }}>
+          <div className="cartao-header">
+            <div>
+              <h3 className="cartao-titulo">Análise: Ponto de Ressuprimento (ROP)</h3>
+              <div className="cartao-subtitulo">
+                ROP médio: {ropData.rop_estimado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} •
+                {ropData.produtos_abaixo} abaixo • {ropData.produtos_acima} acima
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                className={`ranking-toggle ${(modoAnalise as string) === "rop" ? "ativo" : ""}`}
+                onClick={() => trocarModoAnalise("rop")}
+                title="Ponto de Ressuprimento"
+              >
+                Ponto de Ressuprimento
+              </button>
+              <button
+                type="button"
+                className={`ranking-toggle ${(modoAnalise as string) === "consumo" ? "ativo" : ""}`}
+                onClick={() => trocarModoAnalise("consumo")}
+                title="Média de Consumo"
+              >
+                Média de Consumo
+              </button>
+            </div>
+          </div>
+          <div style={{ padding: 12 }}>
+            <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Abaixo ROP</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--vermelho)" }}>{ropData.produtos_abaixo}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Acima ROP</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--verde)" }}>{ropData.produtos_acima}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Déficit Total</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{ropData.deficit_total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
+              </div>
+            </div>
+            <div style={{ maxHeight: 300, overflow: "auto" }}>
+              <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ textAlign: "left", borderBottom: "1px solid var(--cinza-borda-forte)" }}>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>SKU</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Descrição</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Estoque Atual</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>ROP</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Déficit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ropData.itens.filter((i) => i.abaixo_rop).slice(0, 10).map((i) => (
+                    <tr key={i.codigo} style={{ borderBottom: "1px solid #F0EBE4" }}>
+                      <td style={{ padding: 4, fontWeight: 600 }}>{i.codigo}</td>
+                      <td style={{ padding: 4 }}>{i.descricao}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.estoque_atual.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.rop_calculado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: 4, textAlign: "right", color: "var(--vermelho)", fontWeight: 600 }}>{i.deficit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modoAnalise === "consumo" && consumoData && (
+        <div className="cartao" style={{ marginTop: 16 }}>
+          <div className="cartao-header">
+            <div>
+              <h3 className="cartao-titulo">Análise: Média de Consumo</h3>
+              <div className="cartao-subtitulo">
+                Média diária: {Math.ceil(consumoData.media_diaria_geral).toLocaleString("pt-BR")} un/dia •
+                Total trimestre: {consumoData.qtd_total_vendida.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                className={`ranking-toggle ${(modoAnalise as string) === "rop" ? "ativo" : ""}`}
+                onClick={() => trocarModoAnalise("rop")}
+                title="Ponto de Ressuprimento"
+              >
+                Ponto de Ressuprimento
+              </button>
+              <button
+                type="button"
+                className={`ranking-toggle ${(modoAnalise as string) === "consumo" ? "ativo" : ""}`}
+                onClick={() => trocarModoAnalise("consumo")}
+                title="Média de Consumo"
+              >
+                Média de Consumo
+              </button>
+            </div>
+          </div>
+          <div style={{ padding: 12 }}>
+            <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Média Diária</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{Math.ceil(consumoData.media_diaria_geral).toLocaleString("pt-BR")}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Sem Histórico</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--vermelho)" }}>{consumoData.produtos_sem_historico}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
+                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Reposição Necessária</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{consumoData.produtos_necessitam_reposicao}</div>
+              </div>
+            </div>
+            <div style={{ maxHeight: 300, overflow: "auto" }}>
+              <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ textAlign: "left", borderBottom: "1px solid var(--cinza-borda-forte)" }}>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>SKU</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Descrição</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Venda Trim.</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Média/Dia</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>CV %</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Cobertura (dias)</th>
+                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {consumoData.itens.filter((i) => i.status === "insuficiente").slice(0, 10).map((i) => (
+                    <tr key={i.codigo} style={{ borderBottom: "1px solid #F0EBE4" }}>
+                      <td style={{ padding: 4, fontWeight: 600 }}>{i.codigo}</td>
+                      <td style={{ padding: 4 }}>{i.descricao}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.qtd_vendida_trimestre.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{Math.ceil(i.media_diaria).toLocaleString("pt-BR")}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.coeficiente_variacao.toFixed(1)}%</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{i.cobertura_dias.toFixed(1)}</td>
+                      <td style={{ padding: 4, color: "var(--vermelho)", fontWeight: 600 }}>Insuficiente</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 7 indicadores: 2 destaques no topo (50/50) + 2 fileiras (3 + 2) */}
       <div className="kpi-stack" data-testid="barra-resumo">
@@ -932,6 +1045,9 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
           )}
         </div>
 
+      </div>
+
+      <div className="top10-grid">
         {/* Top 10 Vendas */}
         <div className="cartao">
           <div className="cartao-header">
@@ -979,6 +1095,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
           classificacao="grupos"
           dados={rankingVendas}
           erro={erroRankingVendas}
+          metrica={criterioAtivo === "valor" ? "valor" : "quantidade"}
         />
 
         {/* Ranking de Vendas por Linha (Top 10) */}
@@ -988,121 +1105,9 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
           classificacao="linhas"
           dados={rankingVendas}
           erro={erroRankingVendas}
+          metrica={criterioAtivo === "valor" ? "valor" : "quantidade"}
         />
       </div>
-
-      {/* Seção de Análise Ativa (ROP ou Consumo) */}
-      {modoAnalise === "rop" && ropData && (
-        <div className="cartao" style={{ marginTop: 16 }}>
-          <div className="cartao-header">
-            <div>
-              <h3 className="cartao-titulo">Análise: Ponto de Ressuprimento (ROP)</h3>
-              <div className="cartao-subtitulo">
-                ROP médio: {ropData.rop_estimado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} •
-                {ropData.produtos_abaixo} abaixo • {ropData.produtos_acima} acima
-              </div>
-            </div>
-          </div>
-          <div style={{ padding: 12 }}>
-            <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
-              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
-                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Abaixo ROP</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--vermelho)" }}>{ropData.produtos_abaixo}</div>
-              </div>
-              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
-                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Acima ROP</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--verde)" }}>{ropData.produtos_acima}</div>
-              </div>
-              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
-                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Déficit Total</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{ropData.deficit_total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
-              </div>
-            </div>
-            <div style={{ maxHeight: 300, overflow: "auto" }}>
-              <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ textAlign: "left", borderBottom: "1px solid var(--cinza-borda-forte)" }}>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>SKU</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Descrição</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Estoque Atual</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>ROP</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Déficit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ropData.itens.filter((i) => i.abaixo_rop).slice(0, 10).map((i) => (
-                    <tr key={i.codigo} style={{ borderBottom: "1px solid #F0EBE4" }}>
-                      <td style={{ padding: 4, fontWeight: 600 }}>{i.codigo}</td>
-                      <td style={{ padding: 4 }}>{i.descricao}</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.estoque_atual.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.rop_calculado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
-                      <td style={{ padding: 4, textAlign: "right", color: "var(--vermelho)", fontWeight: 600 }}>{i.deficit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {modoAnalise === "consumo" && consumoData && (
-        <div className="cartao" style={{ marginTop: 16 }}>
-          <div className="cartao-header">
-            <div>
-              <h3 className="cartao-titulo">Análise: Média de Consumo</h3>
-              <div className="cartao-subtitulo">
-                Média diária: {consumoData.media_diaria_geral.toFixed(4)} un/dia •
-                Total trimestre: {consumoData.qtd_total_vendida.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-              </div>
-            </div>
-          </div>
-          <div style={{ padding: 12 }}>
-            <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
-              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
-                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Média Diária</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{consumoData.media_diaria_geral.toFixed(4)}</div>
-              </div>
-              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
-                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Sem Histórico</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--vermelho)" }}>{consumoData.produtos_sem_historico}</div>
-              </div>
-              <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
-                <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Reposição Necessária</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{consumoData.produtos_necessitam_reposicao}</div>
-              </div>
-            </div>
-            <div style={{ maxHeight: 300, overflow: "auto" }}>
-              <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ textAlign: "left", borderBottom: "1px solid var(--cinza-borda-forte)" }}>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>SKU</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Descrição</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Venda Trim.</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Média/Dia</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>CV %</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600, textAlign: "right" }}>Cobertura (dias)</th>
-                    <th style={{ padding: 6, color: "var(--cinza-suave)", fontWeight: 600 }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {consumoData.itens.filter((i) => i.status === "insuficiente").slice(0, 10).map((i) => (
-                    <tr key={i.codigo} style={{ borderBottom: "1px solid #F0EBE4" }}>
-                      <td style={{ padding: 4, fontWeight: 600 }}>{i.codigo}</td>
-                      <td style={{ padding: 4 }}>{i.descricao}</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.qtd_vendida_trimestre.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.media_diaria.toFixed(4)}</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.coeficiente_variacao.toFixed(1)}%</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.cobertura_dias.toFixed(1)}</td>
-                      <td style={{ padding: 4, color: "var(--vermelho)", fontWeight: 600 }}>Insuficiente</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Modal de Detalhe do Indicador */}
       {detalhe && (

@@ -260,24 +260,18 @@ class Fachada:
                 else:
                     nome = detalhes.nome_produto(produtos.get(giro.codigo), giro.codigo)
                     if modo_2026:
-                        exibido_sku = f"SKU {giro.codigo} • {nome}"
-                        exibido = (exibido_sku if len(exibido_sku) <= LARGURA_NOME_CARTAO
-                                   else exibido_sku[: LARGURA_NOME_CARTAO - 1] + "…")
-                        leg_val = (
-                            f"{fmt_moeda(giro.venda_media_mes)} / mês ({fmt_num(giro.qtd_trimestre / 3.0, 1)} un./mês)"
-                            if crit == "valor"
-                            else f"{fmt_num(giro.venda_media_mes, 2)} un./mês"
-                        )
                         item.update(
-                            valor=exibido,
-                            valor_completo=f"SKU {giro.codigo} — {nome}",
+                            valor=f"SKU {giro.codigo}",
+                            valor_completo=f"SKU {giro.codigo}",
                             codigo=giro.codigo,
-                            legenda=leg_val,
+                            legenda=(
+                                f"{fmt_moeda(giro.venda_media_mes)} / mês ({fmt_num(giro.qtd_trimestre / 3.0, 1)} un./mês)"
+                                if crit == "valor"
+                                else f"{fmt_num(giro.venda_media_mes, 2)} un./mês"
+                            ),
                         )
                     else:
-                        exibido = (nome if len(nome) <= LARGURA_NOME_CARTAO
-                                   else nome[: LARGURA_NOME_CARTAO - 1] + "…")
-                        item.update(valor=exibido, valor_completo=nome,
+                        item.update(valor=f"SKU {giro.codigo}", valor_completo=f"SKU {giro.codigo}",
                                     codigo=giro.codigo,
                                     legenda=f"{fmt_num(giro.venda_media_mes, 2)} un./mês")
             else:
@@ -1115,11 +1109,12 @@ class Fachada:
                 l.estoque_virtual if hasattr(l, "estoque_virtual") else getattr(l, "estoque", 0.0)
             )
             rop_sku = float(getattr(l, "ponto_ressuprimento", 0.0) or 0.0)
+            rop_arredondado = math.ceil(rop_sku)
             rops.append(rop_sku)
 
             if estoque_atual < rop_sku:
                 produtos_abaixo += 1
-                deficit = max(0.0, rop_sku - estoque_atual)
+                deficit = max(0.0, rop_arredondado - estoque_atual)
                 deficit_total += deficit
                 status = "abaixo"
                 abaixo = True
@@ -1140,7 +1135,7 @@ class Fachada:
                 "codigo": l.codigo,
                 "descricao": l.descricao or "",
                 "estoque_atual": estoque_atual,
-                "rop_calculado": rop_sku,
+                "rop_calculado": rop_arredondado,
                 "abaixo_rop": abaixo,
                 "acima_rop": acima,
                 "deficit": round(deficit, 2),
