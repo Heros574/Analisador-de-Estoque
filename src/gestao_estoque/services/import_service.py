@@ -47,6 +47,7 @@ from gestao_estoque.repositories import (
 )
 
 ESTRATEGIAS = ("preservar_manual", "atualizar", "manter")
+TIPOS_IMPORTACAO = ("auto", "cadastro", "faturamento", "estoque")
 
 # Tabelas esvaziadas pela limpeza total (filhas antes das pais por causa das FKs).
 TABELAS_IMPORTACAO = (
@@ -59,8 +60,13 @@ TABELAS_IMPORTACAO = (
 @dataclass
 class PreviaImportacao:
     arquivo: str = ""
+    caminho: str = ""
     # "Excel", "Sankhya", "Faturamento2026" ou "CadastroProdutos"
     origem: str = "Excel"
+    tipo_importacao: str = "auto"
+    tabelas_destino: list[str] = field(default_factory=list)
+    amostra_colunas: list[str] = field(default_factory=list)
+    amostra_linhas: list[list] = field(default_factory=list)
     abas: list[str] = field(default_factory=list)
     problemas: list[str] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
@@ -301,9 +307,181 @@ def _avisar_vintage(conn: sqlite3.Connection, previa: PreviaImportacao) -> None:
             "mais novos por dados mais antigos.")
 
 
-def analisar(caminho: str, conn, cliente_supabase=None) -> PreviaImportacao:
-    """Lê o arquivo e monta uma prévia (não altera o banco)."""
-    previa = PreviaImportacao(arquivo=os.path.basename(caminho))
+def _popular_amostra_e_destino(previa: PreviaImportacao, limite: int = 50) -> None:
+    """Preenche as tabelas de destino e até `limite` linhas de amostra para exibição na prévia."""
+    if previa.origem == "CadastroProdutos" and previa._leitura_cadastro is not None:
+        previa.tabelas_destino = ["produtos"]
+        previa.amostra_colunas = [
+            "Código", "Descrição", "Unid.", "Status", "Grupo", "Fábrica", "Palete", "Cubagem (m³)"
+        ]
+        previa.amostra_linhas = []
+        vistos: set[str] = set()
+        for p in previa._leitura_cadastro.produtos:
+            cod = p["codigo"]
+            if cod in vistos:
+                continue
+            vistos.add(cod)
+            previa.amostra_linhas.append([
+                cod,
+                p.get("descricao") or "",
+                p.get("unidade") or "",
+                p.get("status_cadastro") or "ATIVO",
+                p.get("grupo_produto") or "",
+                p.get("fabrica") or "",
+                p.get("palete_cadastro") if p.get("palete_cadastro") is not None else 0.0,
+                p.get("cubagem_unitaria") if p.get("cubagem_unitaria") is not None else 0.0,
+            ])
+            if len(previa.amostra_linhas) >= limite:
+                break
+        return
+
+    if previa.origem == "Faturamento2026" and previa._leitura_faturamento is not None:
+        previa.tabelas_destino = ["faturamento_registros", "demanda_2026", "produtos"]
+        previa.amostra_colunas = [
+            "Data", "Nota", "Código", "Produto", "Unid.", "Quantidade", "Valor Total (R$)", "Classificação"
+        ]
+        previa.amostra_linhas = []
+        for r in previa._leitura_faturamento.registros[:limite]:
+            if r.duplicado:
+                status_reg = "Duplicado (ignorado)"
+            elif r.triangular:
+                status_reg = "Triangular (isolado)"
+            elif not r.periodo_valido_2026:
+                status_reg = "Fora de 2026"
+            else:
+                status_reg = "Operacional"
+            previa.amostra_linhas.append([
+                r.data_faturamento or "—",
+                r.nro_nota or r.nro_unico or "—",
+                r.codigo_produto,
+                r.descricao_produto or "",
+                r.unidade_volume or "",
+                float(r.quantidade or 0.0),
+                float(r.valor_total_c_imposto or 0.0),
+                status_reg,
+            ])
+        return
+
+    if previa._leitura is not None:
+        leitura = previa._leitura
+        if previa.origem == "Sankhya":
+            previa.tabelas_destino = ["produtos", "estoque_atual"]
+        else:
+            tabelas = ["produtos"]
+            if leitura.posicoes:
+                tabelas.append("posicoes")
+            if leitura.normas:
+                tabelas.append("normas")
+            if leitura.giros:
+                tabelas.append("giro")
+            if leitura.carteira:
+                tabelas.append("carteira")
+            previa.tabelas_destino = tabelas
+
+        previa.amostra_colunas = [
+            "Código", "Descrição", "Unid.", "Empresa", "Estoque Físico", "Reservado", "Disponível", "Situação"
+        ]
+        previa.amostra_linhas = []
+        efetivos = _produtos_efetivos(leitura)
+        for cod, p in list(efetivos.items())[:limite]:
+            sem_saldo = bool(p.get("sem_saldo"))
+            previa.amostra_linhas.append([
+                cod,
+                p.get("descricao") or "",
+                p.get("unidade") or "",
+                p.get("empresa") or "",
+                0.0 if sem_saldo else float(p.get("estoque") or 0.0),
+                float(p.get("reservado") or 0.0),
+                0.0 if sem_saldo else float(p.get("disponivel") or 0.0),
+                "Sem saldo no galpão" if sem_saldo else "Com saldo",
+            ])
+
+
+def _preencher_previa_faturamento(
+    previa: PreviaImportacao,
+    leitura_fat: faturamento_reader.ResultadoFaturamento2026,
+    conn,
+    cliente_supabase=None,
+) -> None:
+    previa.origem = "Faturamento2026"
+    previa._leitura_faturamento = leitura_fat
+    previa.avisos = list(leitura_fat.avisos)
+    previa.total_faturamento = leitura_fat.total_linhas
+    cods_unicos = sorted({r.codigo_produto for r in leitura_fat.registros})
+    previa.total_produtos = len(cods_unicos)
+    existentes_sb = None
+    if cliente_supabase is not None:
+        from gestao_estoque.repositories.supabase_cadastro import RepositorioProdutos
+        existentes_sb = set(RepositorioProdutos(cliente_supabase).carregar({}).keys())
+    for cod in cods_unicos:
+        if cliente_supabase is not None:
+            if cod in existentes_sb:
+                previa.existentes.append(cod)
+            else:
+                previa.novos.append(cod)
+        elif produto_repo.existe(conn, cod):
+            previa.existentes.append(cod)
+        else:
+            previa.novos.append(cod)
+    _popular_amostra_e_destino(previa)
+
+
+def _preencher_previa_cadastro(
+    previa: PreviaImportacao,
+    leitura_cad: cadastro_reader.ResultadoCadastroProdutos,
+    conn,
+    cliente_supabase=None,
+) -> None:
+    previa.origem = "CadastroProdutos"
+    previa._leitura_cadastro = leitura_cad
+    previa.avisos = list(leitura_cad.avisos)
+    previa.total_produtos = len(leitura_cad.produtos)
+    vistos_cad: set[str] = set()
+    existentes_sb2 = None
+    if cliente_supabase is not None:
+        from gestao_estoque.repositories.supabase_cadastro import RepositorioProdutos
+        existentes_sb2 = set(RepositorioProdutos(cliente_supabase).carregar({}).keys())
+    for p in leitura_cad.produtos:
+        cod = p["codigo"]
+        if cod in vistos_cad:
+            previa.duplicados.append(cod)
+            continue
+        vistos_cad.add(cod)
+        if cliente_supabase is not None:
+            if cod in existentes_sb2:
+                previa.existentes.append(cod)
+            else:
+                previa.novos.append(cod)
+        elif produto_repo.existe(conn, cod):
+            previa.existentes.append(cod)
+        else:
+            previa.novos.append(cod)
+    _popular_amostra_e_destino(previa)
+
+
+def analisar(
+    caminho: str,
+    conn,
+    cliente_supabase=None,
+    tipo_importacao: str = "auto",
+) -> PreviaImportacao:
+    """Lê o arquivo e monta uma prévia (não altera o banco).
+
+    ``tipo_importacao`` pode ser:
+    - ``"auto"``: detecta automaticamente pelo formato e cabeçalhos;
+    - ``"cadastro"``: exige planilha de Cadastro de Novos Produtos;
+    - ``"faturamento"``: exige planilha de Produtos Faturados;
+    - ``"estoque"``: exige planilha de Estoque (Sankhya ou Planilha Padrão do galpão).
+    """
+    tipo_norm = (tipo_importacao or "auto").strip().lower()
+    if tipo_norm not in TIPOS_IMPORTACAO:
+        tipo_norm = "auto"
+
+    previa = PreviaImportacao(
+        arquivo=os.path.basename(caminho),
+        caminho=caminho,
+        tipo_importacao=tipo_norm,
+    )
     if not os.path.exists(caminho):
         previa.problemas.append(f"Arquivo não encontrado: {caminho}")
         return previa
@@ -313,9 +491,21 @@ def analisar(caminho: str, conn, cliente_supabase=None) -> PreviaImportacao:
         return previa
 
     if _e_sankhya(caminho, ext):
+        if tipo_norm in ("cadastro", "faturamento"):
+            rotulo = (
+                "Cadastro de novos produtos"
+                if tipo_norm == "cadastro"
+                else "Produtos faturados"
+            )
+            previa.problemas.append(
+                f"O tipo '{rotulo}' exige um arquivo Excel (.xlsx/.xlsm), "
+                f"mas foi selecionado um arquivo '{ext}' (padrão de Estoque Sankhya)."
+            )
+            return previa
         if not _carregar_sankhya(caminho, ext, previa):
             return previa
         _classificar(conn, previa, cliente_supabase=cliente_supabase)
+        _popular_amostra_e_destino(previa)
         return previa
 
     # .xlsx/.xlsm: abre uma única vez e reaproveita o workbook na
@@ -328,59 +518,80 @@ def analisar(caminho: str, conn, cliente_supabase=None) -> PreviaImportacao:
 
     try:
         previa.abas = list(wb.sheetnames)
+
+        # --- Modo explícito: Cadastro de novos produtos ---
+        if tipo_norm == "cadastro":
+            leitura_cad = cadastro_reader.ler_workbook(wb)
+            if not leitura_cad.detectado:
+                previa.problemas.append(
+                    "O arquivo selecionado não possui o formato de 'Cadastro de novos produtos' "
+                    "(esperadas colunas COD, DESCRIÇÃO, STATUS e FÁBRICA/GRUPO/PALETE/CUBAGEM)."
+                )
+                return previa
+            _preencher_previa_cadastro(previa, leitura_cad, conn, cliente_supabase)
+            return previa
+
+        # --- Modo explícito: Produtos faturados ---
+        if tipo_norm == "faturamento":
+            leitura_fat = faturamento_reader.ler_workbook(wb, arquivo_origem=previa.arquivo)
+            if not leitura_fat.detectado:
+                previa.problemas.append(
+                    "O arquivo selecionado não possui o formato de 'Produtos faturados' "
+                    "(esperadas colunas de Código do Produto, Quantidade, Valor Total e Data/Nota)."
+                )
+                return previa
+            _preencher_previa_faturamento(previa, leitura_fat, conn, cliente_supabase)
+            return previa
+
+        # --- Modo explícito: Estoque (estado atual do galpão) ---
+        if tipo_norm == "estoque":
+            if "Entrada de Produtos" not in wb.sheetnames:
+                if faturamento_reader.ler_workbook(wb, arquivo_origem=previa.arquivo).detectado:
+                    previa.problemas.append(
+                        "Este arquivo é de 'Produtos faturados', mas o seletor está em 'Estoque'. "
+                        "Mude o tipo de importação para 'Produtos faturados' ou 'Automático'."
+                    )
+                    return previa
+                if cadastro_reader.ler_workbook(wb).detectado:
+                    previa.problemas.append(
+                        "Este arquivo é de 'Cadastro de novos produtos', mas o seletor está em 'Estoque'. "
+                        "Mude o tipo de importação para 'Cadastro de novos produtos' ou 'Automático'."
+                    )
+                    return previa
+                if _tem_ancoras_sankhya(wb):
+                    previa.origem = "Sankhya"
+                    leitura = sankhya_reader.ler_workbook(wb)
+                    if not leitura.detectado:
+                        previa.problemas.append(
+                            "Padrão Sankhya não reconhecido: cabeçalho com as colunas "
+                            "CODPROD e DESCRPROD não foi localizado no arquivo.")
+                        return previa
+                    previa._leitura = excel_reader.ResultadoLeitura(
+                        produtos=leitura.produtos, avisos=leitura.avisos,
+                        abas_encontradas=previa.abas)
+                    previa.avisos = list(leitura.avisos)
+                    previa.data_emissao = leitura.emissao
+                    _classificar(conn, previa, cliente_supabase=cliente_supabase)
+                    _popular_amostra_e_destino(previa)
+                    return previa
+                previa.problemas.append(
+                    "O arquivo selecionado não possui o formato de 'Estoque' "
+                    "(esperada aba 'Entrada de Produtos' ou relatório Sankhya com CODPROD e DESCRPROD)."
+                )
+                return previa
+
+        # --- Modo automático ("auto") ou Estoque com "Entrada de Produtos" ---
         if "Entrada de Produtos" not in wb.sheetnames:
             # 1) Verifica se é Faturamento 2026
             leitura_fat = faturamento_reader.ler_workbook(wb, arquivo_origem=previa.arquivo)
             if leitura_fat.detectado:
-                previa.origem = "Faturamento2026"
-                previa._leitura_faturamento = leitura_fat
-                previa.avisos = list(leitura_fat.avisos)
-                previa.total_faturamento = leitura_fat.total_linhas
-                cods_unicos = sorted({r.codigo_produto for r in leitura_fat.registros})
-                previa.total_produtos = len(cods_unicos)
-                existentes_sb = None
-                if cliente_supabase is not None:
-                    from gestao_estoque.repositories.supabase_cadastro import RepositorioProdutos
-                    existentes_sb = set(RepositorioProdutos(cliente_supabase).carregar({}).keys())
-                for cod in cods_unicos:
-                    if cliente_supabase is not None:
-                        if cod in existentes_sb:
-                            previa.existentes.append(cod)
-                        else:
-                            previa.novos.append(cod)
-                    elif produto_repo.existe(conn, cod):
-                        previa.existentes.append(cod)
-                    else:
-                        previa.novos.append(cod)
+                _preencher_previa_faturamento(previa, leitura_fat, conn, cliente_supabase)
                 return previa
 
             # 2) Verifica se é Cadastro Produtos 2026
             leitura_cad = cadastro_reader.ler_workbook(wb)
             if leitura_cad.detectado:
-                previa.origem = "CadastroProdutos"
-                previa._leitura_cadastro = leitura_cad
-                previa.avisos = list(leitura_cad.avisos)
-                previa.total_produtos = len(leitura_cad.produtos)
-                vistos_cad: set[str] = set()
-                existentes_sb2 = None
-                if cliente_supabase is not None:
-                    from gestao_estoque.repositories.supabase_cadastro import RepositorioProdutos
-                    existentes_sb2 = set(RepositorioProdutos(cliente_supabase).carregar({}).keys())
-                for p in leitura_cad.produtos:
-                    cod = p["codigo"]
-                    if cod in vistos_cad:
-                        previa.duplicados.append(cod)
-                        continue
-                    vistos_cad.add(cod)
-                    if cliente_supabase is not None:
-                        if cod in existentes_sb2:
-                            previa.existentes.append(cod)
-                        else:
-                            previa.novos.append(cod)
-                    elif produto_repo.existe(conn, cod):
-                        previa.existentes.append(cod)
-                    else:
-                        previa.novos.append(cod)
+                _preencher_previa_cadastro(previa, leitura_cad, conn, cliente_supabase)
                 return previa
 
             # 3) Verifica se é Estoque Virtual Sankhya
@@ -398,6 +609,7 @@ def analisar(caminho: str, conn, cliente_supabase=None) -> PreviaImportacao:
                 previa.avisos = list(leitura.avisos)
                 previa.data_emissao = leitura.emissao
                 _classificar(conn, previa, cliente_supabase=cliente_supabase)
+                _popular_amostra_e_destino(previa)
                 return previa
 
         previa.problemas.extend(excel_reader.validar_estrutura(wb))
@@ -415,6 +627,7 @@ def analisar(caminho: str, conn, cliente_supabase=None) -> PreviaImportacao:
         previa.avisos = list(leitura.avisos)
 
         _classificar(conn, previa, cliente_supabase=cliente_supabase)
+        _popular_amostra_e_destino(previa)
         return previa
     finally:
         wb.close()
@@ -778,11 +991,14 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
     rw = RepositorioEscrita(cliente_supabase)
     repo_prod = RepositorioProdutos(cliente_supabase)
 
+    caminho_real = previa.caminho or previa.arquivo
     try:
-        with open(previa.arquivo, "rb") as f:
+        with open(caminho_real, "rb") as f:
             h = hashlib.sha256(f.read()).hexdigest()
     except Exception:
-        h = hashlib.sha256(previa.arquivo.encode()).hexdigest()
+        h = hashlib.sha256(
+            f"{previa.arquivo}:{datetime.now().isoformat()}".encode()
+        ).hexdigest()
 
     existentes = repo_prod.carregar({})
     manual_por_sku = {sku: (p.manual_fields if hasattr(p, "manual_fields") else "") for sku, p in existentes.items()}
@@ -827,37 +1043,47 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
 
     elif previa.origem == "Faturamento2026" and previa._leitura_faturamento is not None:
         leitura_fat = previa._leitura_faturamento
+        desc_por_sku: dict[str, tuple[str, str]] = {}
+        for r in leitura_fat.registros:
+            if r.codigo_produto not in desc_por_sku and getattr(r, "descricao_produto", ""):
+                desc_por_sku[r.codigo_produto] = (
+                    r.descricao_produto,
+                    getattr(r, "unidade_volume", "") or "",
+                )
         cods = sorted({r.codigo_produto for r in leitura_fat.registros})
         for cod in cods:
             mf = manual_por_sku.get(cod, "")
+            desc_fat, unid_fat = desc_por_sku.get(cod, ("", ""))
+            base_existente = existentes.get(cod)
             produtos_payload.append({
                 "codigo": cod,
-                "descricao": cod,
-                "status": "ATIVO",
+                "descricao": (base_existente.descricao if base_existente and base_existente.descricao else (desc_fat or cod)),
+                "unidade": (base_existente.unidade if base_existente and base_existente.unidade else unid_fat),
+                "status": (base_existente.status_cadastro if base_existente and base_existente.status_cadastro else "ATIVO"),
                 "_manual_fields": mf,
             })
         for r in leitura_fat.registros:
             faturamento_payload.append({
-                "mes_origem": getattr(r, "mes_origem", None),
+                "mes_origem": getattr(r, "mes_rotulo", None) or getattr(r, "mes_origem", None),
                 "empresa_id": getattr(r, "empresa_id", 15),
-                "numero_unico": getattr(r, "numero_unico", None),
-                "numero_nota": getattr(r, "numero_nota", None),
+                "numero_unico": getattr(r, "nro_unico", None) or getattr(r, "numero_unico", None),
+                "numero_nota": getattr(r, "nro_nota", None) or getattr(r, "numero_nota", None),
                 "data_faturamento": str(getattr(r, "data_faturamento", "")),
-                "parceiro_id": getattr(r, "parceiro_id", None),
+                "parceiro_id": getattr(r, "codigo_parceiro", None) or getattr(r, "parceiro_id", None),
                 "codigo_top": getattr(r, "codigo_top", None),
                 "tipo_operacao": getattr(r, "tipo_operacao", None),
                 "ordem_carga": getattr(r, "ordem_carga", None),
-                "grupo_faturamento_id": getattr(r, "grupo_faturamento_id", None),
+                "grupo_faturamento_id": getattr(r, "codigo_grupo", None) or getattr(r, "grupo_faturamento_id", None),
                 "sequencia": getattr(r, "sequencia", None),
                 "produto_sku": int(r.codigo_produto),
-                "produto_nome_origem": getattr(r, "produto_nome", None),
+                "produto_nome_origem": getattr(r, "descricao_produto", None) or getattr(r, "produto_nome", None),
                 "volume": getattr(r, "volume", 0),
                 "quantidade": getattr(r, "quantidade", 0),
-                "valor_total_com_imposto": getattr(r, "valor_total_com_imposto", 0),
+                "valor_total_com_imposto": getattr(r, "valor_total_c_imposto", None) or getattr(r, "valor_total_com_imposto", 0),
                 "valor_ipi": getattr(r, "valor_ipi", 0),
                 "valor_icms": getattr(r, "valor_icms", 0),
                 "valor_st": getattr(r, "valor_st", 0),
-                "valor_total_sem_imposto": getattr(r, "valor_total_sem_imposto", 0),
+                "valor_total_sem_imposto": getattr(r, "valor_total_s_imposto", None) or getattr(r, "valor_total_sem_imposto", 0),
                 "triangular": bool(getattr(r, "triangular", False)),
             })
 
@@ -872,11 +1098,14 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
             if cod in vistos:
                 continue
             vistos.add(cod)
-            base_desc = produtos_planilha.get(cod, {}).get("descricao") or codigos_extra.get(cod, "")
+            dado_p = produtos_planilha.get(cod, {})
+            base_desc = dado_p.get("descricao") or codigos_extra.get(cod, "")
+            base_unid = dado_p.get("unidade") or ""
             mf = manual_por_sku.get(cod, "")
             produtos_payload.append({
                 "codigo": cod,
                 "descricao": base_desc,
+                "unidade": base_unid,
                 "_manual_fields": mf,
             })
         for pos in leitura.posicoes:
@@ -910,7 +1139,7 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
         for c in leitura.carteira:
             carteira_payload.append({"codigo": c["codigo"]})
 
-    resultado = rw.importar_execucao({
+    payload_exec = {
         "p_arquivo": previa.arquivo,
         "p_origem": previa.origem,
         "p_hash": h,
@@ -922,13 +1151,104 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
         "p_giros": giro_payload,
         "p_carteira": carteira_payload,
         "p_faturamento": faturamento_payload,
-    })
+    }
+    try:
+        resultado = rw.importar_execucao(payload_exec)
+    except Exception as exc:
+        if "empresa" not in str(exc).lower():
+            raise
+        # Fallback caso o servidor Supabase ainda esteja com a versão antiga de
+        # rpc_importar_execucao (08_importacao_completa.sql, que referenciava a
+        # coluna inexistente "produtos.empresa"): cadastra/atualiza produtos via
+        # rpc_salvar_produto e registra a execução com p_produtos vazio.
+        fb_novos = 0
+        fb_atualizados = 0
+        fb_mantidos = 0
+        for p_item in produtos_payload:
+            cod = str(p_item["codigo"])
+            existente_p = existentes.get(cod)
+            if existente_p is not None and estrategia == "manter":
+                fb_mantidos += 1
+                continue
+            if existente_p is not None and previa.origem in ("Sankhya", "Faturamento2026"):
+                # Em importações de saldo/faturamento, preserva os atributos
+                # cadastrais dos SKUs já existentes em produtos.
+                fb_atualizados += 1
+                continue
+            manual_set = existente_p.manual_set if existente_p else set()
+            preserve = (estrategia == "preservar_manual" and bool(manual_set))
+            desc_val = (
+                existente_p.descricao
+                if (preserve and "descricao" in manual_set and existente_p)
+                else (p_item.get("descricao") or (existente_p.descricao if existente_p else ""))
+            )
+            unid_val = (
+                existente_p.unidade
+                if (preserve and "unidade" in manual_set and existente_p)
+                else (p_item.get("unidade") or (existente_p.unidade if existente_p else ""))
+            )
+            status_val = (
+                existente_p.status_cadastro
+                if (preserve and "status" in manual_set and existente_p)
+                else (p_item.get("status") or (existente_p.status_cadastro if existente_p else "ATIVO"))
+            )
+            tipo_val = p_item.get("tipo") or (existente_p.tipo_produto if existente_p else "")
+            terc_val = (
+                bool(p_item["terceirizado"])
+                if "terceirizado" in p_item
+                else (bool(existente_p.tercerizado) if existente_p else False)
+            )
+            pecas_val = (
+                float(p_item["pecas"])
+                if p_item.get("pecas") is not None
+                else (float(existente_p.pecas_por_unidade or 0.0) if existente_p else 0.0)
+            )
+            cub_val = (
+                p_item["cubagem"]
+                if p_item.get("cubagem") is not None
+                else (existente_p.cubagem_unitaria if existente_p else None)
+            )
+            peso_val = (
+                p_item["peso"]
+                if p_item.get("peso") is not None
+                else (existente_p.peso_unitario if existente_p else None)
+            )
+            pal_val = (
+                p_item["palete"]
+                if p_item.get("palete") is not None
+                else (existente_p.palete_cadastro if existente_p else None)
+            )
+            rw.salvar_produto(
+                sku=int(cod),
+                descricao=desc_val,
+                unidade=unid_val,
+                status=status_val,
+                tipo=tipo_val,
+                terceirizado=terc_val,
+                pecas=pecas_val,
+                cubagem=cub_val,
+                peso=peso_val,
+                palete=pal_val,
+                empresa_id=15,
+                grupo_produto_id=p_item.get("grupo_produto_id"),
+            )
+            if existente_p is not None:
+                fb_atualizados += 1
+            else:
+                fb_novos += 1
+
+        resultado = rw.importar_execucao({**payload_exec, "p_produtos": []})
+        if isinstance(resultado, dict):
+            resultado["novos"] = fb_novos
+            resultado["atualizados"] = fb_atualizados
+            resultado["mantidos"] = fb_mantidos
 
     # Snapshot de estoque (Sankhya): grava em estoque_atual via RPC separada.
     # A empresa operacional do estoque/faturamento atual e 15.
     if previa.origem == "Sankhya" and previa._leitura is not None:
         estoque_payload = []
-        for item in previa._leitura.produtos:
+        efetivos_sankhya = _produtos_efetivos(previa._leitura)
+        for item in efetivos_sankhya.values():
             estoque_payload.append({
                 "empresa_id": 15,
                 "produto_sku": int(item["codigo"]),

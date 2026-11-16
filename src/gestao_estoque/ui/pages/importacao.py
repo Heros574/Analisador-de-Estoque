@@ -28,6 +28,13 @@ ESTRATEGIAS_ROTULO = [
     ("manter", "Manter cadastros existentes (importar só novos)"),
 ]
 
+TIPOS_IMPORTACAO_ROTULO = [
+    ("auto", "Detectar automaticamente"),
+    ("cadastro", "Cadastro de novos produtos (tabela: produtos)"),
+    ("faturamento", "Produtos faturados (tabelas: faturamento_registros, demanda_2026)"),
+    ("estoque", "Estoque (tabelas: produtos / estoque_atual / posicoes)"),
+]
+
 
 def _formatar_emissao(valor) -> str:
     """Data/hora de emissão do extrato (ISO) em texto amigável."""
@@ -49,8 +56,19 @@ class PaginaImportacao(PaginaBase):
         self._previa = None
 
         # --- seleção de arquivo ---
-        cartao_arq = Cartao("Arquivo de origem",
-                            "Planilha padrão (.xlsx/.xlsm) ou estoque virtual Sankhya (.xls/.xlsx/.csv) — macros não são executadas")
+        cartao_arq = Cartao(
+            "Arquivo e tipo de importação",
+            "Escolha o tipo de dado (Cadastro de novos produtos, Produtos faturados ou Estoque) e selecione a planilha — macros não são executadas",
+        )
+        linha_tipo = QHBoxLayout()
+        linha_tipo.addWidget(QLabel("Tipo de importação:"))
+        self.combo_tipo = QComboBox()
+        for _, rotulo in TIPOS_IMPORTACAO_ROTULO:
+            self.combo_tipo.addItem(rotulo)
+        self.combo_tipo.currentIndexChanged.connect(self._ao_mudar_tipo)
+        linha_tipo.addWidget(self.combo_tipo, 1)
+        cartao_arq.adicionar_layout(linha_tipo)
+
         linha = QHBoxLayout()
         self.caminho = QLabel("Nenhum arquivo selecionado.")
         self.caminho.setObjectName("SubtituloCartao")
@@ -70,8 +88,17 @@ class PaginaImportacao(PaginaBase):
         cartao_prev.adicionar(self.rotulo_resumo)
 
         self.lista_avisos = QListWidget()
-        self.lista_avisos.setMaximumHeight(120)
+        self.lista_avisos.setMaximumHeight(95)
         cartao_prev.adicionar(self.lista_avisos)
+
+        self.rotulo_amostra = QLabel("<b>Amostra dos dados identificados:</b>")
+        self.rotulo_amostra.setVisible(False)
+        cartao_prev.adicionar(self.rotulo_amostra)
+
+        self.tabela_amostra = TabelaOrdenavel(["Dados"])
+        self.tabela_amostra.setMaximumHeight(180)
+        self.tabela_amostra.setVisible(False)
+        cartao_prev.adicionar(self.tabela_amostra)
 
         linha2 = QHBoxLayout()
         self.combo_estrategia = QComboBox()
@@ -108,6 +135,17 @@ class PaginaImportacao(PaginaBase):
         self.root.addWidget(cartao_perigo)
 
     # ------------------------------------------------------------------
+    def _tipo_selecionado(self) -> str:
+        idx = self.combo_tipo.currentIndex()
+        if 0 <= idx < len(TIPOS_IMPORTACAO_ROTULO):
+            return TIPOS_IMPORTACAO_ROTULO[idx][0]
+        return "auto"
+
+    def _ao_mudar_tipo(self) -> None:
+        caminho = self.caminho.text()
+        if caminho and not caminho.startswith("Nenhum"):
+            self._analisar()
+
     def _escolher(self) -> None:
         caminho, _ = QFileDialog.getOpenFileName(
             self, "Selecionar arquivo", "",
@@ -123,9 +161,15 @@ class PaginaImportacao(PaginaBase):
         if not caminho or caminho.startswith("Nenhum"):
             QMessageBox.information(self, "Importação", "Escolha um arquivo primeiro.")
             return
+        tipo_imp = self._tipo_selecionado()
         QGuiApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            previa = import_service.analisar(caminho, self.ctx.conn)
+            previa = import_service.analisar(
+                caminho,
+                self.ctx.conn,
+                cliente_supabase=getattr(self.ctx, "cliente_supabase", None),
+                tipo_importacao=tipo_imp,
+            )
         finally:
             QGuiApplication.restoreOverrideCursor()
         self._previa = previa
@@ -137,15 +181,24 @@ class PaginaImportacao(PaginaBase):
             self.lista_avisos.clear()
             for p in previa.problemas:
                 self.lista_avisos.addItem("✖  " + p)
+            self.rotulo_amostra.setVisible(False)
+            self.tabela_amostra.setVisible(False)
             self.btn_importar.setEnabled(False)
             return
 
         emissao = (f"<br><b>Emitido em:</b> "
                    f"{previa.data_emissao.strftime('%d/%m/%Y às %H:%M')}"
                    if previa.data_emissao else "")
+        destino_txt = ", ".join(previa.tabelas_destino) if previa.tabelas_destino else "—"
+        extra_fat = (
+            f" &nbsp;•&nbsp; <b>Registros de faturamento:</b> {previa.total_faturamento}"
+            if previa.total_faturamento > 0
+            else ""
+        )
         self.rotulo_resumo.setText(
             f"<b>Arquivo:</b> {previa.arquivo}<br>"
-            f"<b>Origem:</b> {previa.origem}{emissao}<br>"
+            f"<b>Origem detectada:</b> {previa.origem}{emissao} &nbsp;•&nbsp; "
+            f"<b>Tabelas de destino:</b> <code>{destino_txt}</code><br>"
             f"<b>Abas:</b> {', '.join(previa.abas)}<br>"
             f"<b>Produtos:</b> {previa.total_produtos} na planilha "
             f"({len(previa.novos)} novos, {len(previa.existentes)} já existentes, "
@@ -153,7 +206,7 @@ class PaginaImportacao(PaginaBase):
             f"<b>Posições:</b> {previa.total_posicoes} &nbsp;•&nbsp; "
             f"<b>Normas:</b> {previa.total_normas} &nbsp;•&nbsp; "
             f"<b>Giro:</b> {previa.total_giros} &nbsp;•&nbsp; "
-            f"<b>Carteira:</b> {previa.total_carteira}")
+            f"<b>Carteira:</b> {previa.total_carteira}{extra_fat}")
         self.lista_avisos.clear()
         for aviso in previa.avisos:
             self.lista_avisos.addItem("⚠  " + aviso)
@@ -163,7 +216,31 @@ class PaginaImportacao(PaginaBase):
             self.lista_avisos.addItem(f"⚠  Linha inválida (sem descrição): {cod}")
         if not previa.avisos and not previa.duplicados and not previa.invalidos:
             self.lista_avisos.addItem("✓  Nenhum problema encontrado na leitura.")
-        self.btn_importar.setEnabled(bool(previa.novos or previa.existentes))
+
+        if previa.amostra_colunas and previa.amostra_linhas:
+            self.tabela_amostra.setColumnCount(len(previa.amostra_colunas))
+            self.tabela_amostra.setHorizontalHeaderLabels(previa.amostra_colunas)
+            linhas_tab = []
+            for row in previa.amostra_linhas:
+                linha_items = []
+                for v in row:
+                    if isinstance(v, (int, float)):
+                        dec = 2 if isinstance(v, float) and not float(v).is_integer() else 0
+                        linha_items.append(item(fmt_num(v, dec), numero=float(v), alinhar_direita=True))
+                    else:
+                        linha_items.append(item(str(v) if v is not None else ""))
+                linhas_tab.append(linha_items)
+            self.tabela_amostra.preencher(linhas_tab)
+            self.rotulo_amostra.setText(
+                f"<b>Amostra dos dados identificados (primeiras {len(previa.amostra_linhas)} linhas):</b>"
+            )
+            self.rotulo_amostra.setVisible(True)
+            self.tabela_amostra.setVisible(True)
+        else:
+            self.rotulo_amostra.setVisible(False)
+            self.tabela_amostra.setVisible(False)
+
+        self.btn_importar.setEnabled(previa.valido)
 
     def _importar(self) -> None:
         if self._previa is None:

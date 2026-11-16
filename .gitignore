@@ -10,6 +10,11 @@ venv/
 ENV/
 frontend/node_modules/
 
+# Configuração local e segredos (o modelo versionado é o .env.example)
+.env
+.env.*
+!.env.example
+
 # Banco de dados e logs locais
 *.db
 *.db-wal

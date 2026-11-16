@@ -39,6 +39,7 @@ class PonteWeb(QObject):
         "salvar_produto",
         "excluir_produto",
         "estrategias_importacao",
+        "tipos_importacao",
         "analisar_importacao",
         "aplicar_importacao",
         "historico_importacoes",

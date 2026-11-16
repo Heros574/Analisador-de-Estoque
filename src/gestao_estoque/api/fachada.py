@@ -54,6 +54,33 @@ ESTRATEGIAS = [
     {"valor": "manter", "rotulo": "Manter cadastros existentes (importar só novos)"},
 ]
 
+TIPOS_IMPORTACAO = [
+    {
+        "valor": "auto",
+        "rotulo": "Detectar automaticamente",
+        "descricao": "Identifica o tipo de planilha pelas abas e colunas",
+        "tabelas": ["produtos", "posicoes", "normas", "faturamento_registros", "demanda_2026"],
+    },
+    {
+        "valor": "cadastro",
+        "rotulo": "Cadastro de novos produtos",
+        "descricao": "Cadastra/atualiza SKUs, status, cubagem, paletização e grupo",
+        "tabelas": ["produtos"],
+    },
+    {
+        "valor": "faturamento",
+        "rotulo": "Produtos faturados",
+        "descricao": "Registra notas faturadas e recalcula demanda 2026 / Curva ABC",
+        "tabelas": ["faturamento_registros", "demanda_2026", "produtos"],
+    },
+    {
+        "valor": "estoque",
+        "rotulo": "Estoque",
+        "descricao": "Atualiza o estado atual do galpão (saldos Sankhya ou planilha com posições/normas)",
+        "tabelas": ["produtos", "estoque_atual", "posicoes", "normas"],
+    },
+]
+
 ORDENS_PRODUTOS = ["codigo", "descricao", "estoque", "disponivel", "dias_estoque", "carteira"]
 
 # Metadados fixos dos indicadores, na ordem definida para a operação.
@@ -614,14 +641,55 @@ class Fachada:
     def estrategias_importacao(self) -> list:
         return ESTRATEGIAS
 
-    def analisar_importacao(self, caminho: str) -> dict:
+    def tipos_importacao(self) -> list:
+        return TIPOS_IMPORTACAO
+
+    @staticmethod
+    def _formatar_amostra_previa(previa: import_service.PreviaImportacao) -> dict:
+        if not previa.amostra_colunas or not previa.amostra_linhas:
+            return tabela([], [])
+        linhas_fmt = []
+        for row in previa.amostra_linhas:
+            celulas_row = []
+            for idx, val in enumerate(row):
+                col_nome = previa.amostra_colunas[idx] if idx < len(previa.amostra_colunas) else ""
+                if isinstance(val, (int, float)):
+                    if "R$" in col_nome or "Valor" in col_nome:
+                        celulas_row.append(celula(fmt_moeda(val), float(val)))
+                    elif "Cubagem" in col_nome:
+                        celulas_row.append(celula(fmt_num(val, 4), float(val)))
+                    else:
+                        dec = 2 if isinstance(val, float) and not float(val).is_integer() else 0
+                        celulas_row.append(celula(fmt_num(val, dec), float(val)))
+                else:
+                    txt = str(val) if val is not None else ""
+                    tom = None
+                    if txt in ("Operacional", "Com saldo", "ATIVO"):
+                        tom = "ok"
+                    elif txt in ("Duplicado (ignorado)", "Triangular (isolado)", "Sem saldo no galpão", "INATIVO"):
+                        tom = "aviso"
+                    elif txt == "Fora de 2026":
+                        tom = "perigo"
+                    celulas_row.append(celula(txt, None, tom))
+            linhas_fmt.append(celulas_row)
+        return tabela(previa.amostra_colunas, linhas_fmt)
+
+    def analisar_importacao(self, caminho: str, tipo_importacao: str = "auto") -> dict:
         if not caminho:
             raise ErroFachada("Escolha um arquivo primeiro.")
-        previa = import_service.analisar(caminho, self.conn, cliente_supabase=self._cliente_supabase)
+        previa = import_service.analisar(
+            caminho,
+            self.conn,
+            cliente_supabase=self._cliente_supabase,
+            tipo_importacao=tipo_importacao,
+        )
         self._previa = previa
         return {
             "arquivo": previa.arquivo,
             "origem": previa.origem,
+            "tipo_importacao": previa.tipo_importacao,
+            "tabelas_destino": list(previa.tabelas_destino),
+            "amostra": self._formatar_amostra_previa(previa),
             "emissao": (previa.data_emissao.strftime("%d/%m/%Y às %H:%M")
                         if previa.data_emissao else None),
             "abas": list(previa.abas),
@@ -649,11 +717,49 @@ class Fachada:
                                         usuario=self.usuario,
                                         cliente_supabase=self._cliente_supabase)
         self._previa = None
+        if self._dados is not None and self._cliente_supabase is not None:
+            from gestao_estoque.services.dados import carregar_supabase
+            self._dados = carregar_supabase(self._cliente_supabase)
         self._invalidar_cache()
         return resumo
 
     def historico_importacoes(self) -> dict:
         linhas = []
+        if self._cliente_supabase is not None and self.conn is None:
+            try:
+                registros = self._cliente_supabase.selecionar(
+                    "historico_importacoes", colunas="*", limite=100, ordem="id.desc"
+                )
+            except Exception:
+                registros = []
+            for h in registros:
+                dt_iso = h.get("data_inicio") or h.get("criado_em") or ""
+                novos = int(h.get("novos") or 0)
+                atualizados = int(h.get("atualizados") or 0)
+                mantidos = int(h.get("mantidos") or 0)
+                pos = int(h.get("total_posicoes") or 0)
+                norm = int(h.get("total_normas") or 0)
+                fat = int(h.get("faturamento_inseridos") or h.get("total_faturamento") or 0)
+                partes_res = [f"Origem: {h.get('origem') or '-'}"]
+                if pos or norm:
+                    partes_res.append(f"Posições:{pos} Normas:{norm}")
+                if fat:
+                    partes_res.append(f"Faturamento:{fat}")
+                if h.get("erro"):
+                    partes_res.append(f"Erro: {h['erro']}")
+                linhas.append([
+                    celula(fmt_data_hora(dt_iso, "%d/%m/%Y %H:%M") or str(dt_iso)),
+                    celula(h.get("arquivo") or ""),
+                    celula("—"),
+                    celula(fmt_num(novos), novos),
+                    celula(fmt_num(atualizados), atualizados),
+                    celula(fmt_num(mantidos), mantidos),
+                    celula("0", 0),
+                    celula(" • ".join(partes_res)),
+                ])
+            return tabela(["Data", "Arquivo", "Emitido em", "Novos", "Atualizados", "Mantidos",
+                           "Inválidos", "Resumo"], linhas)
+
         for h in historico_repo.listar_importacoes(self._fonte(), limite=100):
             linhas.append([
                 celula(h["data"]),

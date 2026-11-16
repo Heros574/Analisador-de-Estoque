@@ -75,16 +75,16 @@ BEGIN
             (v_prod->>'codigo')::bigint,
             CASE WHEN v_existe AND p_estrategia='preservar_manual' AND 'descricao' = ANY(v_campos_manuais)
                  THEN v_existente.descricao
-                 ELSE COALESCE(v_prod->>'descricao', v_existente.descricao, '') END,
+                 ELSE COALESCE(NULLIF(v_prod->>'descricao', ''), v_existente.descricao, '') END,
             CASE WHEN v_existe AND p_estrategia='preservar_manual' AND 'unidade' = ANY(v_campos_manuais)
                  THEN v_existente.unidade
-                 ELSE COALESCE(v_prod->>'unidade', v_existente.unidade, '') END,
+                 ELSE COALESCE(NULLIF(v_prod->>'unidade', ''), v_existente.unidade, '') END,
             CASE WHEN v_existe AND p_estrategia='preservar_manual' AND 'status' = ANY(v_campos_manuais)
                  THEN v_existente.status
-                 ELSE COALESCE(v_prod->>'status', v_existente.status, 'ATIVO') END,
+                 ELSE COALESCE(NULLIF(v_prod->>'status', ''), v_existente.status, 'ATIVO') END,
             CASE WHEN v_existe AND p_estrategia='preservar_manual' AND 'tipo' = ANY(v_campos_manuais)
                  THEN v_existente.tipo
-                 ELSE COALESCE(v_prod->>'tipo', v_existente.tipo, '') END,
+                 ELSE COALESCE(NULLIF(v_prod->>'tipo', ''), v_existente.tipo, '') END,
             CASE WHEN v_existe AND p_estrategia='preservar_manual' AND 'terceirizado' = ANY(v_campos_manuais)
                  THEN v_existente.terceirizado
                  ELSE COALESCE((v_prod->>'terceirizado')::boolean, v_existente.terceirizado, false) END,
@@ -100,7 +100,9 @@ BEGIN
             CASE WHEN v_existe AND p_estrategia='preservar_manual' AND 'palete' = ANY(v_campos_manuais)
                  THEN v_existente.palete
                  ELSE COALESCE((v_prod->>'palete')::numeric, v_existente.palete) END,
-            NULLIF(v_prod->>'grupo_produto_id','')::integer,
+            CASE WHEN v_existe
+                 THEN COALESCE(NULLIF(v_prod->>'grupo_produto_id','')::integer, v_existente.grupo_produto_id)
+                 ELSE NULLIF(v_prod->>'grupo_produto_id','')::integer END,
             CASE WHEN v_existe THEN v_existente.manual_fields ELSE '' END
         )
         ON CONFLICT (sku) DO UPDATE SET

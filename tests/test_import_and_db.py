@@ -133,3 +133,83 @@ def test_duplicidade_de_codigo_no_banco(conexao):
     n = conexao.execute("SELECT COUNT(*) FROM produtos WHERE codigo='ZZ1'").fetchone()[0]
     assert n == 1
     assert produto_repo.obter(conexao, "ZZ1").descricao == "B"
+
+
+def test_seletor_tipo_importacao_e_amostra(tmp_path, conexao_vazia):
+    from gestao_estoque.api.fachada import Fachada
+
+    # 1) Planilha de Estoque (Entrada de Produtos)
+    arq_estoque = tmp_path / "estoque.xlsx"
+    _wb_minimo().save(arq_estoque)
+
+    # Modo 'estoque' aceita e monta amostra + tabelas_destino
+    previa_est = import_service.analisar(
+        str(arq_estoque), conexao_vazia, tipo_importacao="estoque"
+    )
+    assert previa_est.valido
+    assert previa_est.origem == "Excel"
+    assert "produtos" in previa_est.tabelas_destino
+    assert previa_est.amostra_colunas
+    assert len(previa_est.amostra_linhas) == 2  # 2100 e 2300 válidos
+
+    # Modo 'faturamento' rejeita planilha de estoque
+    previa_rejeitada = import_service.analisar(
+        str(arq_estoque), conexao_vazia, tipo_importacao="faturamento"
+    )
+    assert not previa_rejeitada.valido
+    assert any("Produtos faturados" in p for p in previa_rejeitada.problemas)
+
+    # 2) Planilha de Cadastro de Novos Produtos
+    arq_cad = tmp_path / "cadastro.xlsx"
+    wb_cad = openpyxl.Workbook()
+    ws_cad = wb_cad.active
+    ws_cad.title = "Cadastro"
+    ws_cad.append(["FÁBRICA", "COD.", "COD", "DESCRIÇÃO", "UNID", "PÇS", "STATUS", "CUBAGEM", "PALETE", "GRUPO DE PRODUTO"])
+    ws_cad.append(["FAB1", "10011.", 10011, "PRODUTO NOVO CAD", "UN", 1, "ATIVO", 0.025, 40, "LINHA A"])
+    wb_cad.save(arq_cad)
+
+    f = Fachada(conexao_vazia)
+    tipos = f.tipos_importacao()
+    assert {t["valor"] for t in tipos} == {"auto", "cadastro", "faturamento", "estoque"}
+
+    res_cad = f.analisar_importacao(str(arq_cad), tipo_importacao="cadastro")
+    assert res_cad["pode_importar"] is True
+    assert res_cad["origem"] == "CadastroProdutos"
+    assert res_cad["tabelas_destino"] == ["produtos"]
+    assert len(res_cad["amostra"]["linhas"]) == 1
+    assert res_cad["amostra"]["linhas"][0][0]["t"] == "10011"
+
+    # Modo 'estoque' rejeita planilha exclusiva de cadastro
+    res_cad_err = f.analisar_importacao(str(arq_cad), tipo_importacao="estoque")
+    assert res_cad_err["pode_importar"] is False
+    assert any("Estoque" in p for p in res_cad_err["problemas"])
+
+    # 3) Planilha de Produtos Faturados
+    arq_fat = tmp_path / "faturamento.xlsx"
+    wb_fat = openpyxl.Workbook()
+    ws_fat = wb_fat.active
+    ws_fat.title = "Faturamento"
+    ws_fat.append([
+        "MÊS", "EMP", "EMPRESA", "NRO. ÚNICO", "NRO. NOTA", "DATA",
+        "CÓDIGO PARC", "PARCEIRO", "CÓDIGO TOP", "TIPO DE OPERAÇÃO",
+        "ORDEM CARGA", "CÓDIGO GRUPO", "GRUPO", "SEQUÊNCIA",
+        "CÓDIGO PROD", "PRODUTO", "VOLUME", "QUANTIDADE",
+        "VLR. TOTAL C/ IMPOSTO", "VLR. IPI", "VLR. ICMS", "VLR. ST",
+        "VLR. TOTAL S/ IMPOSTO", "TRIANGULAR",
+    ])
+    ws_fat.append([
+        "AGOSTO", 15, "VAN", 1001, 5001, "2026-08-15",
+        10, "CLIENTE X", 1100, "VENDA",
+        1, 1, "GERAL", 1,
+        10011, "PRODUTO NOVO CAD", "UN", 12,
+        240.0, 0, 0, 0, 240.0, "Normal",
+    ])
+    wb_fat.save(arq_fat)
+
+    res_fat = f.analisar_importacao(str(arq_fat), tipo_importacao="faturamento")
+    assert res_fat["pode_importar"] is True
+    assert res_fat["origem"] == "Faturamento2026"
+    assert "faturamento_registros" in res_fat["tabelas_destino"]
+    assert "demanda_2026" in res_fat["tabelas_destino"]
+    assert len(res_fat["amostra"]["linhas"]) == 1
+    assert res_fat["amostra"]["linhas"][0][2]["t"] == "10011"

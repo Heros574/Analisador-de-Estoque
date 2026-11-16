@@ -15,10 +15,64 @@ APP_TITULO = "Gestão de Estoque"
 APP_VERSAO = "1.0.0"
 
 # ---------------------------------------------------------------------------
-# Supabase (fonte oficial de dados operacionais) — chave publicável, segura.
+# Arquivo .env (opcional)
 # ---------------------------------------------------------------------------
-SUPABASE_URL = "https://amhqvmnqtdcdrxgcijzt.supabase.co"
-SUPABASE_PUBLISHABLE_KEY = "sb_publishable_j0zJq0cZ3yUSitvQD4qqMA_ejfPPyza"
+# Procurado, nesta ordem: ``ESTOQUE_ENV_FILE`` (caminho explícito); ao lado do
+# executável (PyInstaller); raiz do repositório (desenvolvimento). Variáveis já
+# definidas no ambiente do sistema NUNCA são sobrescritas pelo .env — isso
+# garante que a suíte de testes (que define ESTOQUE_DATA_DIR/ESTOQUE_DB_PATH
+# antes de importar este módulo) continue isolada do banco real.
+
+
+def _candidatos_env() -> list[Path]:
+    explicito = os.environ.get("ESTOQUE_ENV_FILE")
+    if explicito:
+        return [Path(explicito)]
+    if getattr(sys, "frozen", False):
+        return [Path(sys.executable).resolve().parent / ".env"]
+    return [Path(__file__).resolve().parents[2] / ".env"]
+
+
+def _ler_env_simples(caminho: Path) -> None:
+    """Leitor mínimo de .env (usado só se o python-dotenv não estiver instalado)."""
+    for linha in caminho.read_text(encoding="utf-8-sig").splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#") or "=" not in linha:
+            continue
+        chave, _, valor = linha.partition("=")
+        chave = chave.strip().removeprefix("export ").strip()
+        valor = valor.strip()
+        if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "\"'":
+            valor = valor[1:-1]
+        if chave and chave not in os.environ:
+            os.environ[chave] = valor
+
+
+def carregar_env() -> Path | None:
+    """Carrega o primeiro .env encontrado. Retorna o caminho usado (ou None)."""
+    for caminho in _candidatos_env():
+        if not caminho.is_file():
+            continue
+        try:
+            from dotenv import load_dotenv
+        except ImportError:
+            _ler_env_simples(caminho)
+        else:
+            load_dotenv(caminho, override=False, encoding="utf-8")
+        return caminho
+    return None
+
+
+ENV_FILE: Path | None = carregar_env()
+
+# ---------------------------------------------------------------------------
+# Supabase (fonte oficial de dados operacionais) — chave publicável, segura.
+# Os valores padrão garantem que o executável funcione mesmo sem .env.
+# ---------------------------------------------------------------------------
+SUPABASE_URL = os.environ.get(
+    "SUPABASE_URL", "https://amhqvmnqtdcdrxgcijzt.supabase.co")
+SUPABASE_PUBLISHABLE_KEY = os.environ.get(
+    "SUPABASE_PUBLISHABLE_KEY", "sb_publishable_j0zJq0cZ3yUSitvQD4qqMA_ejfPPyza")
 
 # ---------------------------------------------------------------------------
 # Diretório de dados persistente

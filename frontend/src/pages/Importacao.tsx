@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  Boxes,
   CheckCircle2,
+  Database,
   FileSpreadsheet,
   FolderOpen,
+  PackagePlus,
   Play,
+  Receipt,
+  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -14,6 +19,9 @@ import { DataTable } from "../components/DataTable";
 interface Previa {
   arquivo: string;
   origem: string;
+  tipo_importacao?: string;
+  tabelas_destino?: string[];
+  amostra?: { colunas: string[]; linhas: Celula[][] };
   emissao: string | null;
   abas: string[];
   problemas: string[];
@@ -29,6 +37,7 @@ interface Previa {
   total_normas: number;
   total_giros: number;
   total_carteira: number;
+  total_faturamento?: number;
   pode_importar: boolean;
 }
 
@@ -38,12 +47,54 @@ const ESTRATEGIAS = [
   { valor: "manter", rotulo: "Manter cadastros existentes (importar só novos)" },
 ];
 
+type TipoImportacaoId = "auto" | "cadastro" | "faturamento" | "estoque";
+
+interface OpcaoTipoImportacao {
+  valor: TipoImportacaoId;
+  rotulo: string;
+  descricao: string;
+  tabelas: string[];
+  icone: React.ReactNode;
+}
+
+const TIPOS_IMPORTACAO: OpcaoTipoImportacao[] = [
+  {
+    valor: "auto",
+    rotulo: "Automático",
+    descricao: "Detecta o tipo de planilha pelas abas e colunas",
+    tabelas: ["Automático"],
+    icone: <Sparkles size={16} />,
+  },
+  {
+    valor: "cadastro",
+    rotulo: "Cadastro de novos produtos",
+    descricao: "SKUs, status, cubagem, paletização e grupo de produto",
+    tabelas: ["produtos"],
+    icone: <PackagePlus size={16} />,
+  },
+  {
+    valor: "faturamento",
+    rotulo: "Produtos faturados",
+    descricao: "Notas faturadas, demanda operacional 2026 e Curva ABC",
+    tabelas: ["faturamento_registros", "demanda_2026", "produtos"],
+    icone: <Receipt size={16} />,
+  },
+  {
+    valor: "estoque",
+    rotulo: "Estoque",
+    descricao: "Estado atual do galpão (saldos Sankhya ou posições/normas)",
+    tabelas: ["produtos", "estoque_atual", "posicoes", "normas"],
+    icone: <Boxes size={16} />,
+  },
+];
+
 interface Props {
   aoStatus: (msg: string) => void;
 }
 
 export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
   const [caminho, setCaminho] = useState("");
+  const [tipoImportacao, setTipoImportacao] = useState<TipoImportacaoId>("auto");
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [estrategia, setEstrategia] = useState("preservar_manual");
   const [analisando, setAnalisando] = useState(false);
@@ -65,20 +116,38 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
     carregarHistorico();
   }, []);
 
-  const analisar = async (arq = caminho) => {
+  const analisar = async (arq = caminho, tipo = tipoImportacao) => {
     if (!arq) {
       aoStatus("Escolha um arquivo primeiro.");
       return;
     }
     setAnalisando(true);
     try {
-      const p = await chamar<Previa>("analisar_importacao", { caminho: arq });
+      const p = await chamar<Previa>("analisar_importacao", {
+        caminho: arq,
+        tipo_importacao: tipo,
+      });
       setPrevia(p);
-      aoStatus(`Arquivo analisado: ${p.total_produtos} produto(s) na planilha.`);
+      if (p.problemas.length > 0) {
+        aoStatus(`Validação falhou: ${p.problemas[0]}`);
+      } else if (p.origem === "Faturamento2026") {
+        aoStatus(
+          `Arquivo analisado: ${p.total_faturamento || 0} registro(s) de faturamento (${p.total_produtos} SKUs).`
+        );
+      } else {
+        aoStatus(`Arquivo analisado: ${p.total_produtos} produto(s) na planilha.`);
+      }
     } catch (e) {
       aoStatus((e as Error).message);
     } finally {
       setAnalisando(false);
+    }
+  };
+
+  const selecionarTipo = async (novoTipo: TipoImportacaoId) => {
+    setTipoImportacao(novoTipo);
+    if (caminho) {
+      await analisar(caminho, novoTipo);
     }
   };
 
@@ -88,7 +157,7 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
       if (res.caminho) {
         setCaminho(res.caminho);
         setPrevia(null);
-        await analisar(res.caminho);
+        await analisar(res.caminho, tipoImportacao);
       }
     } catch (e) {
       aoStatus((e as Error).message);
@@ -98,9 +167,13 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
   const importarAgora = async () => {
     if (!previa || !previa.pode_importar) return;
     const rotulo = ESTRATEGIAS.find((e) => e.valor === estrategia)?.rotulo || estrategia;
+    const destinoTxt =
+      previa.tabelas_destino && previa.tabelas_destino.length > 0
+        ? `\nTabelas de destino: ${previa.tabelas_destino.join(", ")}\n`
+        : "";
     if (
       !window.confirm(
-        `Aplicar a importação com a estratégia:\n\n“${rotulo}”?\n\nA operação é transacional: em caso de erro, nada é gravado.`
+        `Aplicar a importação (${previa.origem}) com a estratégia:\n\n“${rotulo}”?${destinoTxt}\nA operação é transacional: em caso de erro, nada é gravado.`
       )
     ) {
       return;
@@ -110,10 +183,11 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
       const resumo = await chamar<Record<string, number>>("aplicar_importacao", {
         estrategia,
       });
+      const detFat = resumo.faturamento ? `, ${resumo.faturamento} reg. faturamento` : "";
       aoStatus(
-        `Importação concluída: +${resumo.novos} novos, ${resumo.atualizados} atualizados, ${resumo.mantidos} mantidos.`
+        `Importação concluída: +${resumo.novos} novos, ${resumo.atualizados} atualizados, ${resumo.mantidos} mantidos${detFat}.`
       );
-      await analisar(caminho);
+      await analisar(caminho, tipoImportacao);
       await carregarHistorico();
     } catch (e) {
       aoStatus((e as Error).message);
@@ -143,20 +217,102 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
     }
   };
 
+  const amostraColunas = previa?.amostra?.colunas || [];
+  const amostraLinhas = previa?.amostra?.linhas || [];
+
   return (
     <div className="page-stack">
-      {/* Seleção de arquivo */}
+      {/* Seleção de tipo e arquivo */}
       <div className="cartao">
         <div className="cartao-header">
           <div>
-            <h3 className="cartao-titulo">Arquivo de origem</h3>
+            <h3 className="cartao-titulo">Tipo e arquivo de importação</h3>
             <div className="cartao-subtitulo">
-              Planilha padrão (.xlsx/.xlsm) ou estoque virtual Sankhya (.xls/.xlsx/.csv) — macros não são executadas
+              Selecione o tipo de dado para direcionar às tabelas corretas do banco — macros não são executadas
             </div>
           </div>
           <button className="btn btn-primario" onClick={escolher}>
             <FolderOpen size={15} /> Escolher arquivo…
           </button>
+        </div>
+
+        {/* Seletores de Tipo de Importação */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+            gap: 10,
+          }}
+        >
+          {TIPOS_IMPORTACAO.map((op) => {
+            const ativo = tipoImportacao === op.valor;
+            return (
+              <button
+                key={op.valor}
+                type="button"
+                onClick={() => selecionarTipo(op.valor)}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 6,
+                  padding: "12px 14px",
+                  borderRadius: 8,
+                  border: ativo
+                    ? "2px solid var(--marca)"
+                    : "1px solid var(--cinza-borda-forte)",
+                  background: ativo ? "var(--marca-clara)" : "var(--branco)",
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontWeight: 700,
+                    fontSize: 13.5,
+                    color: ativo ? "var(--marca-escura)" : "var(--grafite)",
+                  }}
+                >
+                  {op.icone}
+                  <span>{op.rotulo}</span>
+                </div>
+                <div style={{ fontSize: 11.5, color: "var(--cinza-suave)", lineHeight: 1.35 }}>
+                  {op.descricao}
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    flexWrap: "wrap",
+                    marginTop: "auto",
+                    paddingTop: 2,
+                  }}
+                >
+                  <Database size={11} color="var(--cinza-suave)" />
+                  {op.tabelas.map((tb) => (
+                    <span
+                      key={tb}
+                      style={{
+                        fontSize: 10.5,
+                        fontFamily: "monospace",
+                        background: ativo ? "var(--branco)" : "var(--cinza-fundo)",
+                        border: "1px solid var(--cinza-borda)",
+                        borderRadius: 4,
+                        padding: "1px 6px",
+                        color: "var(--cinza-texto)",
+                      }}
+                    >
+                      {tb}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            );
+          })}
         </div>
 
         <div
@@ -184,6 +340,30 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
             <h3 className="cartao-titulo">Prévia da importação</h3>
             <div className="cartao-subtitulo">Nenhum dado é gravado nesta etapa</div>
           </div>
+          {previa && previa.tabelas_destino && previa.tabelas_destino.length > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 12, color: "var(--cinza-suave)", fontWeight: 600 }}>
+                Tabelas de destino:
+              </span>
+              {previa.tabelas_destino.map((tb) => (
+                <span
+                  key={tb}
+                  style={{
+                    fontSize: 11.5,
+                    fontFamily: "monospace",
+                    fontWeight: 600,
+                    background: "var(--marca-clara)",
+                    border: "1px solid var(--marca-clara-2)",
+                    color: "var(--marca-escura)",
+                    borderRadius: 6,
+                    padding: "2px 8px",
+                  }}
+                >
+                  {tb}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {!previa ? (
@@ -203,7 +383,7 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
           <>
             <div className="resumo-chips">
               <div className="resumo-chip">
-                <div className="resumo-chip-rotulo">Origem</div>
+                <div className="resumo-chip-rotulo">Origem identificada</div>
                 <div className="resumo-chip-valor">
                   {previa.origem}
                   {previa.emissao ? ` • ${previa.emissao}` : ""}
@@ -215,18 +395,27 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
                   {previa.total_produtos} (+{previa.n_novos} novos / {previa.n_existentes} exist.)
                 </div>
               </div>
-              <div className="resumo-chip">
-                <div className="resumo-chip-rotulo">Posições / Normas</div>
-                <div className="resumo-chip-valor">
-                  {previa.total_posicoes} • {previa.total_normas}
+              {previa.origem === "Faturamento2026" ? (
+                <div className="resumo-chip">
+                  <div className="resumo-chip-rotulo">Registros de faturamento</div>
+                  <div className="resumo-chip-valor">{previa.total_faturamento || 0} linhas</div>
                 </div>
-              </div>
-              <div className="resumo-chip">
-                <div className="resumo-chip-rotulo">Giro / Carteira</div>
-                <div className="resumo-chip-valor">
-                  {previa.total_giros} • {previa.total_carteira}
-                </div>
-              </div>
+              ) : (
+                <>
+                  <div className="resumo-chip">
+                    <div className="resumo-chip-rotulo">Posições / Normas</div>
+                    <div className="resumo-chip-valor">
+                      {previa.total_posicoes} • {previa.total_normas}
+                    </div>
+                  </div>
+                  <div className="resumo-chip">
+                    <div className="resumo-chip-rotulo">Giro / Carteira</div>
+                    <div className="resumo-chip-valor">
+                      {previa.total_giros} • {previa.total_carteira}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {previa.avisos.length === 0 &&
@@ -246,6 +435,29 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
                 {previa.invalidos.map((c, i) => (
                   <div key={`inv-${i}`}>⚠ Linha inválida (sem descrição): {c}</div>
                 ))}
+              </div>
+            )}
+
+            {/* Tabela de amostra dos dados identificados */}
+            {amostraColunas.length > 0 && amostraLinhas.length > 0 && (
+              <div style={{ marginTop: 4 }}>
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: "var(--grafite)",
+                    marginBottom: 6,
+                  }}
+                >
+                  Dados identificados na planilha (amostra das primeiras {amostraLinhas.length} linhas):
+                </div>
+                <DataTable
+                  colunas={amostraColunas}
+                  linhas={amostraLinhas}
+                  alturaMax={260}
+                  mostrarBuscaInterna={true}
+                  placeholderBusca="Filtrar na amostra identificada…"
+                />
               </div>
             )}
           </>
@@ -270,7 +482,7 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
           <button
             className="btn"
             disabled={!caminho || analisando}
-            onClick={() => analisar(caminho)}
+            onClick={() => analisar(caminho, tipoImportacao)}
           >
             <Play size={15} /> {analisando ? "Analisando…" : "Analisar"}
           </button>
