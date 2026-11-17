@@ -2,7 +2,7 @@
 from pathlib import Path
 
 block_cipher = None
-RAIZ = Path(SPECPATH).resolve().parents[1]
+RAIZ = Path(SPECPATH).resolve().parents[0]
 
 a = Analysis(
     [str(RAIZ / "scripts" / "atualizar_instalador.py")],
