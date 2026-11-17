@@ -1,5 +1,9 @@
 # Gera o executavel (PyInstaller, one-folder) e o instalador NSIS.
 #
+# A versao vem de um unico lugar: src/gestao_estoque/versao.py (VERSAO).
+# Este script le essa versao, regenera installer/version_info.txt, passa
+# /DAPP_VERSION=<versao> para o makensis e usa a versao nos nomes de saida.
+#
 # Uso:
 #   powershell -ExecutionPolicy Bypass -File scripts\build_instalador.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\build_instalador.ps1 -SkipFrontend
@@ -36,8 +40,17 @@ function Invoke-Externo {
     }
 }
 
+$pythonPathAnterior = $env:PYTHONPATH
 Push-Location $raiz
 try {
+    # Le a versao canonica (src/gestao_estoque/versao.py) com PYTHONPATH=src.
+    $env:PYTHONPATH = (Join-Path $raiz 'src')
+    $versao = (python -c "from gestao_estoque.versao import VERSAO; print(VERSAO)").Trim()
+    if (-not $versao -or $versao -notmatch '^\d+\.\d+\.\d+$') {
+        throw "Nao foi possivel ler a versao canonica em src\gestao_estoque\versao.py (lido: '$versao')."
+    }
+    Write-Host "Versao canonica: $versao"
+
     if (-not $SkipFrontend) {
         Push-Location (Join-Path $raiz 'frontend')
         try {
@@ -51,7 +64,23 @@ try {
         }
     }
 
+    # Metadados do .exe (filevers/prodvers) derivados da versao canonica.
+    Invoke-Externo { python (Join-Path $raiz 'scripts\gerar_version_info.py') } "gerar_version_info"
+
     Invoke-Externo { python -m PyInstaller --noconfirm --clean estoque.spec } "PyInstaller"
+
+    # Launchers leves (IniciarGestao.exe aplica as variaveis de ambiente do
+    # INICIAR_WINDOWS.bat). Opcional: so roda se o script existir.
+    $buildLauncher = Join-Path $raiz 'scripts\build_launcher.ps1'
+    if (Test-Path $buildLauncher) {
+        Invoke-Externo { & $buildLauncher } "build_launcher"
+    }
+    foreach ($nome in @('IniciarGestao.exe', 'AtualizadorSetup.exe')) {
+        $caminho = Join-Path $raiz "dist\GestaoEstoque\$nome"
+        if (-not (Test-Path $caminho)) {
+            throw "Executavel auxiliar nao encontrado: $caminho"
+        }
+    }
 
     if (-not $Makensis) {
         $candidatos = @(
@@ -65,20 +94,30 @@ try {
         throw "makensis.exe nao encontrado. Instale o NSIS 3.x ou defina a variavel MAKENSIS."
     }
 
-    New-Item -ItemType Directory -Force -Path (Join-Path $raiz 'dist\Instalador') -ErrorAction Stop | Out-Null
+    $pastaInstalador = Join-Path $raiz 'dist\Instalador'
+    New-Item -ItemType Directory -Force -Path $pastaInstalador -ErrorAction Stop | Out-Null
     $nsi = Join-Path $raiz 'installer\GestaoEstoque.nsi'
-    Invoke-Externo { & $Makensis /INPUTCHARSET UTF8 $nsi } "makensis"
+
+    $defines = @("/DAPP_VERSION=$versao")
+
+    Invoke-Externo { & $Makensis /INPUTCHARSET UTF8 @defines $nsi } "makensis"
+
+    $setup = Join-Path $pastaInstalador "GestaoEstoque-Setup-$versao.exe"
+    if (-not (Test-Path $setup)) {
+        throw "Instalador nao gerado: $setup"
+    }
 
     if ($MakeZip) {
         $publicar = Join-Path $raiz 'scripts\publicar_release.py'
-        Invoke-Externo { python $publicar --versao 1.0.0 --notas "Versao 1.0.0" } "publicar_release"
+        Invoke-Externo { python $publicar --notas "Versao $versao" --instalador $setup } "publicar_release"
     }
 
     Get-Item `
         (Join-Path $raiz 'dist\GestaoEstoque\GestaoEstoque.exe'), `
-        (Join-Path $raiz 'dist\Instalador\GestaoEstoque-Setup-1.0.0.exe') |
+        $setup |
         Select-Object FullName, Length, LastWriteTime
 }
 finally {
+    $env:PYTHONPATH = $pythonPathAnterior
     Pop-Location
 }

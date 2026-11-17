@@ -9,21 +9,14 @@ import os
 import sys
 from typing import Any
 
-# Evita tela preta do QtWebEngine/Chromium em GPUs/drivers Windows que falham
-# ao criar o contexto compartilhado GLES3/DirectComposition ("Failed to create
-# shared context for virtualization"), mantendo o compositor do Qt em Direct3D11
-# para que a janela continue fluida.
-os.environ.setdefault("QSG_RHI_BACKEND", "d3d11")
-os.environ.setdefault(
-    "QTWEBENGINE_CHROMIUM_FLAGS",
-    "--disable-gpu --disable-gpu-compositing --disable-smooth-scrolling "
-    "--disable-software-rasterizer --num-raster-threads=4 "
-    "--disable-extensions --disable-background-networking --log-level=3",
-)
+from gestao_estoque import config  # noqa: E402
+
+# Aplica as variáveis de ambiente do antigo INICIAR_WINDOWS.bat antes de
+# importar PySide6/QtWebEngine (evita tela preta em drivers Windows).
+config.aplicar_ambiente_qt()
 
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from gestao_estoque import config  # noqa: E402
 from gestao_estoque.atualizacao import instalador  # noqa: E402
 from gestao_estoque.ui import tema  # noqa: E402
 from gestao_estoque.ui.contexto import Contexto  # noqa: E402

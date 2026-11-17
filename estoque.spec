@@ -6,6 +6,10 @@ block_cipher = None
 
 RAIZ = Path(SPECPATH).resolve()
 ICONE = RAIZ / 'installer' / 'app.ico'
+# Metadados de versão (filevers/prodvers e FileVersion/ProductVersion) do
+# executável. O conteúdo é gerado por scripts/gerar_version_info.py a partir da
+# versão canônica em src/gestao_estoque/versao.py; scripts/build_instalador.ps1
+# regenera este arquivo antes de chamar o PyInstaller.
 VERSAO_INFO = RAIZ / 'installer' / 'version_info.txt'
 
 # Recursos embutidos no pacote: planilha de seed para a primeira execução

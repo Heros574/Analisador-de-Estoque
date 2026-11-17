@@ -1,11 +1,12 @@
-Gestão de Estoque 1.0.0
-========================
+Gestão de Estoque
+=================
 
 Aplicativo desktop para análise e gestão do estoque.
 
 Como abrir
 ----------
-Use o atalho "Gestão de Estoque" na Área de Trabalho ou no menu Iniciar.
+Use o atalho "Iniciar Gestão de Estoque" (recomendado) ou "Gestão de Estoque"
+na Área de Trabalho ou no menu Iniciar.
 O aplicativo abre a interface moderna (React) e, na primeira execução,
 carrega automaticamente a planilha de exemplo incluída no pacote.
 

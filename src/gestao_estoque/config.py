@@ -12,7 +12,32 @@ from pathlib import Path
 
 APP_NAME = "EstoqueDesktop"
 APP_TITULO = "Gestão de Estoque"
-APP_VERSAO = "1.0.0"
+# Versão canônica (fonte única): src/gestao_estoque/versao.py.
+from gestao_estoque.versao import VERSAO as APP_VERSAO
+
+# ---------------------------------------------------------------------------
+# Ambiente do Qt (equivalentes ao antigo INICIAR_WINDOWS.bat)
+# ---------------------------------------------------------------------------
+# Precisa ser aplicado ANTES de importar PySide6/QtWebEngine (evita tela preta
+# em drivers Windows). Fonte única usada por ``main.py`` e ``runtime_launcher``.
+AMBIENTE_QT = {
+    "PYTHONUTF8": "1",
+    "QSG_RHI_BACKEND": "d3d11",
+    "QTWEBENGINE_CHROMIUM_FLAGS": (
+        "--disable-gpu --disable-gpu-compositing --disable-smooth-scrolling "
+        "--disable-software-rasterizer --num-raster-threads=4 "
+        "--disable-extensions --disable-background-networking --log-level=3"
+    ),
+}
+
+
+def aplicar_ambiente_qt() -> None:
+    """Aplica os flags do Qt sem sobrescrever valores já definidos no ambiente."""
+    for chave, valor in AMBIENTE_QT.items():
+        os.environ.setdefault(chave, valor)
+
+
+aplicar_ambiente_qt()
 
 # ---------------------------------------------------------------------------
 # Arquivo .env (opcional)

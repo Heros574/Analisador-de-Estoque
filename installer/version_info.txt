@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 # Metadados de versao exibidos nas Propriedades do GestaoEstoque.exe.
+# ARQUIVO GERADO por scripts/gerar_version_info.py a partir de
+# src/gestao_estoque/versao.py (fonte unica da versao). Nao edite a mao.
 VSVersionInfo(
     ffi=FixedFileInfo(
-        filevers=(1, 0, 0, 0),
-        prodvers=(1, 0, 0, 0),
+        filevers=(1, 1, 0, 0),
+        prodvers=(1, 1, 0, 0),
         mask=0x3F,
         flags=0x0,
         OS=0x40004,
@@ -18,11 +20,11 @@ VSVersionInfo(
                 [
                     StringStruct("CompanyName", "Analisador de Estoque"),
                     StringStruct("FileDescription", "Gestao de Estoque"),
-                    StringStruct("FileVersion", "1.0.0"),
+                    StringStruct("FileVersion", "1.1.0"),
                     StringStruct("InternalName", "GestaoEstoque"),
                     StringStruct("OriginalFilename", "GestaoEstoque.exe"),
                     StringStruct("ProductName", "Gestao de Estoque"),
-                    StringStruct("ProductVersion", "1.0.0"),
+                    StringStruct("ProductVersion", "1.1.0"),
                 ],
             )
         ]),

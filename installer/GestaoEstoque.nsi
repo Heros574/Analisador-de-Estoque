@@ -7,12 +7,18 @@ Unicode true
 
 !define APP_NAME "Gestão de Estoque"
 !define APP_EXE "GestaoEstoque.exe"
-!define APP_VERSION "1.0.0"
 !define APP_PUBLISHER "Analisador de Estoque"
 !define APP_ID "GestaoEstoque"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 !define INSTALL_DIR "$LOCALAPPDATA\Programs\GestaoEstoque"
 !define DATA_DIR "$LOCALAPPDATA\EstoqueDesktop"
+
+; Versão canônica: src/gestao_estoque/versao.py (lida por
+; scripts/build_instalador.ps1, que repassa /DAPP_VERSION=<versao>). O default
+; abaixo só vale para builds manuais com makensis.
+!ifndef APP_VERSION
+  !define APP_VERSION "1.1.0"
+!endif
 
 Name "${APP_NAME}"
 OutFile "..\dist\Instalador\GestaoEstoque-Setup-${APP_VERSION}.exe"
@@ -33,7 +39,7 @@ VIAddVersionKey "LegalCopyright" "${APP_PUBLISHER}"
 !define MUI_ABORTWARNING
 !define MUI_ICON "app.ico"
 !define MUI_UNICON "app.ico"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\IniciarGestao.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Executar ${APP_NAME} agora"
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\LEIA-ME.txt"
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "Abrir o LEIA-ME (dados, backup e desinstalação)"
@@ -69,6 +75,7 @@ Section "Aplicativo (obrigatório)" SEC_APP
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
 
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}\Iniciar ${APP_NAME}.lnk" "$INSTDIR\IniciarGestao.exe"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}\Desinstalar ${APP_NAME}.lnk" "$INSTDIR\Desinstalar.exe"
 
