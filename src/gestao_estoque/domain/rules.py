@@ -526,6 +526,16 @@ def sugestao_volumes(sugestao_pallet_val: Num, norma_transf: Num) -> float:
     return _n(sugestao_pallet_val) * _n(norma_transf)
 
 
+def peso_total_sugerido(sugestao_volumes_val: Num, peso_unitario: Num) -> float:
+    """Peso total (kg) da quantidade sugerida = Sugestão (volumes) x Peso unitário."""
+    return round(max(_n(sugestao_volumes_val), 0.0) * max(_n(peso_unitario), 0.0), 3)
+
+
+def volume_total_sugerido(sugestao_volumes_val: Num, cubagem_unitaria: Num) -> float:
+    """Volume total / cubagem (m³) da quantidade sugerida = Sugestão (volumes) x Cubagem unitária."""
+    return round(max(_n(sugestao_volumes_val), 0.0) * max(_n(cubagem_unitaria), 0.0), 4)
+
+
 def volumes_pedido(confirmacao_pallet: Num, norma_palete_val: Num) -> float:
     """Controle!AB = Confirmação de pedido (pallets) x Norma p/ palete."""
     return _n(confirmacao_pallet) * _n(norma_palete_val)

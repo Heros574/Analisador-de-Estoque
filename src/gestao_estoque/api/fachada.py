@@ -825,6 +825,8 @@ class Fachada:
                 celula(fmt_num(l.deficit_pallet, 3), l.deficit_pallet),
                 celula(fmt_num(l.sugestao_pallet, 2), l.sugestao_pallet, tom_sug),
                 celula(fmt_num(l.sugestao_volumes, 2), l.sugestao_volumes),
+                celula(fmt_num(l.peso_total_sugerido, 2), l.peso_total_sugerido),
+                celula(fmt_num(l.volume_total_sugerido, 3), l.volume_total_sugerido),
                 celula(fmt_num(l.confirmacao_pallet), l.confirmacao_pallet),
                 celula(fmt_num(l.projecao_estoque, 2), l.projecao_estoque),
                 celula(fmt_num(l.volumes_pedido, 2), l.volumes_pedido),
@@ -849,6 +851,8 @@ class Fachada:
                 "estoque_alvo": round(l.estoque_alvo, 2),
                 "posicao_estoque": round(l.posicao_estoque, 2),
                 "necessidade_reposicao_volumes": round(l.necessidade_reposicao_volumes, 2),
+                "peso_total_sugerido": round(l.peso_total_sugerido, 3),
+                "volume_total_sugerido": round(l.volume_total_sugerido, 4),
                 "classe_abc_volume": l.classe_abc_volume,
                 "classe_abc_valor": l.classe_abc_valor,
                 "qtd_vendida_trimestre": round(l.qtd_vendida_trimestre, 2),
@@ -872,7 +876,8 @@ class Fachada:
             "linhas": tabela([
                 "Código", "Descrição", "Classe", "Posição", "Rua", "Nível", "Capacidade",
                 "Norma palete", "Norma transf.", "Estoque", "Disponível", "Est. seg.",
-                "Déficit (pallet)", "Sugestão (pallet)", "Sugestão (vol)", "Confirmação",
+                "Déficit (pallet)", "Sugestão (pallet)", "Sugestão (vol)",
+                "Peso total (kg)", "Volume total (m³)", "Confirmação",
                 "Projeção", "Volumes pedido", "Cubagem (m³)", "Alertas"], dados),
             "historico": tabela(["Data", "Código", "Descrição", "Qtd. pallet", "Qtd. volumes",
                                  "Cubagem (m³)", "Valor", "Usuário"], hist),
@@ -1128,6 +1133,31 @@ class Fachada:
                       "SIM" if n.usar_personalizada else "NÃO", n.norma_personalizada or 0]
                      for n in norma_repo.listar(self._fonte())]
         export_service.exportar_tabela(caminho, self.TIPOS_EXPORTACAO[tipo], cab, dados)
+        return {"caminho": str(caminho), "linhas": len(dados)}
+
+    def exportar_tabela_detalhe(
+        self,
+        titulo: str,
+        cabecalhos: list,
+        linhas: list,
+        caminho: str,
+    ) -> dict:
+        """Exporta a tabela de detalhamento de um indicador (ou categoria ABC) para .xlsx/.csv."""
+        if not caminho:
+            raise ErroFachada("Informe o arquivo de destino.")
+        dados = []
+        for linha in (linhas or []):
+            row = []
+            for cel in linha:
+                if isinstance(cel, dict):
+                    val = cel.get("v")
+                    row.append(val if val is not None else (cel.get("t") or ""))
+                elif isinstance(cel, (list, tuple)) and len(cel) >= 2:
+                    row.append(cel[1] if cel[1] is not None else (cel[0] or ""))
+                else:
+                    row.append(cel if cel is not None else "")
+            dados.append(row)
+        export_service.exportar_tabela(caminho, titulo or "Detalhamento", list(cabecalhos or []), dados)
         return {"caminho": str(caminho), "linhas": len(dados)}
 
     def listar_backups(self) -> list:

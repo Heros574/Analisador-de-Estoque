@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Boxes,
   Clock,
+  Download,
   Gauge,
   Layers,
   Package,
@@ -651,6 +652,24 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
     }
   };
 
+  const exportarTabelaModal = async (
+    titulo: string,
+    cabecalhos: string[],
+    linhas: Array<Array<{ t: string; v?: number | null }>>
+  ) => {
+    try {
+      const res = await chamar<{ cancelado: boolean; caminho: string }>(
+        "exportar_tabela_com_dialogo",
+        { titulo, cabecalhos, linhas }
+      );
+      if (!res.cancelado) {
+        aoStatus(`Planilha exportada: ${res.caminho}`);
+      }
+    } catch (e) {
+      aoStatus((e as Error).message);
+    }
+  };
+
   if (!dados) {
     return <div className="cartao">Carregando indicadores do estoque…</div>;
   }
@@ -1120,9 +1139,22 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                   {detalhe.linhas.length} registro(s) encontrado(s)
                 </div>
               </div>
-              <button className="btn" onClick={() => setDetalhe(null)}>
-                <X size={16} /> Fechar
-              </button>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <button
+                  type="button"
+                  className="btn btn-primario"
+                  onClick={() =>
+                    exportarTabelaModal(detalhe.titulo, detalhe.colunas, detalhe.linhas)
+                  }
+                  disabled={detalhe.linhas.length === 0}
+                  data-testid="btn-exportar-detalhe"
+                >
+                  <Download size={16} /> Exportar planilha…
+                </button>
+                <button type="button" className="btn" onClick={() => setDetalhe(null)}>
+                  <X size={16} /> Fechar
+                </button>
+              </div>
             </div>
             <div className="modal-body">
               <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
@@ -1166,9 +1198,28 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                 </h3>
                 <div className="cartao-subtitulo">{modalAbc.nomes.length} produto(s)</div>
               </div>
-              <button className="btn" onClick={() => setModalAbc(null)}>
-                <X size={16} /> Fechar
-              </button>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <button
+                  type="button"
+                  className="btn btn-primario"
+                  onClick={() =>
+                    exportarTabelaModal(
+                      `Categoria ABC ${modalAbc.classe}`,
+                      modalAbc.itens?.length ? ["SKU", "Produto"] : ["Produto"],
+                      modalAbc.itens?.length
+                        ? modalAbc.itens.map((it) => [{ t: it.codigo }, { t: it.descricao }])
+                        : modalAbc.nomes.map((n) => [{ t: n }])
+                    )
+                  }
+                  disabled={modalAbc.nomes.length === 0}
+                  data-testid="btn-exportar-abc"
+                >
+                  <Download size={16} /> Exportar planilha…
+                </button>
+                <button type="button" className="btn" onClick={() => setModalAbc(null)}>
+                  <X size={16} /> Fechar
+                </button>
+              </div>
             </div>
             <div className="modal-body">
               <DataTable

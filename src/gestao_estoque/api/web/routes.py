@@ -76,6 +76,48 @@ def detalhe_indicador(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.get("/detalhe_indicador", response_model=DetalheIndicador)
+def detalhe_indicador_query(
+    chave: str = Query(...),
+    fachada: Fachada = Depends(get_fachada),
+):
+    """Detalhamento de um indicador específico (via query string)."""
+    try:
+        return fachada.detalhe_indicador(chave)
+    except ErroFachada as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/exportar_detalhe_indicador/{chave}")
+def exportar_detalhe_indicador(
+    chave: str,
+    formato: str = Query(default="xlsx", pattern="^(xlsx|csv)$"),
+    fachada: Fachada = Depends(get_fachada),
+):
+    """Exporta a tabela de detalhamento de um indicador como planilha (.xlsx ou .csv)."""
+    import re
+    import tempfile
+    from pathlib import Path
+    from fastapi.responses import FileResponse
+
+    try:
+        det = fachada.detalhe_indicador(chave)
+    except ErroFachada as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    nome_limpo = re.sub(r'[\\/*?:"<>|]+', "-", det["titulo"] or chave).strip().replace(" ", "_")
+    ext = "csv" if formato.lower() == "csv" else "xlsx"
+    tmp_dir = Path(tempfile.mkdtemp(prefix="estoque_export_"))
+    caminho = tmp_dir / f"{nome_limpo}.{ext}"
+    fachada.exportar_tabela_detalhe(det["titulo"], det["colunas"], det["linhas"], str(caminho))
+    media_type = (
+        "text/csv"
+        if ext == "csv"
+        else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    return FileResponse(path=str(caminho), filename=f"{nome_limpo}.{ext}", media_type=media_type)
+
+
 @router.get("/categoria_abc/{classe}", response_model=dict)
 def categoria_abc(
     classe: str,
@@ -83,6 +125,16 @@ def categoria_abc(
     fachada: Fachada = Depends(get_fachada),
 ):
     """Produtos de uma classe ABC."""
+    return fachada.categoria_abc(classe, criterio=criterio)
+
+
+@router.get("/categoria_abc", response_model=dict)
+def categoria_abc_query(
+    classe: str = Query(...),
+    criterio: Optional[str] = Query(default=None),
+    fachada: Fachada = Depends(get_fachada),
+):
+    """Produtos de uma classe ABC (via query string)."""
     return fachada.categoria_abc(classe, criterio=criterio)
 
 

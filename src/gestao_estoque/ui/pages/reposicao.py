@@ -17,7 +17,8 @@ from gestao_estoque.ui.widgets import Cartao, TabelaOrdenavel, criar_filtro, fmt
 CABECALHOS = [
     "Código", "Descrição", "Classe", "Posição", "Rua", "Nível", "Capacidade",
     "Norma palete", "Norma transf.", "Estoque", "Disponível", "Est. seg.",
-    "Déficit (pallet)", "Sugestão (pallet)", "Sugestão (vol)", "Confirmação",
+    "Déficit (pallet)", "Sugestão (pallet)", "Sugestão (vol)",
+    "Peso total (kg)", "Volume total (m³)", "Confirmação",
     "Projeção", "Volumes pedido", "Cubagem (m³)", "Alertas",
 ]
 
@@ -90,6 +91,8 @@ class PaginaReposicao(PaginaBase):
                 item(fmt_num(l.sugestao_pallet, 2), numero=l.sugestao_pallet, alinhar_direita=True,
                      cor=cor_alert),
                 item(fmt_num(l.sugestao_volumes, 2), numero=l.sugestao_volumes, alinhar_direita=True),
+                item(fmt_num(l.peso_total_sugerido, 2), numero=l.peso_total_sugerido, alinhar_direita=True),
+                item(fmt_num(l.volume_total_sugerido, 3), numero=l.volume_total_sugerido, alinhar_direita=True),
                 item(fmt_num(l.confirmacao_pallet), numero=l.confirmacao_pallet, alinhar_direita=True),
                 item(fmt_num(l.projecao_estoque, 2), numero=l.projecao_estoque, alinhar_direita=True),
                 item(fmt_num(l.volumes_pedido, 2), numero=l.volumes_pedido, alinhar_direita=True),

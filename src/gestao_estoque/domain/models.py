@@ -186,6 +186,8 @@ class LinhaReposicao:
     deficit_pallet: float = 0.0
     sugestao_pallet: float = 0.0
     sugestao_volumes: float = 0.0
+    peso_total_sugerido: float = 0.0
+    volume_total_sugerido: float = 0.0
     confirmacao_pallet: float = 0.0
     projecao_estoque: float = 0.0
     volumes_pedido: float = 0.0

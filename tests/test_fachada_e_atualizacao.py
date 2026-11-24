@@ -72,7 +72,7 @@ def test_fachada_produtos_na_faixa_e_detalhes_consistentes(conexao):
         assert len(det["linhas"]) == valor, chave
 
 
-def test_fachada_todas_as_chaves_de_detalhe_e_abc(conexao):
+def test_fachada_todas_as_chaves_de_detalhe_e_abc(conexao, tmp_path):
     f = Fachada(conexao)
     chaves = [
         "produtos", "ocupacao", "pallets_ocupados",
@@ -84,6 +84,20 @@ def test_fachada_todas_as_chaves_de_detalhe_e_abc(conexao):
         det = f.detalhe_indicador(c)
         assert det["colunas"], c
         assert det["criterio"], c
+        destino = tmp_path / f"export_{c}.xlsx"
+        res_exp = f.exportar_tabela_detalhe(det["titulo"], det["colunas"], det["linhas"], str(destino))
+        assert Path(res_exp["caminho"]).exists()
+        assert res_exp["linhas"] == len(det["linhas"])
+
+    det_compra = f.detalhe_indicador("volumes_compra")
+    assert "Peso total (kg)" in det_compra["colunas"]
+    assert "Volume total (m³)" in det_compra["colunas"]
+    if det_compra["linhas"]:
+        assert len(det_compra["linhas"][0]) == 7
+
+    rep = f.reposicao()
+    assert "Peso total (kg)" in rep["linhas"]["colunas"]
+    assert "Volume total (m³)" in rep["linhas"]["colunas"]
 
     with pytest.raises(ErroFachada):
         f.detalhe_indicador("inexistente")

@@ -204,7 +204,7 @@ def test_detalhe_ocupacao_e_pallets_por_posicao(dashboard, conexao):
             == len(com_pallets))
 
 
-def test_todas_as_chaves_de_detalhe_montam(dashboard):
+def test_todas_as_chaves_de_detalhe_montam(dashboard, tmp_path):
     chaves = ["produtos", "ocupacao", "pallets_ocupados",
               "pallets_disponiveis", "venda", "excedente", "negativa",
               "itens_deficit", "volumes_compra",
@@ -214,6 +214,13 @@ def test_todas_as_chaves_de_detalhe_montam(dashboard):
         janela = dashboard._detalhar(chave)
         assert janela.especificacao.cabecalhos, chave
         assert janela.especificacao.criterio, chave
+        assert hasattr(janela, "btn_exportar"), chave
+        arq = tmp_path / f"detalhe_{chave}.xlsx"
+        assert janela._exportar(str(arq)) == str(arq)
+        assert arq.exists() and arq.stat().st_size > 0
+    espec_compra = dashboard._detalhar("volumes_compra").especificacao
+    assert "Peso total (kg)" in espec_compra.cabecalhos
+    assert "Volume total (m³)" in espec_compra.cabecalhos
 
 
 def test_cartoes_de_destaque_mostram_nome_e_legenda(dashboard, conexao):

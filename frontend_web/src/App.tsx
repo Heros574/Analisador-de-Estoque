@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { LayoutDashboard, Boxes, TrendingUp, BarChart3, RefreshCcw, Menu } from "lucide-react";
+import { LayoutDashboard, Boxes, TrendingUp, BarChart3, RefreshCcw, Menu, Download, X } from "lucide-react";
 import { chamar, invalidarCacheCliente } from "./api/client";
-import type { DadosPainel, IndicadorItem } from "./types";
+import type { DadosPainel, DetalheIndicador, IndicadorItem } from "./types";
 import { DonutChart } from "./components/DonutChart";
+import { Tabela } from "./components/Tabela";
 import "./index.css";
 import VendasLinha from "./pages/VendasLinha";
 import VendasGrupo from "./pages/VendasGrupo";
@@ -54,7 +55,7 @@ function ArrowUpRightIcon() { return <svg width="16" height="16" viewBox="0 0 24
 function ArrowDownRightIcon() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M13 17H7v-6"/><path d="M22 7v7l-12-7Z"/></svg> }
 function PackageIcon() { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 8v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><polyline points="6 9 12 15 18 9"/></svg> }
 
-export function renderCard(chave: string, ind: IndicadorItem) {
+export function renderCard(chave: string, ind: IndicadorItem, aoClicar?: (chave: string) => void) {
   const paleta = CORES[ind.tom] || CORES.marca;
   const Icone = ICONES[chave] || PackageIcon;
   const pct = ind.fracao != null ? Math.min(Math.max(ind.fracao * 100, 0), 100) : null;
@@ -66,6 +67,7 @@ export function renderCard(chave: string, ind: IndicadorItem) {
       className="kpi-card"
       style={{ borderLeft: `4px solid ${paleta.cor}` }}
       title={ind.valor_completo ? `${ind.valor_completo} — ${ind.dica}` : ind.dica}
+      onClick={() => aoClicar && aoClicar(chave)}
     >
       <div className="kpi-top">
         <span className="kpi-titulo">{ind.titulo}</span>
@@ -96,8 +98,23 @@ const fmtPaletes = (v: number) =>
 export default function App() {
   const [aba, setAba] = useState<string>("painel");
   const [dados, setDados] = useState<DadosPainel | null>(null);
+  const [detalhe, setDetalhe] = useState<DetalheIndicador | null>(null);
   const [status, setStatus] = useState<string>("");
   const [criterioAtivo, setCriterioAtivo] = useState<"volume" | "valor">("volume");
+
+  const abrirDetalhe = async (chave: string) => {
+    try {
+      const det = await chamar<DetalheIndicador>("detalhe_indicador", { chave });
+      setDetalhe(det);
+    } catch (e: any) {
+      setStatus(e.message || "Erro ao carregar detalhamento");
+    }
+  };
+
+  const exportarDetalheWeb = (det: DetalheIndicador) => {
+    const apiBase = (import.meta as any).env?.VITE_API_BASE || "/api";
+    window.open(`${apiBase}/exportar_detalhe_indicador/${encodeURIComponent(det.chave)}?formato=xlsx`, "_blank");
+  };
 
   const carregar = async () => {
     try {
@@ -223,7 +240,7 @@ export default function App() {
                   <span className="faixa-valor">{dados.faixa.quando}</span>
                 </div>
                 <div className="faixa-divisor" />
-                <button className="faixa-produtos-btn" onClick={() => setAba("painel")}>
+                <button className="faixa-produtos-btn" onClick={() => abrirDetalhe("produtos")}>
                   <div className="faixa-rotulo">Produtos ativos</div>
                   <div className="faixa-valor">{dados.faixa.produtos}</div>
                 </button>
@@ -234,14 +251,14 @@ export default function App() {
                 <div className="kpi-row kpi-row-2">
                   {dados.layout.destaques.map((c) => {
                     const ind = (dados.indicadores as IndicadorItem[]).find((i) => i.chave === c);
-                    return ind ? renderCard(c, ind) : null;
+                    return ind ? renderCard(c, ind, abrirDetalhe) : null;
                   })}
                 </div>
                 {dados.layout.fileiras.map((fila, idx) => (
                   <div key={idx} className={`kpi-row kpi-row-${fila.length}`}>
                     {fila.map((c) => {
                       const ind = (dados.indicadores as IndicadorItem[]).find((i) => i.chave === c);
-                      return ind ? renderCard(c, ind) : null;
+                      return ind ? renderCard(c, ind, abrirDetalhe) : null;
                     })}
                   </div>
                 ))}
@@ -346,6 +363,48 @@ export default function App() {
           {aba === "abc" && <Abc criterioAtivo={criterioAtivo} />}
           {aba === "rop" && <Rop />}
           {aba === "consumo" && <Consumo />}
+
+          {detalhe && (
+            <div className="modal-backdrop" onClick={() => setDetalhe(null)}>
+              <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+                <div className="modal-header">
+                  <div>
+                    <h3 className="cartao-titulo">{detalhe.titulo}</h3>
+                    <div className="cartao-subtitulo">
+                      {detalhe.linhas.length} registro(s) encontrado(s)
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <button
+                      type="button"
+                      className="btn btn-primario"
+                      onClick={() => exportarDetalheWeb(detalhe)}
+                      disabled={detalhe.linhas.length === 0}
+                    >
+                      <Download size={16} /> Exportar planilha…
+                    </button>
+                    <button type="button" className="btn" onClick={() => setDetalhe(null)}>
+                      <X size={16} /> Fechar
+                    </button>
+                  </div>
+                </div>
+                <div className="modal-body">
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
+                    <span style={{ fontSize: 24, fontWeight: 800, color: "#C8781A" }}>
+                      {detalhe.valor}
+                    </span>
+                    {detalhe.unidade && (
+                      <span style={{ fontSize: 13, color: "#8C8377", fontWeight: 600 }}>
+                        {detalhe.unidade}
+                      </span>
+                    )}
+                  </div>
+                  <div className="alerta-box" style={{ marginBottom: 12 }}>{detalhe.criterio}</div>
+                  <Tabela colunas={detalhe.colunas} linhas={detalhe.linhas} alturaMax={380} />
+                </div>
+              </div>
+            </div>
+          )}
         </main>
       </div>
       </>

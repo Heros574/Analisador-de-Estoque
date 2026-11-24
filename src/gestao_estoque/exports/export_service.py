@@ -62,14 +62,18 @@ def exportar_tabela(caminho: str, titulo: str, cabecalhos: Sequence[str],
 def linhas_reposicao(linhas) -> tuple[list[str], list[list]]:
     cab = ["Código", "Descrição", "Classe", "Posição", "Estoque", "Disponível",
            "Estoque seg.", "Déficit (pallet)", "Norma transf.", "Sugestão (pallet)",
-           "Sugestão (volumes)", "Projeção estoque", "Observações"]
+           "Sugestão (volumes)", "Peso total (kg)", "Volume total (m³)",
+           "Projeção estoque", "Observações"]
     dados = []
     for l in linhas:
         dados.append([
             l.codigo, l.descricao, l.classificacao, l.posicao, l.estoque,
             l.estoque_virtual, round(l.estoque_seguranca, 2), round(l.deficit_pallet, 3),
             l.norma_transferencia, round(l.sugestao_pallet, 2),
-            round(l.sugestao_volumes, 2), round(l.projecao_estoque, 2),
+            round(l.sugestao_volumes, 2),
+            round(getattr(l, "peso_total_sugerido", 0.0), 3),
+            round(getattr(l, "volume_total_sugerido", 0.0), 4),
+            round(l.projecao_estoque, 2),
             "; ".join(l.alertas),
         ])
     return cab, dados

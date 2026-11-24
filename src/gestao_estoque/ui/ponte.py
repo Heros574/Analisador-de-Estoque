@@ -141,7 +141,9 @@ class PonteWeb(QObject):
         return res
 
     def _exportar_tabela_com_dialogo(self, titulo: str, cabecalhos: list, linhas: list) -> dict:
-        sugestao = f"{titulo}.xlsx".replace(" ", "_")
+        import re
+        nome_limpo = re.sub(r'[\\/*?:"<>|]+', "-", titulo or "Detalhamento").strip()
+        sugestao = f"{nome_limpo}.xlsx".replace(" ", "_")
         padrao = str(config.EXPORT_DIR / sugestao)
         caminho, _ = QFileDialog.getSaveFileName(
             self.janela, "Exportar detalhamento", padrao,

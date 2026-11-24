@@ -263,12 +263,15 @@ def detalhe_indicador(
             celula(l.classificacao or ""),
             celula(fmt_num(l.sugestao_pallet, 2), l.sugestao_pallet),
             celula(fmt_num(l.sugestao_volumes, 2), l.sugestao_volumes),
+            celula(fmt_num(l.peso_total_sugerido, 2), l.peso_total_sugerido),
+            celula(fmt_num(l.volume_total_sugerido, 3), l.volume_total_sugerido),
         ] for l in sel]
         return _detalhe(
             chave, "Compra recomendada", fmt_num(sum(l.sugestao_volumes for l in sel)), "un",
             "Soma dos volumes de transferência/reposição sugeridos (em unidades) para "
             "produtos ativos com localização e norma válidas.",
-            ("Código", "Descrição", "Classe", "Sugestão (pallet)", "Sugestão (vol)"),
+            ("Código", "Descrição", "Classe", "Sugestão (pallet)", "Sugestão (vol)",
+             "Peso total (kg)", "Volume total (m³)"),
             linhas)
 
     # chave == "negativa"

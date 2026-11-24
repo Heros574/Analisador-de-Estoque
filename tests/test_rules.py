@@ -116,6 +116,10 @@ def test_deficit_e_sugestao_pallet():
 
 def test_projecao_volumes_cubagem():
     assert R.sugestao_volumes(2, 120) == 240
+    assert R.peso_total_sugerido(240, 2.5) == 600.0
+    assert R.peso_total_sugerido(240, None) == 0.0
+    assert R.volume_total_sugerido(240, 0.015) == 3.6
+    assert R.volume_total_sugerido(240, None) == 0.0
     assert R.volumes_pedido(1, 39) == 39
     assert R.projecao_estoque(1, 39, 100) == 139
     assert R.cubagem_pedido(1, 39, 0.0111) == round(39 * 0.0111, 2)

@@ -14,10 +14,13 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QVBoxLayout,
+    QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox,
+    QPushButton, QVBoxLayout,
 )
 
+from gestao_estoque import config
 from gestao_estoque.api import detalhes as api_detalhes
+from gestao_estoque.exports import export_service
 from gestao_estoque.ui import tema
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.widgets import (
@@ -119,10 +122,43 @@ class JanelaDetalheIndicador(QDialog):
 
         self._preencher(espec.linhas)
 
+        barra_botoes = QHBoxLayout()
+        self.btn_exportar = QPushButton("Exportar planilha…")
+        self.btn_exportar.clicked.connect(self._exportar)
+        barra_botoes.addWidget(self.btn_exportar)
+        barra_botoes.addStretch(1)
         botoes = QDialogButtonBox(QDialogButtonBox.Close)
-        botoes.setCenterButtons(True)
         botoes.rejected.connect(self.close)
-        lay.addWidget(botoes)
+        barra_botoes.addWidget(botoes)
+        lay.addLayout(barra_botoes)
+
+    def _exportar(self, caminho: str | None = None) -> str | None:
+        if not caminho:
+            sugestao = f"{self.especificacao.titulo}.xlsx".replace(" ", "_").replace("/", "-")
+            padrao = str(config.EXPORT_DIR / sugestao)
+            caminho, _ = QFileDialog.getSaveFileName(
+                self,
+                "Exportar detalhamento",
+                padrao,
+                "Excel (*.xlsx);;CSV (*.csv)",
+            )
+        if not caminho:
+            return None
+        try:
+            dados = [
+                [numero if numero is not None else texto for texto, numero in linha]
+                for linha in self.especificacao.linhas
+            ]
+            export_service.exportar_tabela(
+                caminho,
+                self.especificacao.titulo,
+                list(self.especificacao.cabecalhos),
+                dados,
+            )
+            return caminho
+        except Exception as e:
+            QMessageBox.critical(self, "Erro ao exportar", str(e))
+            return None
 
     def _preencher(self, linhas: list[list[Celula]]) -> None:
         dados = []
@@ -175,8 +211,37 @@ class JanelaCategoriaABC(QDialog):
             vazio.setAlignment(Qt.AlignCenter)
             lay.addWidget(vazio)
 
+        barra_botoes = QHBoxLayout()
+        self.btn_exportar = QPushButton("Exportar planilha…")
+        self.btn_exportar.clicked.connect(self._exportar)
+        barra_botoes.addWidget(self.btn_exportar)
+        barra_botoes.addStretch(1)
         botoes = QDialogButtonBox(QDialogButtonBox.Close)
-        botoes.setCenterButtons(True)
         botoes.rejected.connect(self.reject)
-        lay.addWidget(botoes)
+        barra_botoes.addWidget(botoes)
+        lay.addLayout(barra_botoes)
         self.tabela = tabela
+
+    def _exportar(self, caminho: str | None = None) -> str | None:
+        if not caminho:
+            sugestao = f"Categoria_ABC_{self.categoria}.xlsx"
+            padrao = str(config.EXPORT_DIR / sugestao)
+            caminho, _ = QFileDialog.getSaveFileName(
+                self,
+                "Exportar categoria ABC",
+                padrao,
+                "Excel (*.xlsx);;CSV (*.csv)",
+            )
+        if not caminho:
+            return None
+        try:
+            export_service.exportar_tabela(
+                caminho,
+                f"Categoria ABC {self.categoria}",
+                ["Produto"],
+                [[nome] for nome in self.nomes],
+            )
+            return caminho
+        except Exception as e:
+            QMessageBox.critical(self, "Erro ao exportar", str(e))
+            return None
