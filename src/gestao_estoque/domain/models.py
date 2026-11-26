@@ -227,6 +227,8 @@ class LinhaReposicao:
     elegivel_transferencia: bool = True
     motivo_bloqueio_transferencia: str = ""
     divergencia_unidade: bool = False
+    incluido_compra_manual: bool = False
+    excluido_compra_manual: bool = False
 
 
 @dataclass

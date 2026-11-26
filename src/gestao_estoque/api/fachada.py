@@ -456,6 +456,53 @@ class Fachada:
         except KeyError as e:
             raise ErroFachada(str(e)) from e
 
+    def candidatos_compra_manual(self) -> dict:
+        """Lista de itens com déficit que não entram automaticamente em Compra recomendada,
+        para a janela onde o usuário pode escolher quais incluir em Compra recomendada.
+        """
+        crit = estoque_service.obter_criterio_abc(self._fonte())
+        itens = estoque_service.listar_candidatos_compra_manual(self._fonte(), criterio_abc=crit)
+        selecionados = [c["codigo"] for c in itens if c.get("selecionado")]
+        return {
+            "itens": itens,
+            "selecionados": selecionados,
+            "total": len(itens),
+            "criterio_abc": crit,
+        }
+
+    def salvar_compra_manual(self, codigos: list[str] | None = None) -> dict:
+        """Define os SKUs com déficit que o usuário escolheu incluir em Compra recomendada."""
+        salvos = estoque_service.definir_skus_compra_manual(self._fonte(), list(codigos or []))
+        self._invalidar_cache()
+        return {
+            "selecionados": salvos,
+            "total_selecionados": len(salvos),
+        }
+
+    def confirmar_selecao_origem_compra(
+        self,
+        origem: str,
+        codigos_selecionados: list[str] | None = None,
+        codigos_universo: list[str] | None = None,
+    ) -> dict:
+        """Confirma a seleção de itens para Compra recomendada a partir da janela de
+        Itens com déficit (``itens_deficit``) ou Disponibilidade negativa (``negativa``).
+        """
+        res = estoque_service.confirmar_selecao_origem_compra(
+            self._fonte(),
+            origem=str(origem or "itens_deficit"),
+            codigos_selecionados=list(codigos_selecionados or []),
+            codigos_universo_origem=(list(codigos_universo) if codigos_universo is not None else None),
+        )
+        self._invalidar_cache()
+        return res
+
+    def remover_compra_sugerida(self, codigo: str) -> dict:
+        """Remove um item de Compra recomendada (voltando seu estado para não selecionado na tabela de origem)."""
+        res = estoque_service.remover_sku_compra_sugerida(self._fonte(), str(codigo or ""))
+        self._invalidar_cache()
+        return res
+
     def categoria_abc(self, classe: str, criterio: str | None = None) -> dict:
         """Produtos da categoria ABC (ordenados), com código SKU e descrição."""
         classe = str(classe).upper()

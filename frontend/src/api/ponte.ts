@@ -98,6 +98,13 @@ export interface DadosPainel {
   inconsistencias: string[];
 }
 
+export interface ResumoDetalheItem {
+  rotulo: string;
+  valor: string;
+  bruto?: number;
+  unidade?: string;
+}
+
 export interface DetalheIndicador {
   chave: string;
   titulo: string;
@@ -106,7 +113,33 @@ export interface DetalheIndicador {
   criterio: string;
   colunas: string[];
   linhas: Celula[][];
+  resumo?: ResumoDetalheItem[];
+  selecionados?: string[];
   cellTitulos?: string[];
+}
+
+export interface CandidatoCompraManual {
+  codigo: string;
+  descricao: string;
+  classificacao: string;
+  estoque: number;
+  disponivel: number;
+  estoque_seguranca: number;
+  deficit_pallet: number;
+  norma_transferencia: number;
+  sugestao_pallet: number;
+  sugestao_volumes: number;
+  peso_total: number;
+  volume_total: number;
+  motivo: string;
+  selecionado: boolean;
+}
+
+export interface RespostaCandidatosCompra {
+  itens: CandidatoCompraManual[];
+  selecionados: string[];
+  total: number;
+  criterio_abc: string;
 }
 
 export interface StatusAtualizacao {
@@ -174,6 +207,9 @@ const METODOS_CACHEAVEIS = new Set([
 
 const METODOS_MUTACAO = new Set([
   "definir_criterio_abc",
+  "salvar_compra_manual",
+  "confirmar_selecao_origem_compra",
+  "remover_compra_sugerida",
   "salvar_produto",
   "excluir_produto",
   "aplicar_importacao",

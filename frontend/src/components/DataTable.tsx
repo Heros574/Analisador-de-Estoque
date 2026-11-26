@@ -23,6 +23,14 @@ interface Props {
   mostrarBuscaInterna?: boolean;
   placeholderBusca?: string;
   chaveSelecionada?: string | null;
+  chavesDestacadas?: Set<string> | null;
+  modoSelecaoMultipla?: boolean;
+  selecionadosMultiplos?: Set<string>;
+  aoAlternarSelecao?: (chave: string) => void;
+  aoMarcarVisiveis?: (chaves: string[], marcar: boolean) => void;
+  rotuloColunaSelecao?: string;
+  rotuloAcaoLinha?: string;
+  aoAcaoLinha?: (chave: string, linha: Celula[]) => void;
   aoSelecionarLinha?: (primeiraColuna: string, linha: Celula[]) => void;
   alturaMax?: number;
   vazioTexto?: string;
@@ -37,6 +45,14 @@ export const DataTable: React.FC<Props> = ({
   mostrarBuscaInterna = false,
   placeholderBusca = "Filtrar registros…",
   chaveSelecionada,
+  chavesDestacadas,
+  modoSelecaoMultipla = false,
+  selecionadosMultiplos,
+  aoAlternarSelecao,
+  aoMarcarVisiveis,
+  rotuloColunaSelecao = "Sugerir compra",
+  rotuloAcaoLinha,
+  aoAcaoLinha,
   aoSelecionarLinha,
   alturaMax = 540,
   vazioTexto = "Nenhum registro encontrado.",
@@ -106,7 +122,7 @@ export const DataTable: React.FC<Props> = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {(mostrarBuscaInterna || totalPaginas > 1) && (
+      {(mostrarBuscaInterna || totalPaginas > 1 || modoSelecaoMultipla) && (
         <div className="toolbar">
           {mostrarBuscaInterna && (
             <div style={{ position: "relative", flex: 1, maxWidth: 380 }}>
@@ -127,6 +143,37 @@ export const DataTable: React.FC<Props> = ({
                 value={buscaLocal}
                 onChange={(e) => setBuscaLocal(e.target.value)}
               />
+            </div>
+          )}
+
+          {modoSelecaoMultipla && aoMarcarVisiveis && (
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: "5px 10px", fontSize: 12 }}
+                onClick={() =>
+                  aoMarcarVisiveis(
+                    filtradas.map((l) => l[0]?.t ?? "").filter(Boolean),
+                    true
+                  )
+                }
+              >
+                Marcar todos ({filtradas.length})
+              </button>
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: "5px 10px", fontSize: 12 }}
+                onClick={() =>
+                  aoMarcarVisiveis(
+                    filtradas.map((l) => l[0]?.t ?? "").filter(Boolean),
+                    false
+                  )
+                }
+              >
+                Desmarcar todos
+              </button>
             </div>
           )}
 
@@ -192,6 +239,9 @@ export const DataTable: React.FC<Props> = ({
           <table className="tabela">
             <thead>
               <tr>
+                {modoSelecaoMultipla && (
+                  <th style={{ width: 52, textAlign: "center" }}>{rotuloColunaSelecao}</th>
+                )}
                 {colunas.map((col, idx) => (
                   <th key={idx} onClick={() => alternarOrdem(idx)}>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
@@ -208,20 +258,50 @@ export const DataTable: React.FC<Props> = ({
                     </span>
                   </th>
                 ))}
+                {aoAcaoLinha && (
+                  <th style={{ width: 130, textAlign: "center" }}>Ações</th>
+                )}
               </tr>
             </thead>
             <tbody>
               {visiveis.map((linha, rIdx) => {
                 const originalIdx = paginaSegura * tamanhoPagina + rIdx;
                 const chave = linha[0]?.t ?? String(originalIdx);
-                const sel = chaveSelecionada != null && chaveSelecionada === chave;
+                const marcadaCheck = Boolean(
+                  modoSelecaoMultipla && selecionadosMultiplos?.has(chave)
+                );
+                const destacada = Boolean(
+                  marcadaCheck ||
+                    (chavesDestacadas && chavesDestacadas.has(chave)) ||
+                    (chaveSelecionada != null && chaveSelecionada === chave)
+                );
+                const clicavel = Boolean(aoSelecionarLinha || (modoSelecaoMultipla && aoAlternarSelecao));
                 return (
                   <tr
                     key={`${chave}-${rIdx}`}
-                    className={sel ? "selecionada" : undefined}
-                    style={{ cursor: aoSelecionarLinha ? "pointer" : "default" }}
-                    onClick={() => aoSelecionarLinha && aoSelecionarLinha(chave, linha)}
+                    className={destacada ? "selecionada" : undefined}
+                    style={{ cursor: clicavel ? "pointer" : "default" }}
+                    onClick={() => {
+                      if (modoSelecaoMultipla && aoAlternarSelecao) {
+                        aoAlternarSelecao(chave);
+                      } else if (aoSelecionarLinha) {
+                        aoSelecionarLinha(chave, linha);
+                      }
+                    }}
                   >
+                    {modoSelecaoMultipla && (
+                      <td
+                        style={{ textAlign: "center" }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={marcadaCheck}
+                          onChange={() => aoAlternarSelecao && aoAlternarSelecao(chave)}
+                          data-testid={`chk-sugerir-${chave}`}
+                        />
+                      </td>
+                    )}
                     {linha.map((cel, cIdx) => {
                       const classes: string[] = [];
                       if (typeof cel.v === "number") classes.push("num");
@@ -234,6 +314,22 @@ export const DataTable: React.FC<Props> = ({
                         </td>
                       );
                     })}
+                    {aoAcaoLinha && (
+                      <td
+                        style={{ textAlign: "center" }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          className="btn btn-perigo"
+                          style={{ padding: "3px 9px", fontSize: 11.5 }}
+                          onClick={() => aoAcaoLinha(chave, linha)}
+                          data-testid={`btn-remover-sugerido-${chave}`}
+                        >
+                          {rotuloAcaoLinha || "Remover sugerido"}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })}

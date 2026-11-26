@@ -221,6 +221,46 @@ def test_todas_as_chaves_de_detalhe_montam(dashboard, tmp_path):
     espec_compra = dashboard._detalhar("volumes_compra").especificacao
     assert "Peso total (kg)" in espec_compra.cabecalhos
     assert "Volume total (m³)" in espec_compra.cabecalhos
+    assert len(espec_compra.resumo) >= 2
+    rotulos_resumo = [r["rotulo"] for r in espec_compra.resumo]
+    assert "Peso total sugerido" in rotulos_resumo
+    assert "Volume total sugerido" in rotulos_resumo
+
+    # As janelas de detalhe foram ampliadas para exibir a planilha completa
+    janela_compra = dashboard._detalhar("volumes_compra")
+    assert janela_compra.width() >= 1200
+    assert janela_compra.height() >= 700
+    assert len(janela_compra.indicadores_resumo) >= 2
+    assert hasattr(janela_compra, "btn_escolher_compra")
+    assert hasattr(janela_compra, "btn_escolher_negativo")
+    assert hasattr(janela_compra, "btn_remover_sugerido")
+
+    # Fluxo: Compra sugerida -> Escolher com déficit -> abre déficit com checkboxes -> Confirmar -> volta para Compra sugerida
+    janela_compra._iniciar_fluxo_escolha("itens_deficit")
+    assert janela_compra.especificacao.chave == "itens_deficit"
+    assert janela_compra.modo_escolha is True
+    if janela_compra.tabela.rowCount() > 0:
+        from PySide6.QtCore import Qt
+        cod_alvo = janela_compra.tabela.item(0, 0).text().strip()
+        janela_compra.tabela.item(0, 0).setCheckState(Qt.Checked)
+        janela_compra._confirmar_para_compra_sugerida()
+        assert janela_compra.especificacao.chave == "volumes_compra"
+        assert janela_compra.modo_escolha is False
+        cods_compra = {linha[0][0] for linha in janela_compra.especificacao.linhas}
+        assert cod_alvo in cods_compra
+        # Remover sugerido devolve o item para não selecionado na tabela de déficit
+        janela_compra.remover_sugerido_por_codigo(cod_alvo)
+        assert cod_alvo not in {linha[0][0] for linha in janela_compra.especificacao.linhas}
+        estoque_service.definir_skus_compra_manual(dashboard.ctx.conn, [])
+        estoque_service.definir_skus_compra_excluidos(dashboard.ctx.conn, [])
+        dashboard.atualizar()
+
+    for chave_pv in ("produtos", "venda", "mais_vendido", "menos_vendido",
+                     "excedente", "itens_deficit", "volumes_compra", "negativa"):
+        esp_pv = dashboard._detalhar(chave_pv).especificacao
+        assert len(esp_pv.resumo) >= 2, chave_pv
+        assert any("Peso" in r["rotulo"] for r in esp_pv.resumo), chave_pv
+        assert any("Volume" in r["rotulo"] for r in esp_pv.resumo), chave_pv
 
 
 def test_cartoes_de_destaque_mostram_nome_e_legenda(dashboard, conexao):

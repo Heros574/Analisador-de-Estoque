@@ -769,7 +769,7 @@ input, select, textarea, table {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 16px;
   z-index: 100;
 }
 
@@ -778,19 +778,21 @@ input, select, textarea, table {
   border: 1px solid var(--cinza-borda);
   border-radius: var(--raio-lg);
   box-shadow: var(--sombra-elevada);
-  width: min(980px, 94vw);
-  max-height: 88vh;
+  width: min(1480px, 96vw);
+  height: 92vh;
+  max-height: 94vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
 .modal-card.pequeno {
-  width: min(540px, 92vw);
+  width: min(960px, 94vw);
+  height: 86vh;
 }
 
 .modal-header {
-  padding: 16px 22px;
+  padding: 14px 22px;
   background: var(--marca-clara);
   border-bottom: 1px solid var(--cinza-borda);
   display: flex;
@@ -800,11 +802,13 @@ input, select, textarea, table {
 }
 
 .modal-body {
-  padding: 18px 22px;
+  padding: 16px 22px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
 }
 
 .modal-footer {

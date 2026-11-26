@@ -4,12 +4,15 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Boxes,
+  Check,
   Clock,
   Download,
   Gauge,
   Layers,
+  ListPlus,
   Package,
   PackageCheck,
+  Search,
   ShoppingCart,
   TrendingUp,
   Warehouse,
@@ -18,9 +21,11 @@ import {
 import {
   chamar,
   invalidarCacheCliente,
+  type CandidatoCompraManual,
   type DadosPainel,
   type DetalheIndicador,
   type IndicadorItem,
+  type RespostaCandidatosCompra,
 } from "../api/ponte";
 import { DataTable } from "../components/DataTable";
 
@@ -537,6 +542,9 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
   } | null>(null);
   const [rankingVendas, setRankingVendas] = useState<RankingVendasCategorias | null>(null);
   const [erroRankingVendas, setErroRankingVendas] = useState<string | null>(null);
+  const [modoEscolhaOrigem, setModoEscolhaOrigem] = useState<boolean>(false);
+  const [selecionadosOrigem, setSelecionadosOrigem] = useState<Set<string>>(new Set());
+  const [salvandoCompra, setSalvandoCompra] = useState<boolean>(false);
 
   const carregar = async (forcar = false) => {
     try {
@@ -630,10 +638,15 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
     );
   };
 
-  const abrirDetalhe = async (chave: string) => {
+  const abrirDetalhe = async (chave: string, emModoEscolha = false) => {
     try {
-      const det = await chamar<DetalheIndicador>("detalhe_indicador", { chave });
+      const det = await chamar<DetalheIndicador>("detalhe_indicador", {
+        chave,
+        forcar: emModoEscolha,
+      });
       setDetalhe(det);
+      setModoEscolhaOrigem(emModoEscolha);
+      setSelecionadosOrigem(new Set(det.selecionados || []));
     } catch (e) {
       aoStatus((e as Error).message);
     }
@@ -667,6 +680,92 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
       }
     } catch (e) {
       aoStatus((e as Error).message);
+    }
+  };
+
+  const iniciarEscolhaNaOrigem = async (chaveOrigem: "itens_deficit" | "negativa") => {
+    if (detalhe?.chave === chaveOrigem) {
+      setSelecionadosOrigem(new Set(detalhe.selecionados || []));
+      setModoEscolhaOrigem(true);
+    } else {
+      await abrirDetalhe(chaveOrigem, true);
+    }
+  };
+
+  const alternarItemOrigem = (codigo: string) => {
+    setSelecionadosOrigem((prev) => {
+      const novo = new Set(prev);
+      if (novo.has(codigo)) {
+        novo.delete(codigo);
+      } else {
+        novo.add(codigo);
+      }
+      return novo;
+    });
+  };
+
+  const marcarVisiveisOrigem = (codigos: string[], marcar: boolean) => {
+    setSelecionadosOrigem((prev) => {
+      const novo = new Set(prev);
+      for (const cod of codigos) {
+        if (marcar) novo.add(cod);
+        else novo.delete(cod);
+      }
+      return novo;
+    });
+  };
+
+  const confirmarSelecaoParaCompraSugerida = async () => {
+    if (!detalhe) return;
+    setSalvandoCompra(true);
+    try {
+      const origem = detalhe.chave;
+      const codigosSelecionados = Array.from(selecionadosOrigem);
+      const codigosUniverso = detalhe.linhas.map((l) => l[0]?.t ?? "").filter(Boolean);
+      await chamar("confirmar_selecao_origem_compra", {
+        origem,
+        codigos_selecionados: codigosSelecionados,
+        codigos_universo: codigosUniverso,
+      });
+      invalidarCacheCliente();
+      await carregar(true);
+      // Navega automaticamente para a janela de Compra recomendada -> Fim
+      const detCompra = await chamar<DetalheIndicador>("detalhe_indicador", {
+        chave: "volumes_compra",
+        forcar: true,
+      });
+      setModoEscolhaOrigem(false);
+      setDetalhe(detCompra);
+      setSelecionadosOrigem(new Set(detCompra.selecionados || []));
+      aoStatus(
+        `${codigosSelecionados.length} item(ns) confirmado(s) para Compra recomendada.`
+      );
+    } catch (e) {
+      aoStatus((e as Error).message);
+    } finally {
+      setSalvandoCompra(false);
+    }
+  };
+
+  const removerItemDeCompraSugerida = async (codigo: string) => {
+    setSalvandoCompra(true);
+    try {
+      await chamar("remover_compra_sugerida", { codigo });
+      invalidarCacheCliente();
+      await carregar(true);
+      const detCompra = await chamar<DetalheIndicador>("detalhe_indicador", {
+        chave: "volumes_compra",
+        forcar: true,
+      });
+      setDetalhe(detCompra);
+      setSelecionadosOrigem(new Set(detCompra.selecionados || []));
+      aoStatus(
+        `SKU ${codigo} removido de Compra recomendada e devolvido para sua tabela de origem.`
+      );
+    } catch (e) {
+      aoStatus((e as Error).message);
+    } finally {
+      setSalvandoCompra(false);
     }
   };
 
@@ -1134,12 +1233,80 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h3 className="cartao-titulo">{detalhe.titulo}</h3>
+                <h3 className="cartao-titulo">
+                  {detalhe.titulo}
+                  {modoEscolhaOrigem && " — Escolher itens para Compra recomendada"}
+                </h3>
                 <div className="cartao-subtitulo">
                   {detalhe.linhas.length} registro(s) encontrado(s)
+                  {modoEscolhaOrigem
+                    ? ` • ${selecionadosOrigem.size} marcado(s) para Compra recomendada`
+                    : detalhe.selecionados && detalhe.selecionados.length > 0
+                    ? ` • ${detalhe.selecionados.length} destacado(s) em Compra recomendada`
+                    : ""}
                 </div>
               </div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                {detalhe.chave === "volumes_compra" && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => iniciarEscolhaNaOrigem("itens_deficit")}
+                      data-testid="btn-escolher-itens-compra"
+                      title="Abre a janela de Itens com déficit para marcar os itens que vão para Compra recomendada"
+                    >
+                      <ListPlus size={16} /> Escolher com déficit…
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => iniciarEscolhaNaOrigem("negativa")}
+                      data-testid="btn-escolher-itens-negativo"
+                      title="Abre a janela de Disponibilidade negativa para marcar os itens que vão para Compra recomendada"
+                    >
+                      <ListPlus size={16} /> Escolher com negativo…
+                    </button>
+                  </>
+                )}
+
+                {(detalhe.chave === "itens_deficit" || detalhe.chave === "negativa") &&
+                  !modoEscolhaOrigem && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        iniciarEscolhaNaOrigem(detalhe.chave as "itens_deficit" | "negativa")
+                      }
+                      data-testid="btn-escolher-para-compra"
+                      title="Habilita as caixinhas para escolher quais itens desta tabela vão para Compra recomendada"
+                    >
+                      <ListPlus size={16} /> Escolher para Compra sugerida…
+                    </button>
+                  )}
+
+                {(detalhe.chave === "itens_deficit" || detalhe.chave === "negativa") &&
+                  modoEscolhaOrigem && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-primario"
+                        onClick={confirmarSelecaoParaCompraSugerida}
+                        disabled={salvandoCompra}
+                        data-testid="btn-confirmar-compra-sugerida"
+                      >
+                        <Check size={16} /> Confirmar para Compra sugerida ({selecionadosOrigem.size})
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setModoEscolhaOrigem(false)}
+                      >
+                        Cancelar seleção
+                      </button>
+                    </>
+                  )}
+
                 <button
                   type="button"
                   className="btn btn-primario"
@@ -1151,36 +1318,94 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                 >
                   <Download size={16} /> Exportar planilha…
                 </button>
-                <button type="button" className="btn" onClick={() => setDetalhe(null)}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setModoEscolhaOrigem(false);
+                    setDetalhe(null);
+                  }}
+                >
                   <X size={16} /> Fechar
                 </button>
               </div>
             </div>
             <div className="modal-body">
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: 28,
-                    fontWeight: 800,
-                    color: "var(--marca-escura)",
-                  }}
-                >
-                  {detalhe.valor}
-                </span>
-                {detalhe.unidade && (
-                  <span style={{ fontSize: 13, color: "var(--cinza-suave)", fontWeight: 600 }}>
-                    {detalhe.unidade}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
+                  flexWrap: "wrap",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                  <span
+                    style={{
+                      fontSize: 28,
+                      fontWeight: 800,
+                      color: "var(--marca-escura)",
+                    }}
+                  >
+                    {detalhe.valor}
                   </span>
+                  {detalhe.unidade && (
+                    <span style={{ fontSize: 13, color: "var(--cinza-suave)", fontWeight: 600 }}>
+                      {detalhe.unidade}
+                    </span>
+                  )}
+                </div>
+
+                {detalhe.resumo && detalhe.resumo.length > 0 && (
+                  <div
+                    className="resumo-chips"
+                    style={{ flex: 1, minWidth: 320 }}
+                    data-testid="detalhe-resumo-chips"
+                  >
+                    {detalhe.resumo.map((item, idx) => (
+                      <div className="resumo-chip" key={idx}>
+                        <div className="resumo-chip-rotulo">{item.rotulo}</div>
+                        <div className="resumo-chip-valor">{item.valor}</div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
-              <div className="alerta-box">{detalhe.criterio}</div>
+              <div className="alerta-box">
+                {modoEscolhaOrigem
+                  ? "Marque nas caixinhas abaixo os produtos que devem ir para Compra recomendada e clique em 'Confirmar para Compra sugerida'."
+                  : detalhe.criterio}
+              </div>
               <DataTable
                 colunas={detalhe.colunas}
                 linhas={detalhe.linhas}
                 mostrarBuscaInterna
                 placeholderBusca="Pesquisar nos registros…"
-                alturaMax={420}
+                alturaMax={640}
+                tamanhoPagina={Math.max(detalhe.linhas.length, 5000)}
                 vazioTexto="Nenhum registro para este indicador."
+                chavesDestacadas={
+                  detalhe.selecionados && detalhe.selecionados.length > 0
+                    ? new Set(detalhe.selecionados)
+                    : null
+                }
+                modoSelecaoMultipla={
+                  modoEscolhaOrigem &&
+                  (detalhe.chave === "itens_deficit" || detalhe.chave === "negativa")
+                }
+                selecionadosMultiplos={selecionadosOrigem}
+                aoAlternarSelecao={alternarItemOrigem}
+                aoMarcarVisiveis={marcarVisiveisOrigem}
+                rotuloColunaSelecao="Sugerir"
+                rotuloAcaoLinha={
+                  detalhe.chave === "volumes_compra" ? "Remover sugerido" : undefined
+                }
+                aoAcaoLinha={
+                  detalhe.chave === "volumes_compra"
+                    ? (cod) => removerItemDeCompraSugerida(cod)
+                    : undefined
+                }
               />
             </div>
           </div>
@@ -1231,7 +1456,8 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                 }
                 mostrarBuscaInterna
                 placeholderBusca="Filtrar SKU ou produto…"
-                alturaMax={380}
+                alturaMax={620}
+                tamanhoPagina={Math.max(modalAbc.nomes.length, 5000)}
                 vazioTexto="Nenhum produto nesta categoria."
               />
             </div>

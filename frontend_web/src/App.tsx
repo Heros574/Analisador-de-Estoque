@@ -389,18 +389,39 @@ export default function App() {
                   </div>
                 </div>
                 <div className="modal-body">
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
-                    <span style={{ fontSize: 24, fontWeight: 800, color: "#C8781A" }}>
-                      {detalhe.valor}
-                    </span>
-                    {detalhe.unidade && (
-                      <span style={{ fontSize: 13, color: "#8C8377", fontWeight: 600 }}>
-                        {detalhe.unidade}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 16,
+                      flexWrap: "wrap",
+                      marginBottom: 8,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                      <span style={{ fontSize: 24, fontWeight: 800, color: "#C8781A" }}>
+                        {detalhe.valor}
                       </span>
+                      {detalhe.unidade && (
+                        <span style={{ fontSize: 13, color: "#8C8377", fontWeight: 600 }}>
+                          {detalhe.unidade}
+                        </span>
+                      )}
+                    </div>
+                    {detalhe.resumo && detalhe.resumo.length > 0 && (
+                      <div className="resumo-chips" style={{ flex: 1, minWidth: 320 }}>
+                        {detalhe.resumo.map((item, idx) => (
+                          <div className="resumo-chip" key={idx}>
+                            <div className="resumo-chip-rotulo">{item.rotulo}</div>
+                            <div className="resumo-chip-valor">{item.valor}</div>
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                   <div className="alerta-box" style={{ marginBottom: 12 }}>{detalhe.criterio}</div>
-                  <Tabela colunas={detalhe.colunas} linhas={detalhe.linhas} alturaMax={380} />
+                  <Tabela colunas={detalhe.colunas} linhas={detalhe.linhas} alturaMax={640} />
                 </div>
               </div>
             </div>

@@ -71,6 +71,13 @@ class DadosPainel(BaseModel):
     inconsistencias: List[str] = []
 
 
+class ResumoDetalheItem(BaseModel):
+    rotulo: str
+    valor: str
+    bruto: Optional[float] = None
+    unidade: Optional[str] = None
+
+
 class DetalheIndicador(BaseModel):
     chave: str
     titulo: str
@@ -79,6 +86,8 @@ class DetalheIndicador(BaseModel):
     criterio: str
     colunas: List[str]
     linhas: List[List[Celula]]
+    resumo: List[ResumoDetalheItem] = []
+    selecionados: List[str] = []
 
 
 class CategoriaABC(BaseModel):

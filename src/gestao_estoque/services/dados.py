@@ -40,6 +40,8 @@ class DadosOperacionais:
     criterio_abc: str = config.CRITERIO_ABC_PADRAO
     resumo_auditoria: dict = field(default_factory=dict)
     carimbo: str = ""
+    skus_compra_manual: set[str] = field(default_factory=set)
+    skus_compra_excluidos: set[str] = field(default_factory=set)
 
 
 def config_repo_obter(conn) -> str:
@@ -47,6 +49,33 @@ def config_repo_obter(conn) -> str:
     if salvo and salvo.strip().lower() in config.CRITERIOS_ABC_VALIDOS:
         return salvo.strip().lower()
     return config.CRITERIO_ABC_PADRAO
+
+
+def _carregar_skus_sqlite(conn: sqlite3.Connection, chave: str) -> set[str]:
+    import json
+    bruto = config_repo.obter(conn, chave, "")
+    if not bruto:
+        return set()
+    try:
+        dados = json.loads(bruto)
+        if isinstance(dados, list):
+            return {str(x).strip() for x in dados if str(x).strip()}
+    except Exception:
+        pass
+    return {s.strip() for s in bruto.split(",") if s.strip()}
+
+
+def _carregar_skus_arquivo(arq) -> set[str]:
+    import json
+    if not arq.is_file():
+        return set()
+    try:
+        dados = json.loads(arq.read_text(encoding="utf-8"))
+        if isinstance(dados, list):
+            return {str(x).strip() for x in dados if str(x).strip()}
+    except Exception:
+        pass
+    return set()
 
 
 def carregar_sqlite(conn: sqlite3.Connection) -> DadosOperacionais:
@@ -62,6 +91,8 @@ def carregar_sqlite(conn: sqlite3.Connection) -> DadosOperacionais:
         criterio_abc=config_repo_obter(conn),
         resumo_auditoria=faturamento_repo.resumo_auditoria(conn) if usa else {},
         carimbo=datetime.now().isoformat(timespec="seconds"),
+        skus_compra_manual=_carregar_skus_sqlite(conn, config.CHAVE_SKUS_COMPRA_MANUAL),
+        skus_compra_excluidos=_carregar_skus_sqlite(conn, config.CHAVE_SKUS_COMPRA_EXCLUIDOS),
     )
 
 
@@ -115,6 +146,8 @@ def carregar_supabase(
         criterio_abc=config.CRITERIO_ABC_PADRAO,
         resumo_auditoria=resumo,
         carimbo=datetime.now().isoformat(timespec="seconds"),
+        skus_compra_manual=_carregar_skus_arquivo(config.ARQUIVO_SKUS_COMPRA_MANUAL),
+        skus_compra_excluidos=_carregar_skus_arquivo(config.ARQUIVO_SKUS_COMPRA_EXCLUIDOS),
     )
 
 

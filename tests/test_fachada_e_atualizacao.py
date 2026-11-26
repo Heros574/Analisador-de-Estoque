@@ -92,12 +92,68 @@ def test_fachada_todas_as_chaves_de_detalhe_e_abc(conexao, tmp_path):
     det_compra = f.detalhe_indicador("volumes_compra")
     assert "Peso total (kg)" in det_compra["colunas"]
     assert "Volume total (m³)" in det_compra["colunas"]
+    assert "Origem" in det_compra["colunas"]
+    assert len(det_compra.get("resumo", [])) >= 2
     if det_compra["linhas"]:
-        assert len(det_compra["linhas"][0]) == 7
+        assert len(det_compra["linhas"][0]) == 8
+
+    for chave_pv in ("produtos", "venda", "mais_vendido", "menos_vendido",
+                     "excedente", "itens_deficit", "volumes_compra", "negativa"):
+        det_pv = f.detalhe_indicador(chave_pv)
+        resumo_pv = det_pv.get("resumo", [])
+        assert len(resumo_pv) >= 2, chave_pv
+        assert any("Peso" in r["rotulo"] for r in resumo_pv), chave_pv
+        assert any("Volume" in r["rotulo"] for r in resumo_pv), chave_pv
 
     rep = f.reposicao()
     assert "Peso total (kg)" in rep["linhas"]["colunas"]
     assert "Volume total (m³)" in rep["linhas"]["colunas"]
+
+    # Fluxo: Compra sugerida -> Escolher com déficit/negativo -> marcar -> confirmar -> Compra sugerida -> remover sugerido
+    det_def = f.detalhe_indicador("itens_deficit")
+    todos_def = [l[0]["t"] for l in det_def["linhas"]]
+    if todos_def:
+        f.confirmar_selecao_origem_compra(
+            origem="itens_deficit",
+            codigos_selecionados=todos_def,
+            codigos_universo=todos_def,
+        )
+        det_compra_pos = f.detalhe_indicador("volumes_compra")
+        cods_em_compra = {l[0]["t"] for l in det_compra_pos["linhas"]}
+        assert set(todos_def).issubset(cods_em_compra)
+        # Na tabela de déficit, todos os selecionados ficam destacados em 'selecionados'
+        det_def_pos = f.detalhe_indicador("itens_deficit")
+        assert set(det_def_pos["selecionados"]) == set(todos_def)
+        # Ao remover um sugerido, ele sai de Compra sugerida e volta a ficar não selecionado em Déficit
+        alvo_rem = todos_def[0]
+        f.remover_compra_sugerida(alvo_rem)
+        det_compra_rem = f.detalhe_indicador("volumes_compra")
+        assert alvo_rem not in {l[0]["t"] for l in det_compra_rem["linhas"]}
+        det_def_rem = f.detalhe_indicador("itens_deficit")
+        assert alvo_rem in [l[0]["t"] for l in det_def_rem["linhas"]]
+        assert alvo_rem not in det_def_rem["selecionados"]
+        # Restaura estado limpo
+        f.salvar_compra_manual([])
+        estoque_service.definir_skus_compra_excluidos(conexao, [])
+        f._invalidar_cache()
+
+    det_neg = f.detalhe_indicador("negativa")
+    todos_neg = [l[0]["t"] for l in det_neg["linhas"]]
+    if todos_neg:
+        alvo_neg = todos_neg[0]
+        f.confirmar_selecao_origem_compra(
+            origem="negativa",
+            codigos_selecionados=[alvo_neg],
+            codigos_universo=todos_neg,
+        )
+        assert alvo_neg in {l[0]["t"] for l in f.detalhe_indicador("volumes_compra")["linhas"]}
+        assert alvo_neg in f.detalhe_indicador("negativa")["selecionados"]
+        f.remover_compra_sugerida(alvo_neg)
+        assert alvo_neg not in {l[0]["t"] for l in f.detalhe_indicador("volumes_compra")["linhas"]}
+        assert alvo_neg not in f.detalhe_indicador("negativa")["selecionados"]
+        f.salvar_compra_manual([])
+        estoque_service.definir_skus_compra_excluidos(conexao, [])
+        f._invalidar_cache()
 
     with pytest.raises(ErroFachada):
         f.detalhe_indicador("inexistente")

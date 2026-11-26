@@ -76,6 +76,48 @@ def detalhe_indicador(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.get("/candidatos_compra_manual", response_model=dict)
+def candidatos_compra_manual(fachada: Fachada = Depends(get_fachada)):
+    """Lista os itens com déficit elegíveis para inclusão manual em Compra recomendada."""
+    return fachada.candidatos_compra_manual()
+
+
+@router.post("/salvar_compra_manual", response_model=dict)
+def salvar_compra_manual(
+    payload: dict,
+    fachada: Fachada = Depends(get_fachada),
+):
+    """Salva os SKUs escolhidos para entrar em Compra recomendada."""
+    codigos = payload.get("codigos") if isinstance(payload, dict) else []
+    return fachada.salvar_compra_manual(codigos=list(codigos or []))
+
+
+@router.post("/confirmar_selecao_origem_compra", response_model=dict)
+def confirmar_selecao_origem_compra(
+    payload: dict,
+    fachada: Fachada = Depends(get_fachada),
+):
+    """Confirma a seleção de itens de Déficit ou Disponibilidade negativa para Compra recomendada."""
+    origem = payload.get("origem", "itens_deficit") if isinstance(payload, dict) else "itens_deficit"
+    selecionados = payload.get("codigos_selecionados", []) if isinstance(payload, dict) else []
+    universo = payload.get("codigos_universo") if isinstance(payload, dict) else None
+    return fachada.confirmar_selecao_origem_compra(
+        origem=origem,
+        codigos_selecionados=list(selecionados or []),
+        codigos_universo=universo,
+    )
+
+
+@router.post("/remover_compra_sugerida", response_model=dict)
+def remover_compra_sugerida(
+    payload: dict,
+    fachada: Fachada = Depends(get_fachada),
+):
+    """Remove um SKU de Compra recomendada."""
+    codigo = payload.get("codigo", "") if isinstance(payload, dict) else ""
+    return fachada.remover_compra_sugerida(codigo=str(codigo))
+
+
 @router.get("/detalhe_indicador", response_model=DetalheIndicador)
 def detalhe_indicador_query(
     chave: str = Query(...),

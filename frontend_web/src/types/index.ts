@@ -66,6 +66,13 @@ export interface DadosPainel {
   inconsistencias: string[];
 }
 
+export interface ResumoDetalheItem {
+  rotulo: string;
+  valor: string;
+  bruto?: number;
+  unidade?: string;
+}
+
 export interface DetalheIndicador {
   chave: string;
   titulo: string;
@@ -74,6 +81,7 @@ export interface DetalheIndicador {
   criterio: string;
   colunas: string[];
   linhas: Celula[][];
+  resumo?: ResumoDetalheItem[];
 }
 
 export interface RopItem {

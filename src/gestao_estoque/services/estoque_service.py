@@ -61,6 +61,174 @@ def definir_criterio_abc(conn, criterio: str) -> str:
     return c
 
 
+def obter_skus_compra_manual(conn) -> set[str]:
+    """Retorna o conjunto de SKUs incluídos manualmente pelo usuário em Compra recomendada."""
+    d = _normalizar_dados(conn)
+    return set(d.skus_compra_manual or set())
+
+
+def obter_skus_compra_excluidos(conn) -> set[str]:
+    """Retorna o conjunto de SKUs explicitamente removidos pelo usuário de Compra recomendada."""
+    d = _normalizar_dados(conn)
+    return set(d.skus_compra_excluidos or set())
+
+
+def _salvar_conjunto_skus(conn, chave_sqlite: str, arquivo_json, attr_dados: str, codigos) -> list[str]:
+    import json
+    limpos = sorted({str(c).strip() for c in (codigos or []) if str(c).strip()})
+    payload = json.dumps(limpos, ensure_ascii=False)
+    if isinstance(conn, sqlite3.Connection):
+        config_repo.definir(conn, chave_sqlite, payload)
+        conn.commit()
+    else:
+        try:
+            arquivo_json.write_text(payload, encoding="utf-8")
+        except Exception:
+            pass
+    try:
+        setattr(_normalizar_dados(conn), attr_dados, set(limpos))
+    except Exception:
+        pass
+    return limpos
+
+
+def definir_skus_compra_manual(conn, codigos: list[str] | set[str]) -> list[str]:
+    """Persiste a lista de SKUs incluídos manualmente em Compra recomendada."""
+    limpos = _salvar_conjunto_skus(
+        conn,
+        config.CHAVE_SKUS_COMPRA_MANUAL,
+        config.ARQUIVO_SKUS_COMPRA_MANUAL,
+        "skus_compra_manual",
+        codigos,
+    )
+    # Qualquer SKU incluído manualmente deixa de estar na lista de excluídos
+    excluidos = obter_skus_compra_excluidos(conn) - set(limpos)
+    _salvar_conjunto_skus(
+        conn,
+        config.CHAVE_SKUS_COMPRA_EXCLUIDOS,
+        config.ARQUIVO_SKUS_COMPRA_EXCLUIDOS,
+        "skus_compra_excluidos",
+        excluidos,
+    )
+    return limpos
+
+
+def definir_skus_compra_excluidos(conn, codigos: list[str] | set[str]) -> list[str]:
+    """Persiste a lista de SKUs removidos manualmente de Compra recomendada."""
+    return _salvar_conjunto_skus(
+        conn,
+        config.CHAVE_SKUS_COMPRA_EXCLUIDOS,
+        config.ARQUIVO_SKUS_COMPRA_EXCLUIDOS,
+        "skus_compra_excluidos",
+        codigos,
+    )
+
+
+def remover_sku_compra_sugerida(conn, codigo: str) -> dict:
+    """Remove um SKU de Compra recomendada.
+
+    Se havia sido incluído manualmente, retira-o de ``skus_compra_manual``;
+    se entrava automaticamente, adiciona-o a ``skus_compra_excluidos``.
+    Ao ser removido, ele volta a ficar disponível (não selecionado) na tabela
+    que comporta sua situação (Itens com déficit ou Disponibilidade negativa).
+    """
+    cod = str(codigo or "").strip()
+    if not cod:
+        return {"removido": "", "manuais": [], "excluidos": []}
+    manuais = obter_skus_compra_manual(conn)
+    excluidos = obter_skus_compra_excluidos(conn)
+    manuais.discard(cod)
+    excluidos.add(cod)
+    m_salvos = _salvar_conjunto_skus(
+        conn,
+        config.CHAVE_SKUS_COMPRA_MANUAL,
+        config.ARQUIVO_SKUS_COMPRA_MANUAL,
+        "skus_compra_manual",
+        manuais,
+    )
+    e_salvos = _salvar_conjunto_skus(
+        conn,
+        config.CHAVE_SKUS_COMPRA_EXCLUIDOS,
+        config.ARQUIVO_SKUS_COMPRA_EXCLUIDOS,
+        "skus_compra_excluidos",
+        excluidos,
+    )
+    return {"removido": cod, "manuais": m_salvos, "excluidos": e_salvos}
+
+
+def confirmar_selecao_origem_compra(
+    conn,
+    origem: str,
+    codigos_selecionados: list[str] | set[str],
+    codigos_universo_origem: list[str] | set[str] | None = None,
+) -> dict:
+    """Atualiza a seleção de Compra recomendada a partir da tabela de origem
+    (``itens_deficit`` ou ``negativa``).
+
+    - SKUs marcados entram em Compra recomendada (adicionados a ``skus_compra_manual``
+      e removidos de ``skus_compra_excluidos``).
+    - SKUs desmarcados da mesma tabela de origem saem de Compra recomendada
+      (removidos de ``skus_compra_manual`` e adicionados a ``skus_compra_excluidos``
+      caso entrassem automaticamente).
+    """
+    selecionados = {str(c).strip() for c in (codigos_selecionados or []) if str(c).strip()}
+    if codigos_universo_origem is not None:
+        universo = {str(c).strip() for c in codigos_universo_origem if str(c).strip()}
+    else:
+        linhas_atuais = calcular_reposicao(conn)
+        if origem == "negativa":
+            universo = {
+                l.codigo for l in linhas_atuais
+                if not l.fora_das_contas
+                and (l.estoque_virtual < 0 or l.estoque < 0 or l.estado_estoque == "negativo")
+            }
+        else:
+            universo = {
+                l.codigo for l in linhas_atuais
+                if not l.fora_das_contas
+                and l.deficit_pallet > 0
+                and l.estoque_virtual >= 0
+                and l.estado_estoque != "negativo"
+            }
+
+    manuais = obter_skus_compra_manual(conn)
+    excluidos = obter_skus_compra_excluidos(conn)
+
+    for cod in universo:
+        if cod in selecionados:
+            manuais.add(cod)
+            excluidos.discard(cod)
+        else:
+            manuais.discard(cod)
+            excluidos.add(cod)
+
+    # Também garante que qualquer código explicitamente selecionado fora do universo filtrado seja incluído
+    for cod in selecionados:
+        manuais.add(cod)
+        excluidos.discard(cod)
+
+    m_salvos = _salvar_conjunto_skus(
+        conn,
+        config.CHAVE_SKUS_COMPRA_MANUAL,
+        config.ARQUIVO_SKUS_COMPRA_MANUAL,
+        "skus_compra_manual",
+        manuais,
+    )
+    e_salvos = _salvar_conjunto_skus(
+        conn,
+        config.CHAVE_SKUS_COMPRA_EXCLUIDOS,
+        config.ARQUIVO_SKUS_COMPRA_EXCLUIDOS,
+        "skus_compra_excluidos",
+        excluidos,
+    )
+    return {
+        "origem": origem,
+        "selecionados": sorted(selecionados),
+        "manuais": m_salvos,
+        "excluidos": e_salvos,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Giro / Classificação ABC
 # ---------------------------------------------------------------------------
@@ -250,6 +418,8 @@ def _linha_2026(
     demanda: Optional[DemandaProduto2026],
     criterio_abc: str,
     fora_das_contas: bool = False,
+    forcar_compra: bool = False,
+    excluir_compra: bool = False,
 ) -> LinhaReposicao:
     laco = posicao.laco if posicao else 0.0
     altura = posicao.altura if posicao else 0.0
@@ -325,12 +495,31 @@ def _linha_2026(
 
     deficit = (q_nec / norma_transf) if (q_nec > 0 and norma_transf > 0) else 0.0
 
-    if elegivel and q_nec > 0:
+    incluido_manual = False
+    excluido_manual = False
+    if excluir_compra:
+        sugestao = 0.0
+        sugestao_vol = 0.0
+        excluido_manual = True
+    elif elegivel and q_nec > 0:
         sugestao, sugestao_vol = R.converter_sugestao_transferencia(
             qtd_necessaria_volumes=q_nec,
             norma_palete_val=norma_palete,
             norma_transf_val=norma_transf,
         )
+        if forcar_compra and sugestao_vol > 0:
+            incluido_manual = True
+    elif forcar_compra:
+        q_forcar = q_nec if q_nec > 0 else max(abs(min(ip, 0.0)), R.quantidade_reposicao_necessaria(estoque_alvo=s_alvo, posicao_estoque=ip))
+        if q_forcar <= 0 and (estoque_virtual < 0 or estoque < 0):
+            q_forcar = abs(min(estoque_virtual, estoque))
+        norma_efetiva = norma_transf if norma_transf > 0 else (norma_palete if norma_palete > 0 else 1.0)
+        sugestao, sugestao_vol = R.converter_sugestao_transferencia(
+            qtd_necessaria_volumes=max(q_forcar, 1.0),
+            norma_palete_val=norma_efetiva,
+            norma_transf_val=norma_efetiva,
+        )
+        incluido_manual = sugestao_vol > 0
     else:
         sugestao = 0.0
         sugestao_vol = 0.0
@@ -438,6 +627,8 @@ def _linha_2026(
         elegivel_transferencia=elegivel,
         motivo_bloqueio_transferencia=motivo_bloqueio,
         divergencia_unidade=divergencia_und,
+        incluido_compra_manual=incluido_manual,
+        excluido_compra_manual=excluido_manual,
     )
 
 
@@ -449,6 +640,8 @@ def _linha_legado(
     classif: str,
     campos_abc: tuple[float, float, str],
     fora_das_contas: bool = False,
+    forcar_compra: bool = False,
+    excluir_compra: bool = False,
 ) -> LinhaReposicao:
     pct, acc, cls = campos_abc
     laco = posicao.laco if posicao else 0.0
@@ -474,7 +667,24 @@ def _linha_legado(
 
     deficit = R.estoque_deficitario_pallet(estoque_seg, estoque_virtual, norma_transf)
     sugestao = R.sugestao_pallet(deficit, cls, norma_palete, estoque_seg, estoque_virtual)
-    sugestao_vol = R.sugestao_volumes(sugestao, norma_transf)
+    incluido_manual = False
+    excluido_manual = False
+    if excluir_compra:
+        sugestao = 0.0
+        sugestao_vol = 0.0
+        excluido_manual = True
+    else:
+        if forcar_compra:
+            incluido_manual = True
+            if sugestao <= 0:
+                if deficit > 0:
+                    sugestao = deficit
+                else:
+                    qtd_falta = max(estoque_seg - estoque_virtual, abs(min(estoque_virtual, estoque, 0.0)), 1.0)
+                    sugestao = (qtd_falta / norma_transf) if norma_transf > 0 else 1.0
+        sugestao_vol = R.sugestao_volumes(sugestao, norma_transf)
+        if forcar_compra and sugestao_vol <= 0:
+            sugestao_vol = max(estoque_seg - estoque_virtual, abs(min(estoque_virtual, estoque, 0.0)), 1.0)
     conf = posicao.confirmacao_pedido_pallet if posicao else 0.0
     projecao = R.projecao_estoque(conf, norma_transf, estoque_virtual)
     volumes_ped = R.volumes_pedido(conf, norma_palete)
@@ -557,6 +767,8 @@ def _linha_legado(
         classe_abc_valor=cls,
         elegivel_transferencia=elegivel,
         motivo_bloqueio_transferencia=motivo_bloq,
+        incluido_compra_manual=incluido_manual,
+        excluido_compra_manual=excluido_manual,
     )
 
 
@@ -577,6 +789,8 @@ def calcular_reposicao(
     produtos = d.produtos
     posicoes = d.posicoes
     normas = d.normas
+    skus_manuais = set(d.skus_compra_manual or set())
+    skus_excluidos = set(d.skus_compra_excluidos or set())
     codigos = list(dict.fromkeys(list(posicoes.keys()) + list(produtos.keys())))
 
     if d.usa_demanda_2026:
@@ -593,7 +807,12 @@ def calcular_reposicao(
             if fora and not incluir_sem_saldo:
                 continue
             linhas_2026.append(
-                _linha_2026(prod, pos, normas.get(cod), dem, crit, fora_das_contas=fora)
+                _linha_2026(
+                    prod, pos, normas.get(cod), dem, crit,
+                    fora_das_contas=fora,
+                    forcar_compra=(cod in skus_manuais),
+                    excluir_compra=(cod in skus_excluidos and cod not in skus_manuais),
+                )
             )
         linhas_2026.sort(key=lambda l: l.codigo)
         return linhas_2026
@@ -611,9 +830,96 @@ def calcular_reposicao(
         fora = _fora_das_contas_legado(prod, giro)
         if fora and not incluir_sem_saldo:
             continue
-        linhas.append(_linha_legado(prod, pos, normas.get(cod), giro, campos[2], campos, fora))
+        linhas.append(
+            _linha_legado(
+                prod, pos, normas.get(cod), giro, campos[2], campos,
+                fora,
+                forcar_compra=(cod in skus_manuais),
+                excluir_compra=(cod in skus_excluidos and cod not in skus_manuais),
+            )
+        )
     linhas.sort(key=lambda l: l.codigo)
     return linhas
+
+
+def _candidato_compra_potencial(
+    linha: LinhaReposicao,
+    produto: Optional[Produto],
+    usa_2026: bool,
+) -> Optional[dict]:
+    """Avalia se uma linha com déficit (que não entraria automaticamente em compra) pode ser escolhida."""
+    if linha.fora_das_contas or linha.deficit_pallet <= 0:
+        return None
+    if linha.norma_transferencia <= 0:
+        return None
+
+    # Verifica quanto ele teria sem a inclusão manual
+    if usa_2026:
+        if linha.elegivel_transferencia and linha.necessidade_reposicao_volumes > 0:
+            return None  # já entra automaticamente
+        if linha.necessidade_reposicao_volumes <= 0:
+            return None
+        sug_pal, sug_vol = R.converter_sugestao_transferencia(
+            qtd_necessaria_volumes=linha.necessidade_reposicao_volumes,
+            norma_palete_val=linha.norma_palete,
+            norma_transf_val=linha.norma_transferencia,
+        )
+        motivo = linha.motivo_bloqueio_transferencia or "Sem posição física cadastrada no galpão"
+    else:
+        sug_auto = R.sugestao_pallet(
+            linha.deficit_pallet,
+            linha.classificacao,
+            linha.norma_palete,
+            linha.estoque_seguranca,
+            linha.estoque_virtual,
+        )
+        if sug_auto > 0:
+            return None  # já entra automaticamente
+        sug_pal = round(linha.deficit_pallet, 4)
+        sug_vol = round(R.sugestao_volumes(sug_pal, linha.norma_transferencia), 2)
+        motivo = f"Déficit menor que 0,5 palete (Classe {linha.classificacao or 'C'})"
+
+    if sug_vol <= 0:
+        return None
+
+    peso_u = produto.peso_unitario if produto else None
+    cub_u = produto.cubagem_unitaria if produto else None
+    return {
+        "codigo": linha.codigo,
+        "descricao": linha.descricao or "(sem descrição)",
+        "classificacao": linha.classificacao or "C",
+        "estoque": round(linha.estoque, 2),
+        "disponivel": round(linha.estoque_virtual, 2),
+        "estoque_seguranca": round(linha.estoque_seguranca, 2),
+        "deficit_pallet": round(linha.deficit_pallet, 3),
+        "norma_transferencia": round(linha.norma_transferencia, 2),
+        "sugestao_pallet": round(sug_pal, 2),
+        "sugestao_volumes": round(sug_vol, 2),
+        "peso_total": R.peso_total_quantidade(sug_vol, peso_u),
+        "volume_total": R.volume_total_quantidade(sug_vol, cub_u),
+        "motivo": motivo,
+        "selecionado": bool(linha.incluido_compra_manual),
+    }
+
+
+def listar_candidatos_compra_manual(
+    conn: sqlite3.Connection,
+    criterio_abc: Optional[str] = None,
+) -> list[dict]:
+    """Lista os itens com déficit que não entram automaticamente em Compra recomendada,
+    permitindo ao usuário escolher quais deseja incluir em Compra recomendada.
+    """
+    d = _normalizar_dados(conn)
+    crit = obter_criterio_abc(conn, criterio_abc)
+    linhas = calcular_reposicao(conn, criterio_abc=crit)
+    produtos = d.produtos
+    candidatos: list[dict] = []
+    for l in linhas:
+        cand = _candidato_compra_potencial(l, produtos.get(l.codigo), d.usa_demanda_2026)
+        if cand is not None:
+            candidatos.append(cand)
+    candidatos.sort(key=lambda c: (-c["deficit_pallet"], c["codigo"]))
+    return candidatos
 
 
 def produtos_que_entram_nas_contas(conn: sqlite3.Connection) -> list[Produto]:

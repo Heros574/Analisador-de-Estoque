@@ -198,6 +198,12 @@ CHAVE_CRITERIO_ABC = "criterio_abc"
 CRITERIO_ABC_PADRAO = "volume"
 CRITERIOS_ABC_VALIDOS = ("volume", "valor")
 
+# Lista de códigos SKU manualmente incluídos/excluídos pelo usuário em "Compra recomendada".
+CHAVE_SKUS_COMPRA_MANUAL = "skus_compra_manual"
+CHAVE_SKUS_COMPRA_EXCLUIDOS = "skus_compra_excluidos"
+ARQUIVO_SKUS_COMPRA_MANUAL: Path = DATA_DIR / "skus_compra_manual.json"
+ARQUIVO_SKUS_COMPRA_EXCLUIDOS: Path = DATA_DIR / "skus_compra_excluidos.json"
+
 # ---------------------------------------------------------------------------
 # Atualização automática do aplicativo (ver ``gestao_estoque.atualizacao``)
 # ---------------------------------------------------------------------------
