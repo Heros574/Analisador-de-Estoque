@@ -67,11 +67,12 @@ def painel(
 @router.get("/detalhe_indicador/{chave}", response_model=DetalheIndicador)
 def detalhe_indicador(
     chave: str,
+    forcar: bool = False,
     fachada: Fachada = Depends(get_fachada),
 ):
     """Detalhamento de um indicador específico."""
     try:
-        return fachada.detalhe_indicador(chave)
+        return fachada.detalhe_indicador(chave, forcar=forcar)
     except ErroFachada as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -121,11 +122,12 @@ def remover_compra_sugerida(
 @router.get("/detalhe_indicador", response_model=DetalheIndicador)
 def detalhe_indicador_query(
     chave: str = Query(...),
+    forcar: bool = False,
     fachada: Fachada = Depends(get_fachada),
 ):
     """Detalhamento de um indicador específico (via query string)."""
     try:
-        return fachada.detalhe_indicador(chave)
+        return fachada.detalhe_indicador(chave, forcar=forcar)
     except ErroFachada as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

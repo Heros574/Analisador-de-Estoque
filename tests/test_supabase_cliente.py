@@ -1,6 +1,7 @@
 """Testes do cliente Supabase (sem rede, transporte falso)."""
 from __future__ import annotations
 
+import base64
 import json
 import time
 from typing import Any, Mapping
@@ -54,6 +55,13 @@ class TransporteFalso:
 def resposta(status: int = 200, dados: Any = None, cabecalhos: dict[str, str] | None = None) -> Resposta:
     corpo = b"" if dados is None else json.dumps(dados).encode("utf-8")
     return Resposta(status=status, cabecalhos=cabecalhos or {}, corpo=corpo)
+
+
+def jwt_com_exp(exp: float) -> str:
+    payload = base64.urlsafe_b64encode(
+        json.dumps({"exp": exp}).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+    return f"cab.{payload}.sig"
 
 
 def query(url: str) -> dict[str, list[str]]:
@@ -305,3 +313,168 @@ def test_selecionar_e_inserir_apos_login_usam_jwt(monkeypatch):
 
     assert cli.selecionar("produtos") == [{"sku": 1}]
     assert tp.chamadas[1]["cabecalhos"]["Authorization"] == "Bearer jwt-login"
+
+
+def test_expira_em_zerado_usa_claim_exp_do_jwt():
+    sessao = Sessao(
+        access_token=jwt_com_exp(time.time() - 10),
+        refresh_token="r",
+        expira_em=0.0,
+    )
+    assert sessao.expirada() is True
+    tp = TransporteFalso(
+        [
+            resposta(
+                200,
+                {
+                    "access_token": "jwt-novo",
+                    "refresh_token": "r2",
+                    "expires_in": 3600,
+                },
+            )
+        ]
+    )
+    auth = AuthClient(
+        config(),
+        armazenamento=ArmazenamentoEmMemoria(sessao),
+        transporte=tp,
+    )
+    assert auth.token() == "jwt-novo"
+
+
+def test_expira_em_inconsistente_usa_o_menor_prazo():
+    sessao = Sessao(
+        access_token=jwt_com_exp(time.time() - 10),
+        refresh_token="r",
+        expira_em=time.time() + 3600,
+    )
+    assert sessao.expirada() is True
+
+
+def test_401_jwt_expired_renova_e_repete():
+    tp = TransporteFalso(
+        [
+            resposta(401, {"message": "JWT expired"}),
+            resposta(
+                200,
+                {
+                    "access_token": "jwt-novo",
+                    "refresh_token": "r2",
+                    "expires_in": 3600,
+                },
+            ),
+            resposta(200, [{"sku": 1}]),
+        ]
+    )
+    sessao = Sessao(
+        access_token="opaco", refresh_token="r", expira_em=time.time() + 3600
+    )
+    auth = AuthClient(
+        config(), armazenamento=ArmazenamentoEmMemoria(sessao), transporte=tp
+    )
+    cli = ClienteSupabase(
+        config(), transporte=tp, token=auth.token, renovar_token=auth.renovar
+    )
+
+    assert cli.selecionar("produtos") == [{"sku": 1}]
+    assert len(tp.chamadas) == 3
+    segunda = tp.chamadas[1]
+    assert "/auth/v1/token" in segunda["url"]
+    assert segunda["corpo"] == {"refresh_token": "r"}
+    assert query(segunda["url"])["grant_type"] == ["refresh_token"]
+    assert tp.chamadas[2]["cabecalhos"]["Authorization"] == "Bearer jwt-novo"
+
+
+def test_falha_no_refresh_limpa_sessao_e_pede_login():
+    tp = TransporteFalso(
+        [
+            resposta(
+                400,
+                {
+                    "error_description": (
+                        "Invalid Refresh Token: Refresh Token Not Found"
+                    )
+                },
+            )
+        ]
+    )
+    armazenamento = ArmazenamentoEmMemoria(
+        Sessao(access_token="velho", refresh_token="r", expira_em=time.time() - 10)
+    )
+    auth = AuthClient(
+        config(), armazenamento=armazenamento, transporte=tp
+    )
+
+    with pytest.raises(ErroAutenticacao, match="Sua sessão expirou"):
+        auth.renovar()
+    assert auth.sessao is None
+    assert armazenamento.carregar() is None
+
+
+def test_401_nao_expirado_nao_renova():
+    atualizacoes = []
+    tp = TransporteFalso([resposta(401, {"message": "Invalid login credentials"})])
+    auth = AuthClient(
+        config(),
+        armazenamento=ArmazenamentoEmMemoria(
+            Sessao(access_token="opaco", refresh_token="r", expira_em=time.time() + 3600)
+        ),
+        transporte=tp,
+    )
+    cli = ClienteSupabase(
+        config(), transporte=tp, token=auth.token,
+        renovar_token=lambda: atualizacoes.append(1),
+    )
+    with pytest.raises(ErroAutenticacao):
+        cli.selecionar("produtos")
+    assert atualizacoes == []
+    assert len(tp.chamadas) == 1
+
+
+def test_segundo_401_expirado_nao_renova_duplo():
+    atualizacoes = []
+    tp = TransporteFalso([
+        resposta(401, {"message": "JWT expired"}),
+        resposta(200, {"access_token": "jwt-novo", "refresh_token": "r2", "expires_in": 3600}),
+        resposta(401, {"message": "JWT expired"}),
+    ])
+    auth = AuthClient(
+        config(),
+        armazenamento=ArmazenamentoEmMemoria(
+            Sessao(access_token="opaco", refresh_token="r", expira_em=time.time() + 3600)
+        ),
+        transporte=tp,
+    )
+
+    def renovar_uma_vez():
+        atualizacoes.append(1)
+        auth.renovar()
+
+    cli = ClienteSupabase(
+        config(), transporte=tp, token=auth.token, renovar_token=renovar_uma_vez
+    )
+    with pytest.raises(ErroAutenticacao):
+        cli.selecionar("produtos")
+    assert len(atualizacoes) == 1
+    assert len(tp.chamadas) == 3
+
+
+def test_500_posterior_401_expirado_renova_com_tentativa_extra():
+    tp = TransporteFalso([
+        resposta(500, {"message": "erro temporario"}),
+        resposta(401, {"message": "JWT expired"}),
+        resposta(200, {"access_token": "jwt-novo", "refresh_token": "r2", "expires_in": 3600}),
+        resposta(200, [{"sku": 7}]),
+    ])
+    auth = AuthClient(
+        config(),
+        armazenamento=ArmazenamentoEmMemoria(
+            Sessao(access_token="opaco", refresh_token="r", expira_em=time.time() + 3600)
+        ),
+        transporte=tp,
+    )
+    cli = ClienteSupabase(
+        config(), transporte=tp, token=auth.token, renovar_token=auth.renovar
+    )
+    assert cli.selecionar("produtos") == [{"sku": 7}]
+    assert len(tp.chamadas) == 4

@@ -6,6 +6,7 @@ grava segredo em disco por conta própria.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import time
@@ -15,6 +16,17 @@ from typing import Any, Mapping, Protocol
 from .client import Resposta, Transporte, TransporteUrllib
 from .config import ConfigSupabase
 from .errors import ErroAutenticacao, ErroSupabase
+
+
+def _exp_do_jwt(token: str) -> float | None:
+    try:
+        parte = token.split(".")[1]
+        payload = parte + "=" * (-len(parte) % 4)
+        dados = json.loads(base64.urlsafe_b64decode(payload).decode("utf-8"))
+        exp = dados.get("exp")
+        return float(exp) if exp is not None else None
+    except Exception:
+        return None
 
 
 @dataclass
@@ -27,8 +39,13 @@ class Sessao:
     usuario_id: str | None = None
     email: str | None = None
 
+    def exp_efetiva(self) -> float:
+        candidatos = [v for v in (self.expira_em, _exp_do_jwt(self.access_token)) if v]
+        return min(candidatos) if candidatos else 0.0
+
     def expirada(self, margem: float = 30.0) -> bool:
-        return bool(self.expira_em) and time.time() >= (self.expira_em - margem)
+        exp = self.exp_efetiva()
+        return bool(exp) and time.time() >= (exp - margem)
 
 
 class TokenStore(Protocol):
@@ -249,9 +266,15 @@ class AuthClient:
         )
         try:
             return self._guardar(self._sessao_da_resposta(resposta))
-        except ErroAutenticacao:
+        except ErroAutenticacao as exc:
             self.sair(local=True)
-            raise
+            raise ErroAutenticacao(
+                "Sua sessão expirou. Faça login novamente.",
+                status=exc.status,
+                codigo=exc.codigo,
+                detalhes=exc.detalhes or str(exc),
+                dica=exc.dica,
+            ) from exc
 
     def sair(self, *, local: bool = False) -> None:
         if not local and self._sessao is not None:

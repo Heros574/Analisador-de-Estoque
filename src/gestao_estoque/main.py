@@ -46,7 +46,7 @@ def _autenticar_supabase() -> tuple[Any, Any] | None:
     auth = AuthClient(cfg, armazenamento=store)
 
     if auth.autenticado:
-        cliente = ClienteSupabase(cfg, token=auth.token)
+        cliente = ClienteSupabase(cfg, token=auth.token, renovar_token=auth.renovar)
         return auth, cliente
 
     email, ok = QInputDialog.getText(None, "Login — Gestão de Estoque",
@@ -62,7 +62,7 @@ def _autenticar_supabase() -> tuple[Any, Any] | None:
     except Exception as e:
         QMessageBox.critical(None, "Login", f"Falha na autenticação:\n\n{e}")
         return None
-    cliente = ClienteSupabase(cfg, token=auth.token)
+    cliente = ClienteSupabase(cfg, token=auth.token, renovar_token=auth.renovar)
     return auth, cliente
 
 

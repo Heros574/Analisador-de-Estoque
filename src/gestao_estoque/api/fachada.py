@@ -443,8 +443,10 @@ class Fachada:
                 contagem[cls] += 1
         return contagem
 
-    def detalhe_indicador(self, chave: str) -> dict:
-        if chave in self._cache_detalhes:
+    def detalhe_indicador(self, chave: str, forcar: bool = False) -> dict:
+        if forcar:
+            self._invalidar_cache()
+        elif chave in self._cache_detalhes:
             return self._cache_detalhes[chave]
         try:
             crit = estoque_service.obter_criterio_abc(self._fonte())

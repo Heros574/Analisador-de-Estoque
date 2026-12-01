@@ -305,3 +305,12 @@ def test_servico_atualizacao_ciclo_completo(tmp_path: Path, conexao_vazia):
     assert instalador.confirmar_inicializacao("2.0.0") is True
     assert not instalador.arquivo_pendente().exists()
     assert instalador.flag_ok("2.0.0").exists()
+
+
+def test_fachada_detalhe_indicador_aceita_forcar(conexao):
+    f = Fachada(conexao)
+    cached = f.detalhe_indicador("produtos")
+    assert f.detalhe_indicador("produtos") is cached
+    atualizado = f.detalhe_indicador("produtos", forcar=True)
+    assert atualizado["chave"] == "produtos"
+    assert atualizado is not cached

@@ -135,12 +135,14 @@ class ClienteSupabase:
         *,
         transporte: Transporte | None = None,
         token: Callable[[], str | None] | str | None = None,
+        renovar_token: Callable[[], Any] | None = None,
         timeout: float = 30.0,
         tentativas: int = 2,
     ) -> None:
         self._config = config
         self._transporte = transporte or TransporteUrllib()
         self._token = token
+        self._renovar_token = renovar_token
         self._timeout = timeout
         self._tentativas = max(1, tentativas)
 
@@ -179,6 +181,28 @@ class ClienteSupabase:
                 itens.append((chave, _texto(valor)))
         return f"{base}?{urllib.parse.urlencode(itens)}"
 
+    @staticmethod
+    def _token_expirado_na_resposta(resposta: Resposta) -> bool:
+        try:
+            corpo = resposta.json()
+        except (ValueError, UnicodeDecodeError):
+            return False
+        if not isinstance(corpo, dict):
+            return False
+        texto = " ".join(
+            str(corpo.get(chave) or "")
+            for chave in ("message", "error_description", "msg", "error", "details")
+        ).lower()
+        codigo = str(
+            corpo.get("code") or corpo.get("error_code") or ""
+        ).lower()
+        return (
+            "jwt expired" in texto
+            or "token is expired" in texto
+            or "invalid jwt" in texto
+            or codigo in {"invalid_token", "session_expired"}
+        )
+
     def _requisitar(
         self,
         metodo: str,
@@ -196,24 +220,33 @@ class ClienteSupabase:
             cabecalhos = {**(cabecalhos or {}), "Content-Type": "application/json"}
 
         ultimo_erro: Exception | None = None
-        for tentativa in range(self._tentativas):
+        renovado = False
+        tentativas_restantes = self._tentativas
+        while tentativas_restantes > 0:
+            tentativas_restantes -= 1
             try:
                 resposta = self._transporte.enviar(
-                    metodo,
-                    url,
-                    self._cabecalhos(cabecalhos),
-                    dados,
-                    self._timeout,
+                    metodo, url, self._cabecalhos(cabecalhos), dados, self._timeout
                 )
             except ErroRede as exc:
                 ultimo_erro = exc
-                if tentativa + 1 < self._tentativas:
+                if tentativas_restantes > 0:
                     continue
                 raise
-            if resposta.status >= 500 and tentativa + 1 < self._tentativas:
+            if resposta.status >= 500 and tentativas_restantes > 0:
                 ultimo_erro = ErroSupabase(
                     f"Erro {resposta.status} do servidor", status=resposta.status
                 )
+                continue
+            if (
+                resposta.status == 401
+                and not renovado
+                and self._renovar_token is not None
+                and self._token_expirado_na_resposta(resposta)
+            ):
+                self._renovar_token()
+                renovado = True
+                tentativas_restantes += 1
                 continue
             return resposta
         raise ultimo_erro or ErroRede("Falha desconhecida de transporte")

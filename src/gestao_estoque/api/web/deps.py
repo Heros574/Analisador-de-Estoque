@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import Depends
 
@@ -25,7 +25,7 @@ def _supabase_config() -> ConfigSupabase:
     return ConfigSupabase(config.SUPABASE_URL, config.SUPABASE_PUBLISHABLE_KEY)
 
 
-def _autenticar() -> str:
+def _autenticar() -> tuple[Any, Any]:
     """Obtem token do usuario autenticado (DPAPI) ou das variaveis de ambiente."""
     from gestao_estoque.supabase import TokenStoreDPAPI
 
@@ -33,12 +33,12 @@ def _autenticar() -> str:
     store = TokenStoreDPAPI()
     auth = AuthClient(cfg, armazenamento=store)
     if auth.autenticado:
-        return auth.token
+        return (auth.token, auth.renovar)
 
     if SB_EMAIL and SB_PASS:
         auth = AuthClient(cfg)
         auth.entrar(SB_EMAIL, SB_PASS)
-        return auth.token
+        return (auth.token, auth.renovar)
 
     raise RuntimeError(
         "Nenhuma sessao Supabase disponivel. Autentique-se pelo desktop "
@@ -49,8 +49,11 @@ def _autenticar() -> str:
 def get_cliente_supabase(token: Optional[str] = None) -> ClienteSupabase:
     """Retorna um cliente Supabase autenticado com token JWT do usuário."""
     cfg = _supabase_config()
-    token_jwt = token or _autenticar()
-    cliente = ClienteSupabase(cfg, token=token_jwt)
+    if token:
+        cliente = ClienteSupabase(cfg, token=token)
+    else:
+        token_jwt, renovar = _autenticar()
+        cliente = ClienteSupabase(cfg, token=token_jwt, renovar_token=renovar)
     return cliente
 
 
