@@ -8,7 +8,7 @@ completo — ``GestaoEstoque.exe``, ``IniciarGestao.exe`` e ``AtualizadorSetup.e
 
     # Anexando o instalador (Setup.exe) ao manifesto:
     python scripts/publicar_release.py --notas "Melhorias no painel" \
-        --instalador dist/Instalador/GestaoEstoque-Setup-1.1.0.exe
+        --instalador dist/Instalador/GestaoEstoque-Setup-1.1.1.exe
 
 Gera ``dist/release/GestaoEstoque-<versao>.zip`` e ``dist/release/manifest.json``
 prontos para copiar para a pasta de rede ou anexar a uma release do GitHub.

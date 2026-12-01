@@ -17,7 +17,7 @@ Unicode true
 ; scripts/build_instalador.ps1, que repassa /DAPP_VERSION=<versao>). O default
 ; abaixo só vale para builds manuais com makensis.
 !ifndef APP_VERSION
-  !define APP_VERSION "1.1.0"
+  !define APP_VERSION "1.1.1"
 !endif
 
 Name "${APP_NAME}"
