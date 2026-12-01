@@ -211,7 +211,7 @@ ARQUIVO_SKUS_COMPRA_EXCLUIDOS: Path = DATA_DIR / "skus_compra_excluidos.json"
 # na tela "Sobre/Atualizações" (ex.: pasta de rede ``\\servidor\estoque\manifest.json``)
 # ou pela variável de ambiente ``ESTOQUE_ATUALIZACAO_URL``.
 ATUALIZACAO_URL_PADRAO = (
-    "https://github.com/Thebygod/Estoque-Vanoso-public/releases/latest/download/manifest.json"
+    "https://github.com/Heros574/Analisador-de-Estoque/releases/latest/download/manifest.json"
 )
 CHAVE_ATUALIZACAO_URL = "atualizacao_url"
 CHAVE_ATUALIZACAO_AUTO = "atualizacao_verificar_ao_iniciar"
