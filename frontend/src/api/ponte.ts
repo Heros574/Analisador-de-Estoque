@@ -251,7 +251,12 @@ export async function chamar<T = unknown>(
   if (METODOS_MUTACAO.has(metodo)) {
     cacheLeitura.clear();
   } else if (METODOS_CACHEAVEIS.has(metodo)) {
-    cacheLeitura.set(chaveCache, parsed.dados);
+    if (args.forcar) {
+      const { forcar: _forcar, ...argsBase } = args;
+      cacheLeitura.set(`${metodo}:${JSON.stringify(argsBase)}`, parsed.dados);
+    } else {
+      cacheLeitura.set(chaveCache, parsed.dados);
+    }
   }
   return parsed.dados as T;
 }

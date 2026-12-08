@@ -316,6 +316,103 @@ def test_fachada_detalhe_indicador_aceita_forcar(conexao):
     assert atualizado is not cached
 
 
+def test_fachada_reposicao_aceita_forcar_sqlite(conexao):
+    f = Fachada(conexao)
+    primeiro = f.reposicao()
+    assert f.reposicao() is primeiro
+    recalculado = f.reposicao(forcar=True)
+    assert recalculado is not primeiro
+    assert recalculado["total"] == primeiro["total"]
+    assert "linhas" in recalculado and "historico" in recalculado
+
+
+def test_fachada_reposicao_modo_supabase_sem_conn_e_forcar(monkeypatch):
+    from gestao_estoque.domain.models import DemandaProduto2026, PosicaoEstoque, Produto
+    from gestao_estoque.services import dados as dados_mod
+    from gestao_estoque.services.dados import DadosOperacionais
+
+    def _montar_dados(estoque: float, criterio: str = "valor") -> DadosOperacionais:
+        prod = Produto(
+            codigo="1001",
+            descricao="Produto Supabase",
+            unidade="UN",
+            estoque=estoque,
+            disponivel=estoque,
+            status_cadastro="ATIVO",
+            palete_cadastro=10.0,
+        )
+        pos = PosicaoEstoque(
+            id=1, codigo="1001", rua=1, nivel=1, posicao=10,
+            capacidade=100.0, laco=5.0, altura=2.0,
+        )
+        dem = DemandaProduto2026(
+            codigo="1001",
+            qtd_trimestre=920.0,
+            valor_trimestre=9200.0,
+            demanda_media_diaria=10.0,
+            desvio_padrao_diario=2.0,
+            dias_com_venda=60,
+            dias_sem_venda=32,
+            classe_abc_volume="A",
+            classe_abc_valor="A",
+        )
+        return DadosOperacionais(
+            produtos={"1001": prod},
+            posicoes={"1001": pos},
+            normas={},
+            demandas={"1001": dem},
+            usa_demanda_2026=True,
+            criterio_abc=criterio,
+        )
+
+    chamadas = []
+
+    def _fake_carregar_supabase(cliente):
+        chamadas.append(cliente)
+        return _montar_dados(estoque=5.0, criterio="volume")
+
+    monkeypatch.setattr(dados_mod, "carregar_supabase", _fake_carregar_supabase)
+
+    cliente_fake = object()
+    f = Fachada(None, dados=_montar_dados(estoque=50.0), cliente_supabase=cliente_fake)
+
+    inicial = f.reposicao()
+    assert inicial["total"] == 1
+    assert inicial["modo_2026"] is True
+    assert inicial["criterio_abc"] == "valor"
+    assert inicial["historico"]["linhas"] == []
+    assert inicial["linhas"]["linhas"][0][9]["v"] == 50.0
+    assert chamadas == []
+
+    # Sem forcar retorna cache
+    assert f.reposicao() is inicial
+
+    # Com forcar recarrega dados do Supabase, preserva criterio_abc e recalcula
+    atualizado = f.reposicao(forcar=True)
+    assert len(chamadas) == 1
+    assert atualizado is not inicial
+    assert atualizado["criterio_abc"] == "valor"
+    assert atualizado["linhas"]["linhas"][0][9]["v"] == 5.0
+
+
+def test_ponte_web_despachar_reposicao_forcar(conexao):
+    from gestao_estoque.ui.ponte import PonteWeb
+
+    f = Fachada(conexao)
+    ponte = PonteWeb(f)
+    r1 = ponte.despachar("reposicao", {})
+    assert r1["ok"] is True
+    r2 = ponte.despachar("reposicao", {"forcar": True})
+    assert r2["ok"] is True
+    assert r2["dados"]["total"] == r1["dados"]["total"]
+
+
+def test_fachada_reposicao_criterio_invalido_gera_erro_fachada(conexao):
+    f = Fachada(conexao)
+    with pytest.raises(ErroFachada):
+        f.reposicao(criterio_abc="invalido")
+
+
 def test_preparar_instalacao_sem_conexao_local(monkeypatch, tmp_path):
     from gestao_estoque.atualizacao import instalador
     from gestao_estoque.services import backup_service

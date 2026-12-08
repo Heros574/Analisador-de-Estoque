@@ -840,15 +840,32 @@ class Fachada:
     # ------------------------------------------------------------------
     # Reposição
     # ------------------------------------------------------------------
-    def reposicao(self, criterio_abc: str | None = None) -> dict:
-        if criterio_abc:
-            estoque_service.definir_criterio_abc(self._fonte(), criterio_abc)
+    def reposicao(self, criterio_abc: str | None = None, forcar: bool = False) -> dict:
+        criterio_atual = estoque_service.obter_criterio_abc(self._fonte())
+        if forcar:
+            if self._dados is not None and self._cliente_supabase is not None:
+                from gestao_estoque.services.dados import carregar_supabase
+                from gestao_estoque.supabase.errors import ErroSupabase, mensagem_amigavel
+
+                try:
+                    novos_dados = carregar_supabase(self._cliente_supabase)
+                except ErroSupabase as e:
+                    raise ErroFachada(mensagem_amigavel(e)) from e
+                novos_dados.criterio_abc = criterio_abc or criterio_atual
+                self._dados = novos_dados
             self._invalidar_cache()
-        if self._cache_reposicao is not None:
+        if criterio_abc:
+            try:
+                estoque_service.definir_criterio_abc(self._fonte(), criterio_abc)
+            except ValueError as e:
+                raise ErroFachada(str(e)) from e
+            self._invalidar_cache()
+        if not forcar and self._cache_reposicao is not None:
             return self._cache_reposicao
-        crit = estoque_service.obter_criterio_abc(self._fonte())
+        fonte = self._fonte()
+        crit = estoque_service.obter_criterio_abc(fonte)
         modo_2026 = self._usa_2026()
-        todas = estoque_service.calcular_reposicao(self._fonte(), criterio_abc=crit)
+        todas = estoque_service.calcular_reposicao(fonte, criterio_abc=crit)
         linhas = [l for l in todas if not l.fora_das_contas]
         fora = len(todas) - len(linhas)
         dados = []
@@ -915,17 +932,18 @@ class Fachada:
                 "motivo_bloqueio_transferencia": l.motivo_bloqueio_transferencia,
             }
         hist = []
-        for h in historico_repo.listar_reposicoes(self._fonte(), limite=100):
-            hist.append([
-                celula(h["data"]),
-                celula(h["codigo"]),
-                celula(h["descricao"] or ""),
-                celula(fmt_num(h["quantidade_pallet"], 2), h["quantidade_pallet"]),
-                celula(fmt_num(h["quantidade_volumes"], 2), h["quantidade_volumes"]),
-                celula(fmt_num(h["cubagem_m3"], 2), h["cubagem_m3"]),
-                celula(fmt_num(h["valor"], 2), h["valor"]),
-                celula(h["usuario"] or ""),
-            ])
+        if isinstance(fonte, sqlite3.Connection):
+            for h in historico_repo.listar_reposicoes(fonte, limite=100):
+                hist.append([
+                    celula(h["data"]),
+                    celula(h["codigo"]),
+                    celula(h["descricao"] or ""),
+                    celula(fmt_num(h["quantidade_pallet"], 2), h["quantidade_pallet"]),
+                    celula(fmt_num(h["quantidade_volumes"], 2), h["quantidade_volumes"]),
+                    celula(fmt_num(h["cubagem_m3"], 2), h["cubagem_m3"]),
+                    celula(fmt_num(h["valor"], 2), h["valor"]),
+                    celula(h["usuario"] or ""),
+                ])
         self._cache_reposicao = {
             "linhas": tabela([
                 "Código", "Descrição", "Classe", "Posição", "Rua", "Nível", "Capacidade",

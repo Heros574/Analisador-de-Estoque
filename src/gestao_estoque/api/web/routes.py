@@ -216,10 +216,14 @@ def obter_produto(
 @router.get("/reposicao", response_model=dict)
 def reposicao(
     criterio_abc: Optional[str] = Query(default=None),
+    forcar: bool = Query(default=False),
     fachada: Fachada = Depends(get_fachada),
 ):
     """Linhas de controle de reposição."""
-    return fachada.reposicao(criterio_abc=criterio_abc)
+    try:
+        return fachada.reposicao(criterio_abc=criterio_abc, forcar=forcar)
+    except ErroFachada as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------

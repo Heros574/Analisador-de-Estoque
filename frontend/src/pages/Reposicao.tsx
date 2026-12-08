@@ -14,16 +14,30 @@ interface ResReposicao {
 
 export const PaginaReposicao: React.FC<{ aoStatus: (m: string) => void }> = ({ aoStatus }) => {
   const [dados, setDados] = useState<ResReposicao | null>(null);
+  const [carregando, setCarregando] = useState<boolean>(false);
+  const [erro, setErro] = useState<string | null>(null);
 
-  const carregar = async (critOverride?: "volume" | "valor") => {
+  const carregar = async (critOverride?: "volume" | "valor", forcar = false) => {
+    setCarregando(true);
+    setErro(null);
     try {
-      const r = await chamar<ResReposicao>(
-        "reposicao",
-        critOverride ? { criterio_abc: critOverride } : {}
-      );
+      if (forcar) {
+        invalidarCacheCliente();
+      }
+      const args: Record<string, unknown> = {};
+      if (critOverride) args.criterio_abc = critOverride;
+      if (forcar) args.forcar = true;
+      const r = await chamar<ResReposicao>("reposicao", args);
       setDados(r);
+      if (forcar) {
+        aoStatus(`Reposição calculada: ${r.total} linha(s) analisada(s).`);
+      }
     } catch (e) {
-      aoStatus((e as Error).message);
+      const msg = (e as Error).message || "Erro ao calcular reposição.";
+      setErro(msg);
+      aoStatus(msg);
+    } finally {
+      setCarregando(false);
     }
   };
 
@@ -35,10 +49,12 @@ export const PaginaReposicao: React.FC<{ aoStatus: (m: string) => void }> = ({ a
     try {
       await chamar("definir_criterio_abc", { criterio: novo });
       invalidarCacheCliente();
-      await carregar(novo);
+      await carregar(novo, false);
       aoStatus(`Critério ABC atualizado para ${novo === "volume" ? "Volume" : "Valor (R$)"}`);
     } catch (e) {
-      aoStatus((e as Error).message);
+      const msg = (e as Error).message || "Erro ao atualizar critério ABC.";
+      setErro(msg);
+      aoStatus(msg);
     }
   };
 
@@ -60,10 +76,15 @@ export const PaginaReposicao: React.FC<{ aoStatus: (m: string) => void }> = ({ a
     <div className="page-stack">
       <div className="cartao" style={{ padding: "12px 16px" }}>
         <div className="toolbar">
-          <button className="btn btn-primario" onClick={() => carregar()}>
-            <RefreshCw size={15} /> Calcular / Atualizar
+          <button
+            type="button"
+            className="btn btn-primario"
+            disabled={carregando}
+            onClick={() => carregar(undefined, true)}
+          >
+            <RefreshCw size={15} /> {carregando ? "Calculando…" : "Calcular / Atualizar"}
           </button>
-          <button className="btn" onClick={exportar}>
+          <button type="button" className="btn" disabled={carregando} onClick={exportar}>
             <Download size={15} /> Exportar relatório…
           </button>
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 12 }}>
@@ -74,6 +95,7 @@ export const PaginaReposicao: React.FC<{ aoStatus: (m: string) => void }> = ({ a
               type="button"
               className={`btn ${criterioAtivo === "volume" ? "btn-primario" : ""}`}
               style={{ padding: "4px 10px", fontSize: 12 }}
+              disabled={carregando}
               onClick={() => alternarCriterio("volume")}
             >
               Volume
@@ -82,6 +104,7 @@ export const PaginaReposicao: React.FC<{ aoStatus: (m: string) => void }> = ({ a
               type="button"
               className={`btn ${criterioAtivo === "valor" ? "btn-primario" : ""}`}
               style={{ padding: "4px 10px", fontSize: 12 }}
+              disabled={carregando}
               onClick={() => alternarCriterio("valor")}
             >
               Valor (R$)
@@ -98,6 +121,22 @@ export const PaginaReposicao: React.FC<{ aoStatus: (m: string) => void }> = ({ a
         </div>
       </div>
 
+      {erro && (
+        <div
+          className="cartao"
+          style={{
+            padding: "12px 16px",
+            borderColor: "var(--vermelho)",
+            background: "var(--vermelho-claro)",
+            color: "var(--vermelho)",
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          {erro}
+        </div>
+      )}
+
       <div className="cartao">
         <div className="cartao-header">
           <div>
@@ -109,6 +148,11 @@ export const PaginaReposicao: React.FC<{ aoStatus: (m: string) => void }> = ({ a
             </div>
           </div>
         </div>
+        {!dados && carregando && (
+          <div style={{ padding: "12px 4px", fontSize: 13, color: "var(--cinza-suave)" }}>
+            Calculando linhas de reposição…
+          </div>
+        )}
         {dados && (
           <DataTable
             colunas={dados.linhas.colunas}
