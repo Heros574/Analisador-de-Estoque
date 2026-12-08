@@ -15,6 +15,7 @@ from .errors import (
     ErroPermissao,
     ErroRede,
     ErroSupabase,
+    mensagem_amigavel,
 )
 
 __all__ = [
@@ -35,4 +36,5 @@ __all__ = [
     "Transporte",
     "TransporteUrllib",
     "config_do_ambiente",
+    "mensagem_amigavel",
 ]

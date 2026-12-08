@@ -63,6 +63,19 @@ def test_version_info_do_repo_esta_sincronizado():
     assert f'StringStruct("FileVersion", "{versao_app.VERSAO}")' in texto
 
 
+def test_metadados_secundarios_seguem_versao_canonica():
+    pyproject = (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
+    achado = re.search(r'(?m)^version\s*=\s*"([^"]+)"', pyproject)
+    assert achado and achado.group(1) == versao_app.VERSAO
+
+    pkg = json.loads((RAIZ / "frontend" / "package.json").read_text(encoding="utf-8"))
+    assert pkg["version"] == versao_app.VERSAO
+
+    lock = json.loads((RAIZ / "frontend" / "package-lock.json").read_text(encoding="utf-8"))
+    assert lock["version"] == versao_app.VERSAO
+    assert lock["packages"][""]["version"] == versao_app.VERSAO
+
+
 def test_nsi_default_version_esta_sincronizado():
     """O default de APP_VERSION no .nsi (build manual) segue a versão canônica."""
     texto = (RAIZ / "installer" / "GestaoEstoque.nsi").read_text(encoding="utf-8")

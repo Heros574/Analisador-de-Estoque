@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import time
 from typing import Any, Mapping
@@ -17,8 +18,11 @@ from gestao_estoque.supabase import (
     ErroAutenticacao,
     ErroConflito,
     ErroPermissao,
+    ErroRede,
     Resposta,
     Sessao,
+    TransporteUrllib,
+    mensagem_amigavel,
 )
 
 CHAVE = "sb_publishable_teste"
@@ -478,3 +482,29 @@ def test_500_posterior_401_expirado_renova_com_tentativa_extra():
     )
     assert cli.selecionar("produtos") == [{"sku": 7}]
     assert len(tp.chamadas) == 4
+
+
+def test_mensagem_amigavel_para_dns():
+    msg = mensagem_amigavel(
+        ErroRede(
+            "Falha de rede ao acessar https://x: <urlopen error [Errno 11001] getaddrinfo failed>"
+        )
+    )
+    assert "Supabase" in msg
+    assert "projeto" in msg.lower()
+    assert "getaddrinfo" not in msg
+
+
+def test_mensagem_amigavel_preserva_erro_comum():
+    assert mensagem_amigavel(ValueError("dado inválido")) == "dado inválido"
+
+
+def test_transporte_urllib_embrulha_http_exception(monkeypatch):
+    import urllib.request
+
+    def falhar(*args, **kwargs):
+        raise http.client.IncompleteRead(b"", 10)
+
+    monkeypatch.setattr(urllib.request, "urlopen", falhar)
+    with pytest.raises(ErroRede, match="Falha de rede"):
+        TransporteUrllib().enviar("GET", "https://x", {}, None, 1)

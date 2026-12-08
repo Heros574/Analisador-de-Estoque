@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QMainWindow
 from gestao_estoque import config
 from gestao_estoque.api.fachada import Fachada
 from gestao_estoque.services.dados import carregar_supabase
+from gestao_estoque.supabase.errors import ErroRede, mensagem_amigavel
 from gestao_estoque.ui import recursos, tema
 from gestao_estoque.ui.contexto import Contexto
 from gestao_estoque.ui.ponte import PonteWeb
@@ -62,12 +63,17 @@ class JanelaWeb(QMainWindow):
                 self.fachada._dados = dados
             except Exception as e:
                 from PySide6.QtWidgets import QMessageBox
-                QMessageBox.critical(
-                    None,
-                    "Erro de conexao",
-                    f"Nao foi possivel carregar os dados do Supabase:\n\n{e}\n\n"
-                    "O aplicativo sera fechado.",
+                caixa = QMessageBox()
+                caixa.setIcon(QMessageBox.Icon.Critical)
+                caixa.setWindowTitle(
+                    "Erro de conexão" if isinstance(e, ErroRede)
+                    else "Erro ao carregar dados"
                 )
+                caixa.setText(
+                    f"{mensagem_amigavel(e)}\n\nO aplicativo será fechado."
+                )
+                caixa.setDetailedText(str(e))
+                caixa.exec()
                 raise SystemExit(1) from e
         self.ponte = PonteWeb(self.fachada, janela=self)
 

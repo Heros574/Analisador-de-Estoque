@@ -40,6 +40,7 @@ def _autenticar_supabase() -> tuple[Any, Any] | None:
     from gestao_estoque.supabase import (
         AuthClient, ClienteSupabase, ConfigSupabase, TokenStoreDPAPI,
     )
+    from gestao_estoque.supabase.errors import mensagem_amigavel
 
     cfg = ConfigSupabase(config.SUPABASE_URL, config.SUPABASE_PUBLISHABLE_KEY)
     store = TokenStoreDPAPI()
@@ -60,7 +61,7 @@ def _autenticar_supabase() -> tuple[Any, Any] | None:
     try:
         auth.entrar(email.strip(), senha)
     except Exception as e:
-        QMessageBox.critical(None, "Login", f"Falha na autenticação:\n\n{e}")
+        QMessageBox.critical(None, "Login", f"Falha na autenticação:\n\n{mensagem_amigavel(e)}")
         return None
     cliente = ClienteSupabase(cfg, token=auth.token, renovar_token=auth.renovar)
     return auth, cliente

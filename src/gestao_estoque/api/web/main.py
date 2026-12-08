@@ -11,11 +11,13 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from gestao_estoque import config
+
 from gestao_estoque.api.web.routes import router
 
 app = FastAPI(
     title="Analisador de Estoque — Dashboard Web",
-    version="1.0.0",
+    version=config.APP_VERSAO,
     description="API de consulta gerencial para o dashboard web. Somente leitura.",
 )
 
@@ -41,6 +43,6 @@ def health():
 def root():
     return {
         "nome": "Analisador de Estoque — Dashboard Web",
-        "versao": "1.0.0",
+        "versao": config.APP_VERSAO,
         "documentacao": "/docs",
     }

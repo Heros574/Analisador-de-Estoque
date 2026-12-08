@@ -45,3 +45,24 @@ class ErroNaoEncontrado(ErroSupabase):
 
 class ErroConflito(ErroSupabase):
     """Violação de unicidade/chave estrangeira (HTTP 409 ou código 23505)."""
+
+
+def mensagem_amigavel(erro: BaseException) -> str:
+    """Mensagem curta para UI, sem expor detalhes técnicos de rede."""
+    if isinstance(erro, ErroRede):
+        texto = str(erro).lower()
+        if (
+            "getaddrinfo" in texto
+            or "name or service not known" in texto
+            or "nodename nor servname" in texto
+            or "temporary failure in name resolution" in texto
+        ):
+            return (
+                "Não foi possível conectar ao Supabase.\n\n"
+                "Verifique sua internet e se o projeto do Supabase está ativo."
+            )
+        return (
+            "Falha de conexão com o Supabase.\n\n"
+            "Verifique sua internet e tente novamente."
+        )
+    return str(erro) or "Erro inesperado."

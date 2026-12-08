@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 
-VERSAO = "1.1.3"
+VERSAO = "1.1.4"
 
 # Nomes dos executáveis gerados pelo build (evitam literais espalhados).
 EXE_APP = "GestaoEstoque"

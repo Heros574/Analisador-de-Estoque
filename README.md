@@ -38,12 +38,19 @@ O script recompila o frontend React, gera o executável one-folder com PyInstall
 e compila o instalador NSIS. Saídas principais:
 
 - `dist\GestaoEstoque\GestaoEstoque.exe` (pasta portátil autocontida)
-- `dist\Instalador\GestaoEstoque-Setup-1.0.0.exe` (instalador por usuário)
-- `dist\release\GestaoEstoque-1.0.0.zip` + `manifest.json` (atualização automática)
+- `dist\Instalador\GestaoEstoque-Setup-1.1.4.exe` (instalador por usuário)
+- `dist\release\GestaoEstoque-1.1.4.zip` + `manifest.json` (atualização automática)
 
 O instalador requer `makensis.exe` (NSIS 3.x) no `PATH` ou na variável
 `MAKENSIS`. Para gerar apenas o executável, use
 `python -m PyInstaller --noconfirm --clean estoque.spec`.
+
+## API web opcional
+```cmd
+pip install -r requirements-web.txt
+uvicorn gestao_estoque.api.web.main:app --reload --port 8000
+```
+A API web não é necessária para o aplicativo desktop; é um dashboard de consulta separado.
 
 ## Documentação
 - [docs/MANUAL_USO.md](docs/MANUAL_USO.md) – Guia do usuário

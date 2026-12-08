@@ -9,6 +9,7 @@ Regras:
 """
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -90,7 +91,12 @@ class TransporteUrllib:
                 cabecalhos=dict(exc.headers.items()) if exc.headers else {},
                 corpo=exc.read(),
             )
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            http.client.HTTPException,
+        ) as exc:
             raise ErroRede(f"Falha de rede ao acessar {url}: {exc}") from exc
 
 
