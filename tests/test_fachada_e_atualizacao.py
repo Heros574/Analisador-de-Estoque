@@ -413,6 +413,81 @@ def test_fachada_reposicao_criterio_invalido_gera_erro_fachada(conexao):
         f.reposicao(criterio_abc="invalido")
 
 
+def test_fachada_normas_modo_supabase_listar_obter_salvar_exportar(monkeypatch, tmp_path):
+    from gestao_estoque.domain.models import NormaTransferencia, PosicaoEstoque, Produto
+    from gestao_estoque.repositories import supabase_escrita, supabase_posicoes
+    from gestao_estoque.services.dados import DadosOperacionais
+
+    prod = Produto(codigo="2001", descricao="Produto Norma", unidade="CX", estoque=100.0, disponivel=100.0)
+    pos = PosicaoEstoque(
+        id=10, codigo="2001", und="CX", rua=2, nivel=1, posicao=5,
+        capacidade=200.0, laco=10.0, altura=4.0, uso_por_pallet=4.0,
+    )
+    norma = NormaTransferencia(codigo="2001", norma_personalizada=None, usar_personalizada=False)
+    dados = DadosOperacionais(
+        produtos={"2001": prod},
+        posicoes={"2001": pos},
+        normas={"2001": norma},
+        usa_demanda_2026=True,
+    )
+
+    chamadas_salvar = []
+
+    class _FakePosRepo:
+        def __init__(self, cliente):
+            self.cliente = cliente
+
+        def obter(self, codigo):
+            return pos if str(codigo) == "2001" else None
+
+    class _FakeEscritaRepo:
+        def __init__(self, cliente):
+            self.cliente = cliente
+
+        def salvar_posicao(self, **kwargs):
+            chamadas_salvar.append(kwargs)
+
+    monkeypatch.setattr(supabase_posicoes, "RepositorioPosicoes", _FakePosRepo)
+    monkeypatch.setattr(supabase_escrita, "RepositorioEscrita", _FakeEscritaRepo)
+
+    f = Fachada(None, dados=dados, cliente_supabase=object())
+
+    # Listar normas não quebra no modo Supabase
+    tabela_normas = f.normas()
+    assert len(tabela_normas["linhas"]) == 1
+    assert tabela_normas["linhas"][0][0]["t"] == "2001"
+    assert tabela_normas["linhas"][0][1]["t"] == "Produto Norma"
+    assert tabela_normas["linhas"][0][2]["t"] == "Não"
+
+    # Obter norma não quebra no modo Supabase
+    obtida = f.obter_norma("2001")
+    assert obtida == {
+        "codigo": "2001",
+        "descricao": "Produto Norma",
+        "usar_personalizada": False,
+        "norma_personalizada": 0,
+    }
+
+    # Salvar norma persiste via RPC e atualiza DadosOperacionais + cache imediatamente
+    salva = f.salvar_norma("2001", True, 60)
+    assert len(chamadas_salvar) == 1
+    assert chamadas_salvar[0]["sku"] == 2001
+    assert chamadas_salvar[0]["usar_personalizada"] is True
+    assert chamadas_salvar[0]["norma_transferencia"] == 60.0
+    assert salva["usar_personalizada"] is True
+    assert salva["norma_personalizada"] == 60.0
+
+    tabela_pos = f.normas()
+    assert tabela_pos["linhas"][0][2]["t"] == "Sim"
+    assert tabela_pos["linhas"][0][3]["v"] == 60.0
+
+    # Exportar normas também funciona no modo Supabase
+    arq = tmp_path / "normas_supabase.xlsx"
+    res_exp = f.exportar("normas", str(arq))
+    assert arq.exists()
+    assert res_exp["linhas"] == 1
+
+
 def test_preparar_instalacao_sem_conexao_local(monkeypatch, tmp_path):
     from gestao_estoque.atualizacao import instalador
     from gestao_estoque.services import backup_service

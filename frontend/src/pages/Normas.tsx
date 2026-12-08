@@ -10,14 +10,19 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
   const [descricao, setDescricao] = useState("");
   const [usarPersonalizada, setUsarPersonalizada] = useState(false);
   const [valor, setValor] = useState(0);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
   const carregar = async () => {
+    setErro(null);
     try {
       const r = await chamar<{ colunas: string[]; linhas: Celula[][] }>("normas");
       setColunas(r.colunas);
       setLinhas(r.linhas);
     } catch (e) {
-      aoStatus((e as Error).message);
+      const msg = (e as Error).message || "Erro ao carregar normas.";
+      setErro(msg);
+      aoStatus(msg);
     }
   };
 
@@ -26,6 +31,7 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
   }, []);
 
   const selecionar = async (cod: string) => {
+    setErro(null);
     try {
       const n = await chamar<{
         codigo: string;
@@ -38,7 +44,9 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
       setUsarPersonalizada(n.usar_personalizada);
       setValor(n.norma_personalizada);
     } catch (e) {
-      aoStatus((e as Error).message);
+      const msg = (e as Error).message || "Erro ao carregar norma do produto.";
+      setErro(msg);
+      aoStatus(msg);
     }
   };
 
@@ -48,20 +56,34 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
       aoStatus("Selecione um produto na tabela.");
       return;
     }
+    setSalvando(true);
+    setErro(null);
     try {
-      await chamar("salvar_norma", {
+      const atualizado = await chamar<{
+        codigo: string;
+        descricao: string;
+        usar_personalizada: boolean;
+        norma_personalizada: number;
+      }>("salvar_norma", {
         codigo,
         usar_personalizada: usarPersonalizada,
         valor,
       });
+      setUsarPersonalizada(atualizado.usar_personalizada);
+      setValor(atualizado.norma_personalizada);
       aoStatus(`Norma atualizada para ${codigo}.`);
       await carregar();
     } catch (err) {
-      aoStatus((err as Error).message);
+      const msg = (err as Error).message || "Erro ao salvar norma.";
+      setErro(msg);
+      aoStatus(msg);
+    } finally {
+      setSalvando(false);
     }
   };
 
   const exportar = async () => {
+    setErro(null);
     try {
       const res = await chamar<{ cancelado: boolean; caminho: string }>(
         "exportar_com_dialogo",
@@ -69,7 +91,9 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
       );
       if (!res.cancelado) aoStatus(`Exportado: ${res.caminho}`);
     } catch (e) {
-      aoStatus((e as Error).message);
+      const msg = (e as Error).message || "Erro ao exportar normas.";
+      setErro(msg);
+      aoStatus(msg);
     }
   };
 
@@ -77,11 +101,27 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
     <div className="page-stack">
       <div className="cartao" style={{ padding: "12px 16px" }}>
         <div className="toolbar">
-          <button className="btn" onClick={exportar}>
+          <button type="button" className="btn" onClick={exportar}>
             <Download size={15} /> Exportar…
           </button>
         </div>
       </div>
+
+      {erro && (
+        <div
+          className="cartao"
+          style={{
+            padding: "12px 16px",
+            borderColor: "var(--vermelho)",
+            background: "var(--vermelho-claro)",
+            color: "var(--vermelho)",
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          {erro}
+        </div>
+      )}
 
       <div className="split-2">
         <div className="cartao">
@@ -142,8 +182,8 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
             />
           </div>
 
-          <button type="submit" className="btn btn-primario" disabled={!codigo}>
-            <Save size={15} /> Salvar
+          <button type="submit" className="btn btn-primario" disabled={!codigo || salvando}>
+            <Save size={15} /> {salvando ? "Salvando…" : "Salvar"}
           </button>
         </form>
       </div>

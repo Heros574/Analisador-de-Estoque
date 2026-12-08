@@ -964,12 +964,18 @@ class Fachada:
     # ------------------------------------------------------------------
     # Normas
     # ------------------------------------------------------------------
+    def _listar_normas(self) -> list[NormaTransferencia]:
+        fonte = self._fonte()
+        if isinstance(fonte, DadosOperacionais):
+            return sorted(fonte.normas.values(), key=lambda n: n.codigo)
+        return norma_repo.listar(fonte)
+
     def normas(self) -> dict:
         if self._cache_normas is not None:
             return self._cache_normas
         produtos = detalhes.produtos_por_codigo(self._fonte())
         linhas = []
-        for n in norma_repo.listar(self._fonte()):
+        for n in self._listar_normas():
             p = produtos.get(n.codigo)
             linhas.append([
                 celula(n.codigo),
@@ -984,46 +990,83 @@ class Fachada:
         return self._cache_normas
 
     def obter_norma(self, codigo: str) -> dict:
-        n = norma_repo.obter(self._fonte(), codigo) or NormaTransferencia(codigo)
-        p = produto_repo.obter(self._fonte(), codigo)
-        return {"codigo": codigo, "descricao": p.descricao if p else "",
+        cod = str(codigo or "").strip()
+        fonte = self._fonte()
+        if isinstance(fonte, DadosOperacionais):
+            n = fonte.normas.get(cod) or NormaTransferencia(cod)
+            p = fonte.produtos.get(cod)
+        else:
+            n = norma_repo.obter(fonte, cod) or NormaTransferencia(cod)
+            p = produto_repo.obter(fonte, cod)
+        return {"codigo": cod, "descricao": p.descricao if p else "",
                 "usar_personalizada": bool(n.usar_personalizada),
                 "norma_personalizada": n.norma_personalizada or 0}
 
     def salvar_norma(self, codigo: str, usar_personalizada: bool, valor) -> dict:
-        if not codigo:
+        cod = str(codigo or "").strip()
+        if not cod:
             raise ErroFachada("Selecione um produto.")
+        usar = bool(usar_personalizada)
+        norma_val = _numero(valor) if usar else None
         if self._dados is not None and self._cliente_supabase is not None:
             from gestao_estoque.repositories.supabase_escrita import RepositorioEscrita
             from gestao_estoque.repositories.supabase_posicoes import RepositorioPosicoes
-            pos = RepositorioPosicoes(self._cliente_supabase).obter(codigo)
-            if pos is None:
-                raise ErroFachada("Produto sem posição cadastrada.")
-            rw = RepositorioEscrita(self._cliente_supabase)
-            rw.salvar_posicao(
-                sku=int(codigo),
-                rua=pos.rua or 0,
-                nivel=pos.nivel or 0,
-                posicao=pos.posicao or 0,
-                capacidade=pos.capacidade,
-                und=pos.und,
-                confirmacao=pos.confirmacao_pedido_pallet,
-                es_manual=pos.estoque_seguranca_manual,
-                laco=pos.laco,
-                altura=pos.altura,
-                norma_transferencia=(_numero(valor) if usar_personalizada else None),
-                usar_personalizada=bool(usar_personalizada),
-                uso_por_pallet=pos.uso_por_pallet,
+            from gestao_estoque.supabase.errors import ErroSupabase, mensagem_amigavel
+
+            try:
+                sku_int = int(cod)
+            except ValueError as e:
+                raise ErroFachada(f"Código de produto inválido: {cod}") from e
+            try:
+                pos = RepositorioPosicoes(self._cliente_supabase).obter(cod)
+                if pos is None:
+                    pos = self._dados.posicoes.get(cod)
+                if pos is None:
+                    raise ErroFachada("Produto sem posição cadastrada.")
+                rw = RepositorioEscrita(self._cliente_supabase)
+                rw.salvar_posicao(
+                    sku=sku_int,
+                    rua=pos.rua or 0,
+                    nivel=pos.nivel or 0,
+                    posicao=pos.posicao or 0,
+                    capacidade=pos.capacidade,
+                    und=pos.und,
+                    confirmacao=pos.confirmacao_pedido_pallet,
+                    es_manual=pos.estoque_seguranca_manual,
+                    laco=pos.laco,
+                    altura=pos.altura,
+                    norma_transferencia=norma_val,
+                    usar_personalizada=usar,
+                    uso_por_pallet=pos.uso_por_pallet,
+                )
+            except ErroSupabase as e:
+                raise ErroFachada(mensagem_amigavel(e)) from e
+            normas_atual = dict(self._dados.normas)
+            normas_atual[cod] = NormaTransferencia(
+                codigo=cod,
+                norma_personalizada=norma_val,
+                usar_personalizada=usar,
             )
+            self._dados.normas = normas_atual
             self._invalidar_cache()
-            return self.obter_norma(codigo)
-        n = NormaTransferencia(codigo)
-        n.usar_personalizada = bool(usar_personalizada)
-        n.norma_personalizada = _numero(valor) if n.usar_personalizada else None
+            return self.obter_norma(cod)
+        if isinstance(self._fonte(), DadosOperacionais):
+            normas_atual = dict(self._dados.normas)
+            normas_atual[cod] = NormaTransferencia(
+                codigo=cod,
+                norma_personalizada=norma_val,
+                usar_personalizada=usar,
+            )
+            self._dados.normas = normas_atual
+            self._invalidar_cache()
+            return self.obter_norma(cod)
+        n = NormaTransferencia(cod)
+        n.usar_personalizada = usar
+        n.norma_personalizada = norma_val
         norma_repo.upsert(self.conn, n)
         self.conn.commit()
         self._invalidar_cache()
-        return self.obter_norma(codigo)
+        return self.obter_norma(cod)
 
     # ------------------------------------------------------------------
     # Posições / capacidade
@@ -1203,7 +1246,7 @@ class Fachada:
             cab = ["Código", "Descrição", "Usa personalizada", "Norma personalizada"]
             dados = [[n.codigo, (produtos[n.codigo].descricao if n.codigo in produtos else ""),
                       "SIM" if n.usar_personalizada else "NÃO", n.norma_personalizada or 0]
-                     for n in norma_repo.listar(self._fonte())]
+                     for n in self._listar_normas()]
         export_service.exportar_tabela(caminho, self.TIPOS_EXPORTACAO[tipo], cab, dados)
         return {"caminho": str(caminho), "linhas": len(dados)}
 
