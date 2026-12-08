@@ -824,6 +824,11 @@ class Fachada:
                        "Inválidos", "Resumo"], linhas)
 
     def apagar_importacoes(self) -> dict:
+        if self.conn is None:
+            raise ErroFachada(
+                "Limpeza de importações indisponível no modo Supabase: "
+                "os dados ficam no servidor."
+            )
         contagens = import_service.apagar_todas_importacoes(self.conn, usuario=self.usuario)
         self._previa = None
         self._invalidar_cache()
@@ -1221,6 +1226,11 @@ class Fachada:
         return saida
 
     def criar_backup(self) -> dict:
+        if self.conn is None:
+            raise ErroFachada(
+                "Backup do banco local indisponível: no modo Supabase os dados "
+                "ficam no servidor. Use o backup do Supabase."
+            )
         arq = backup_service.criar_backup(self.conn)
         return {"nome": Path(arq).name, "caminho": str(arq)}
 
@@ -1516,8 +1526,13 @@ class Fachada:
 
     def configurar_atualizacao(self, origem: str | None = None,
                                verificar_ao_iniciar: bool | None = None) -> dict:
+        if self.conn is None:
+            raise ErroFachada(
+                "Configuração de atualização não pode ser salva no modo Supabase. "
+                "Use a variável de ambiente ESTOQUE_ATUALIZACAO_URL."
+            )
         self.atualizador.configurar(
-            self._fonte(), origem=origem, verificar_ao_iniciar=verificar_ao_iniciar)
+            self.conn, origem=origem, verificar_ao_iniciar=verificar_ao_iniciar)
         return self.status_atualizacao()
 
     def preparar_instalacao_atualizacao(self) -> Path:

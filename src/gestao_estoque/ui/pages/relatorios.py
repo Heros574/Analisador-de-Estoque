@@ -115,6 +115,13 @@ class PaginaRelatorios(PaginaBase):
             QMessageBox.critical(self, "Erro ao exportar", str(e))
 
     def _criar_backup(self) -> None:
+        if self.ctx.conn is None:
+            QMessageBox.information(
+                self, "Backup",
+                "Backup do banco local indisponível no modo Supabase: "
+                "os dados ficam no servidor."
+            )
+            return
         try:
             arq = backup_service.criar_backup(self.ctx.conn)
             self.ctx.status(f"Backup criado: {arq.name}")

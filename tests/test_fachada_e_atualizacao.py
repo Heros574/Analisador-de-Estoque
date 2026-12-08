@@ -314,3 +314,72 @@ def test_fachada_detalhe_indicador_aceita_forcar(conexao):
     atualizado = f.detalhe_indicador("produtos", forcar=True)
     assert atualizado["chave"] == "produtos"
     assert atualizado is not cached
+
+
+def test_preparar_instalacao_sem_conexao_local(monkeypatch, tmp_path):
+    from gestao_estoque.atualizacao import instalador
+    from gestao_estoque.services import backup_service
+
+    srv = ServicoAtualizacao(versao_local="1.0.0")
+    srv._estado = "pronto"
+    srv._pacote = tmp_path / "pacote.zip"
+    srv._manifesto = type("M", (), {"versao": "2.0.0"})()
+
+    monkeypatch.setattr(instalador, "executando_empacotado", lambda: True)
+    monkeypatch.setattr(
+        backup_service, "criar_backup",
+        lambda *a, **k: pytest.fail("não deve criar backup sem conexão SQLite"),
+    )
+    recebido = {}
+    monkeypatch.setattr(
+        instalador, "preparar",
+        lambda versao, pacote, backup: (
+            recebido.update(versao=versao, backup=backup) or tmp_path / "script.ps1"
+        ),
+    )
+
+    script = srv.preparar_instalacao(None)
+    assert script == tmp_path / "script.ps1"
+    assert recebido == {"versao": "2.0.0", "backup": None}
+
+
+def test_fachada_criar_backup_sem_conexao_local():
+    f = Fachada(None)
+    with pytest.raises(ErroFachada, match="modo Supabase"):
+        f.criar_backup()
+
+
+def test_fachada_apagar_importacoes_sem_conexao_local():
+    f = Fachada(None)
+    with pytest.raises(ErroFachada, match="modo Supabase"):
+        f.apagar_importacoes()
+
+
+def test_fachada_configurar_atualizacao_sem_conexao_local():
+    f = Fachada(None)
+    with pytest.raises(ErroFachada, match="modo Supabase"):
+        f.configurar_atualizacao(origem="https://exemplo/manifest.json")
+
+
+def test_preparar_instalacao_com_conexao_cria_backup(monkeypatch, tmp_path, conexao_vazia):
+    from gestao_estoque.atualizacao import instalador
+    from gestao_estoque.services import backup_service
+
+    srv = ServicoAtualizacao(versao_local="1.0.0")
+    srv._estado = "pronto"
+    srv._pacote = tmp_path / "pacote.zip"
+    srv._manifesto = type("M", (), {"versao": "2.0.0"})()
+
+    monkeypatch.setattr(instalador, "executando_empacotado", lambda: True)
+    backup = tmp_path / "backup.db"
+    monkeypatch.setattr(backup_service, "criar_backup", lambda conn: backup)
+    recebido = {}
+    monkeypatch.setattr(
+        instalador, "preparar",
+        lambda versao, pacote, bkp: (
+            recebido.update(backup=bkp) or tmp_path / "script.ps1"
+        ),
+    )
+
+    assert srv.preparar_instalacao(conexao_vazia) == tmp_path / "script.ps1"
+    assert recebido["backup"] == backup

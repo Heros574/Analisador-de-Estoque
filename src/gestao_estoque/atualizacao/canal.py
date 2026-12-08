@@ -6,8 +6,8 @@ arquivo (inclusive pasta de rede UNC ``\\\\servidor\\pasta\\manifest.json``).
 Formato do ``manifest.json``::
 
     {
-      "versao": "1.1.2",
-      "url": "GestaoEstoque-1.1.2.zip",      # absoluta ou relativa ao manifesto
+      "versao": "1.1.3",
+      "url": "GestaoEstoque-1.1.3.zip",      # absoluta ou relativa ao manifesto
       "sha256": "<hash hexadecimal do .zip>",
       "notas": "O que mudou nesta versão",
       "minima_obrigatoria": "1.0.0",          # opcional: abaixo disso é obrigatória

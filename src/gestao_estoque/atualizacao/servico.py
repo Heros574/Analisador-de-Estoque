@@ -177,7 +177,7 @@ class ServicoAtualizacao:
             self._thread.join(timeout)
 
     # ------------------------------------------------------------------
-    def preparar_instalacao(self, conn: sqlite3.Connection) -> Path:
+    def preparar_instalacao(self, conn: Optional[sqlite3.Connection]) -> Path:
         """Backup do banco + extração + script. Devolve o script a executar."""
         from gestao_estoque.services import backup_service
 
@@ -189,7 +189,7 @@ class ServicoAtualizacao:
             raise ErroAtualizacao(
                 "A instalação automática só funciona no executável (GestaoEstoque.exe). "
                 "Em modo desenvolvimento, atualize pelo Git.")
-        backup = backup_service.criar_backup(conn)
+        backup = backup_service.criar_backup(conn) if conn is not None else None
         script = instalador.preparar(versao, pacote, backup)
         self._definir("instalando", "Instalando… o aplicativo será reiniciado.")
         return script
