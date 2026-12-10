@@ -150,9 +150,15 @@ def ler_workbook(wb, arquivo_origem: str = "", importado_em: str = "") -> Result
                 return idx
         return default
 
-    c_mes = _col_idx("MES", default=0)
-    c_emp = _col_idx("EMP", "CODEMP", default=1)
+    c_mes = _col_idx("MES", "MESORIGEM", default=0)
+    c_emp = _col_idx("EMP", "CODEMP", "CODIGOEMP", default=1)
     c_empresa = _col_idx("EMPRESA", default=2)
+    # Exporta??es Sankhya podem come?ar em C?digo Emp. (sem coluna M?s): evita
+    # ler o c?digo da empresa como "m?s".
+    if c_mes == c_emp and c_mes >= 0:
+        nome_mes = cabecalho[c_mes] if c_mes < len(cabecalho) else ""
+        if nome_mes not in {"MES", "MESORIGEM"}:
+            c_mes = -1
     c_unico = _col_idx("NROUNICO", default=3)
     c_nota = _col_idx("NRONOTA", default=4)
     c_data = _col_idx("DATA", default=5)

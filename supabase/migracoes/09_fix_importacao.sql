@@ -188,11 +188,15 @@ BEGIN
             v_fat->>'mes_origem',
             (v_fat->>'empresa_id')::integer,
             (v_fat->>'numero_unico')::bigint,
-            v_fat->>'numero_nota',
+            CASE WHEN NULLIF(BTRIM(v_fat->>'numero_nota'),'') ~ '^-?[0-9]+$'
+                 THEN NULLIF(BTRIM(v_fat->>'numero_nota'),'')::bigint
+                 ELSE NULL END,
             (v_fat->>'data_faturamento')::date,
             NULLIF(v_fat->>'parceiro_id','')::bigint,
             NULLIF(v_fat->>'codigo_top','')::integer,
-            NULLIF(v_fat->>'tipo_operacao','')::integer,
+            CASE WHEN NULLIF(BTRIM(v_fat->>'tipo_operacao'),'') ~ '^-?[0-9]+$'
+                 THEN NULLIF(BTRIM(v_fat->>'tipo_operacao'),'')::integer
+                 ELSE NULL END,
             NULLIF(v_fat->>'ordem_carga','')::integer,
             NULLIF(v_fat->>'grupo_faturamento_id','')::integer,
             NULLIF(v_fat->>'sequencia','')::integer,

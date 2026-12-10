@@ -1062,28 +1062,48 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
                 "status": (base_existente.status_cadastro if base_existente and base_existente.status_cadastro else "ATIVO"),
                 "_manual_fields": mf,
             })
+        def _int_ou_none(v):
+            if v is None or str(v).strip() == "":
+                return None
+            try:
+                return int(float(str(v).strip()))
+            except (TypeError, ValueError):
+                return None
+
+        def _texto_ou_none(v):
+            if v is None:
+                return None
+            s = str(v).strip()
+            return s or None
+
         for r in leitura_fat.registros:
+            if not getattr(r, "periodo_valido_2026", True):
+                continue
+            produto_sku = getattr(r, "codigo_produto", None) or getattr(r, "codigo", None) or getattr(r, "produto_sku", None)
+            sku_int = _int_ou_none(produto_sku)
+            if sku_int is None:
+                continue
             faturamento_payload.append({
-                "mes_origem": getattr(r, "mes_rotulo", None) or getattr(r, "mes_origem", None),
-                "empresa_id": getattr(r, "empresa_id", 15),
-                "numero_unico": getattr(r, "nro_unico", None) or getattr(r, "numero_unico", None),
-                "numero_nota": getattr(r, "nro_nota", None) or getattr(r, "numero_nota", None),
+                "mes_origem": _texto_ou_none(getattr(r, "mes_rotulo", None) or getattr(r, "mes_origem", None)),
+                "empresa_id": _int_ou_none(getattr(r, "empresa_cod", None)) or _int_ou_none(getattr(r, "empresa_id", None)) or 15,
+                "numero_unico": _texto_ou_none(getattr(r, "nro_unico", None) or getattr(r, "numero_unico", None)),
+                "numero_nota": _texto_ou_none(getattr(r, "nro_nota", None) or getattr(r, "numero_nota", None)),
                 "data_faturamento": str(getattr(r, "data_faturamento", "")),
-                "parceiro_id": getattr(r, "codigo_parceiro", None) or getattr(r, "parceiro_id", None),
-                "codigo_top": getattr(r, "codigo_top", None),
-                "tipo_operacao": getattr(r, "tipo_operacao", None),
-                "ordem_carga": getattr(r, "ordem_carga", None),
-                "grupo_faturamento_id": getattr(r, "codigo_grupo", None) or getattr(r, "grupo_faturamento_id", None),
-                "sequencia": getattr(r, "sequencia", None),
-                "produto_sku": int(r.codigo_produto),
-                "produto_nome_origem": getattr(r, "descricao_produto", None) or getattr(r, "produto_nome", None),
-                "volume": getattr(r, "volume", 0),
-                "quantidade": getattr(r, "quantidade", 0),
-                "valor_total_com_imposto": getattr(r, "valor_total_c_imposto", None) or getattr(r, "valor_total_com_imposto", 0),
-                "valor_ipi": getattr(r, "valor_ipi", 0),
-                "valor_icms": getattr(r, "valor_icms", 0),
-                "valor_st": getattr(r, "valor_st", 0),
-                "valor_total_sem_imposto": getattr(r, "valor_total_s_imposto", None) or getattr(r, "valor_total_sem_imposto", 0),
+                "parceiro_id": _int_ou_none(getattr(r, "codigo_parceiro", None) or getattr(r, "parceiro_id", None)),
+                "codigo_top": _int_ou_none(getattr(r, "codigo_top", None)),
+                "tipo_operacao": _texto_ou_none(getattr(r, "tipo_operacao", None)),
+                "ordem_carga": _int_ou_none(getattr(r, "ordem_carga", None)),
+                "grupo_faturamento_id": _int_ou_none(getattr(r, "codigo_grupo", None) or getattr(r, "grupo_faturamento_id", None)),
+                "sequencia": _int_ou_none(getattr(r, "sequencia", None)),
+                "produto_sku": sku_int,
+                "produto_nome_origem": _texto_ou_none(getattr(r, "descricao_produto", None) or getattr(r, "produto_nome", None) or getattr(r, "descricao", None)),
+                "volume": 0,
+                "quantidade": float(getattr(r, "quantidade", None) or 0),
+                "valor_total_com_imposto": float(getattr(r, "valor_total_c_imposto", None) or 0),
+                "valor_ipi": float(getattr(r, "valor_ipi", None) or 0),
+                "valor_icms": float(getattr(r, "valor_icms", None) or 0),
+                "valor_st": float(getattr(r, "valor_st", None) or 0),
+                "valor_total_sem_imposto": float(getattr(r, "valor_total_s_imposto", None) or 0),
                 "triangular": bool(getattr(r, "triangular", False)),
             })
 
