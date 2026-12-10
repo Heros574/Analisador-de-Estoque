@@ -178,6 +178,31 @@ BEGIN
         IF COALESCE((v_fat->>'triangular')::boolean, false) THEN
             v_fat_tri := v_fat_tri + 1;
         END IF;
+
+        -- Garante FK de produto (SKU) para n?o bloquear faturamento.
+        IF NULLIF(BTRIM(v_fat->>'produto_sku'),'') IS NOT NULL THEN
+            INSERT INTO public.produtos (sku, descricao)
+            VALUES (
+                (v_fat->>'produto_sku')::bigint,
+                COALESCE(NULLIF(BTRIM(v_fat->>'produto_nome_origem'),''), 'IMPORTADO')
+            )
+            ON CONFLICT (sku) DO NOTHING;
+        END IF;
+
+        -- Diagn?stico claro para FK NOT NULL (parceiro/empresa).
+        IF (SELECT e.id FROM public.empresa e
+              WHERE BTRIM(regexp_replace(e.codigo_externo::text, '\.0+$', '')) = BTRIM(regexp_replace(COALESCE(v_fat->>'empresa_id',''), '\.0+$', ''))
+                 OR e.id::text = BTRIM(regexp_replace(COALESCE(v_fat->>'empresa_id',''), '\.0+$', ''))
+              LIMIT 1) IS NULL THEN
+            RAISE EXCEPTION 'Empresa n?o resolvida (empresa_id=%). Cadastre codigo_externo correspondente.', v_fat->>'empresa_id';
+        END IF;
+        IF (SELECT p.id FROM public.parceiro p
+              WHERE BTRIM(regexp_replace(p.codigo_externo::text, '\.0+$', '')) = BTRIM(regexp_replace(COALESCE(v_fat->>'parceiro_id',''), '\.0+$', ''))
+                 OR p.id::text = BTRIM(regexp_replace(COALESCE(v_fat->>'parceiro_id',''), '\.0+$', ''))
+              LIMIT 1) IS NULL THEN
+            RAISE EXCEPTION 'Parceiro n?o resolvido (parceiro_id recebido=%). Valor n?o encontrado em parceiro.codigo_externo/id. Verifique o payload do app.', v_fat->>'parceiro_id';
+        END IF;
+
         INSERT INTO faturamento (
             mes_origem, empresa_id, numero_unico, numero_nota, data_faturamento,
             parceiro_id, codigo_top, tipo_operacao, ordem_carga,
@@ -186,23 +211,33 @@ BEGIN
             valor_st, valor_total_sem_imposto, triangular
         ) VALUES (
             v_fat->>'mes_origem',
-            (v_fat->>'empresa_id')::integer,
+            (SELECT e.id FROM public.empresa e
+              WHERE BTRIM(regexp_replace(e.codigo_externo::text, '\.0+$', '')) = BTRIM(regexp_replace(COALESCE(v_fat->>'empresa_id',''), '\.0+$', ''))
+                 OR e.id::text = BTRIM(regexp_replace(COALESCE(v_fat->>'empresa_id',''), '\.0+$', ''))
+              ORDER BY (BTRIM(regexp_replace(e.codigo_externo::text, '\.0+$', '')) = BTRIM(regexp_replace(COALESCE(v_fat->>'empresa_id',''), '\.0+$', ''))) DESC
+              LIMIT 1),
             (v_fat->>'numero_unico')::bigint,
             CASE WHEN NULLIF(BTRIM(v_fat->>'numero_nota'),'') ~ '^-?[0-9]+$'
                  THEN NULLIF(BTRIM(v_fat->>'numero_nota'),'')::bigint
                  ELSE NULL END,
             (v_fat->>'data_faturamento')::date,
-            NULLIF(v_fat->>'parceiro_id','')::bigint,
+            (SELECT p.id FROM public.parceiro p
+              WHERE BTRIM(regexp_replace(p.codigo_externo::text, '\.0+$', '')) = BTRIM(regexp_replace(COALESCE(v_fat->>'parceiro_id',''), '\.0+$', ''))
+                 OR p.id::text = BTRIM(regexp_replace(COALESCE(v_fat->>'parceiro_id',''), '\.0+$', ''))
+              ORDER BY (BTRIM(regexp_replace(p.codigo_externo::text, '\.0+$', '')) = BTRIM(regexp_replace(COALESCE(v_fat->>'parceiro_id',''), '\.0+$', ''))) DESC
+              LIMIT 1),
             NULLIF(v_fat->>'codigo_top','')::integer,
-            CASE WHEN NULLIF(BTRIM(v_fat->>'tipo_operacao'),'') ~ '^-?[0-9]+$'
-                 THEN NULLIF(BTRIM(v_fat->>'tipo_operacao'),'')::integer
-                 ELSE NULL END,
+            NULLIF(BTRIM(v_fat->>'tipo_operacao'), ''),
             NULLIF(v_fat->>'ordem_carga','')::integer,
-            NULLIF(v_fat->>'grupo_faturamento_id','')::integer,
+            (SELECT g.id FROM public.grupo_faturamento g
+              WHERE g.codigo = NULLIF(v_fat->>'grupo_faturamento_id','')::bigint
+                 OR g.id = NULLIF(v_fat->>'grupo_faturamento_id','')::bigint
+              ORDER BY (g.codigo = NULLIF(v_fat->>'grupo_faturamento_id','')::bigint) DESC
+              LIMIT 1),
             NULLIF(v_fat->>'sequencia','')::integer,
             (v_fat->>'produto_sku')::bigint,
             v_fat->>'produto_nome_origem',
-            COALESCE((v_fat->>'volume')::numeric, 0),
+            NULLIF(BTRIM(v_fat->>'volume'), ''),
             COALESCE((v_fat->>'quantidade')::numeric, 0),
             COALESCE((v_fat->>'valor_total_com_imposto')::numeric, 0),
             COALESCE((v_fat->>'valor_ipi')::numeric, 0),

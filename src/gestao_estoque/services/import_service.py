@@ -1085,7 +1085,10 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
                 continue
             faturamento_payload.append({
                 "mes_origem": _texto_ou_none(getattr(r, "mes_rotulo", None) or getattr(r, "mes_origem", None)),
-                "empresa_id": _int_ou_none(getattr(r, "empresa_cod", None)) or _int_ou_none(getattr(r, "empresa_id", None)) or 15,
+                # empresa_id ? FK no Supabase; o "C?digo Emp." do Sankhya (ex.: 4) n?o
+                # ? o mesmo ID cadastrado no banco. Mant?m o padr?o operacional (15)
+                # quando n?o houver um ID expl?cito de empresa no payload.
+                "empresa_id": _int_ou_none(getattr(r, "empresa_id", None)) or 15,
                 "numero_unico": _texto_ou_none(getattr(r, "nro_unico", None) or getattr(r, "numero_unico", None)),
                 "numero_nota": _texto_ou_none(getattr(r, "nro_nota", None) or getattr(r, "numero_nota", None)),
                 "data_faturamento": str(getattr(r, "data_faturamento", "")),
