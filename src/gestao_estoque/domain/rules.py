@@ -571,3 +571,42 @@ def ocupacao_posicao(uso_total: Num, capacidade_total: Num) -> float:
     if cap == 0:
         return 0.0
     return _n(uso_total) / cap
+
+
+# ---------------------------------------------------------------------------
+# Valor estimado de compra (baseado no preço médio de faturamento 2026)
+# ---------------------------------------------------------------------------
+
+def valor_unitario_estimado(
+    valor_trimestre: Num = 0.0,
+    qtd_trimestre: Num = 0.0,
+    valor_anual: Num = 0.0,
+    qtd_anual: Num = 0.0,
+    valor_unitario_cadastro: Num = None,
+) -> float:
+    """Preço médio unitário estimado por volume (R$/vol).
+
+    Prioridade:
+    1. Média ponderada do trimestre operacional 2026 (valor / quantidade);
+    2. Média ponderada do acumulado anual 2026 (valor / quantidade);
+    3. Valor unitário cadastrado no produto (quando disponível).
+    """
+    qt = _n(qtd_trimestre)
+    vt = _n(valor_trimestre)
+    if qt > 0 and vt > 0:
+        return vt / qt
+    qa = _n(qtd_anual)
+    va = _n(valor_anual)
+    if qa > 0 and va > 0:
+        return va / qa
+    vc = _n(valor_unitario_cadastro)
+    if vc > 0:
+        return vc
+    return 0.0
+
+
+def valor_estimado_compra(quantidade_volumes: Num, valor_unitario: Num) -> float:
+    """Valor estimado (R$) de uma compra em volumes."""
+    q = max(0.0, _n(quantidade_volumes))
+    vu = max(0.0, _n(valor_unitario))
+    return q * vu

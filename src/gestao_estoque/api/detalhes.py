@@ -470,14 +470,21 @@ def detalhe_indicador(
             ])
         confirmadas = estoque_service.obter_compras_confirmadas(conn)
         linhas_confirmadas = []
+        soma_pal_conf = 0.0
+        soma_peso_conf = 0.0
+        soma_vol_conf = 0.0
         for item in confirmadas:
+            cod_item = str(item.get("codigo") or "")
             qtd_pal = float(item.get("sugestao_pallet") or 0.0)
             qtd_vol = float(item.get("sugestao_volumes") or 0.0)
             peso_tot = float(item.get("peso_total") or 0.0)
             vol_tot = float(item.get("volume_total") or 0.0)
+            soma_pal_conf += qtd_pal
+            soma_peso_conf += peso_tot
+            soma_vol_conf += vol_tot
             dt_fmt = fmt_data_hora(item.get("confirmado_em")) or str(item.get("confirmado_em") or "—")
             linhas_confirmadas.append([
-                celula(str(item.get("codigo") or "")),
+                celula(cod_item),
                 celula(str(item.get("descricao") or "(sem descrição)")),
                 celula(str(item.get("classificacao") or "")),
                 celula(fmt_num(qtd_pal, 2), qtd_pal),
@@ -490,6 +497,20 @@ def detalhe_indicador(
             ])
         bloco_confirmados = {
             "total": len(linhas_confirmadas),
+            "resumo": _resumo_peso_volume(
+                soma_peso_conf,
+                soma_vol_conf,
+                rotulo_peso="Peso total confirmado",
+                rotulo_volume="Volume total confirmado",
+                extras=[
+                    {
+                        "rotulo": "Total em paletes",
+                        "valor": f"{fmt_num(soma_pal_conf, 2)} paletes",
+                        "bruto": round(soma_pal_conf, 2),
+                        "unidade": "paletes",
+                    },
+                ],
+            ),
             "colunas": [
                 "Código", "Descrição", "Classe", "Qtd (pallet)", "Qtd (vol)",
                 "Peso total (kg)", "Volume total (m³)", "Origem", "Status", "Confirmado em",

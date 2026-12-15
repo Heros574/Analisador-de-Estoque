@@ -197,8 +197,10 @@ def confirmar_compra_sugerida(
         raise ValueError("Informe o código do produto para confirmar a compra.")
 
     crit = obter_criterio_abc(conn, criterio_abc)
+    dados = _normalizar_dados(conn)
     linhas = calcular_reposicao(conn, criterio_abc=crit)
     alvo = next((l for l in linhas if l.codigo == cod and not l.fora_das_contas), None)
+    prod = dados.produtos.get(cod)
 
     if alvo is not None:
         if alvo.estoque_virtual < 0 or alvo.estoque < 0 or alvo.estado_estoque == "negativo":
@@ -207,28 +209,31 @@ def confirmar_compra_sugerida(
             origem_txt = "Déficit (escolhido manual)"
         else:
             origem_txt = "Déficit (automático)"
+        qtd_vol = float(alvo.sugestao_volumes or 0.0)
         registro = {
             "codigo": alvo.codigo,
             "descricao": alvo.descricao or "(sem descrição)",
             "classificacao": alvo.classificacao or "",
             "sugestao_pallet": float(alvo.sugestao_pallet or 0.0),
-            "sugestao_volumes": float(alvo.sugestao_volumes or 0.0),
+            "sugestao_volumes": qtd_vol,
             "peso_total": float(alvo.peso_total_sugerido or 0.0),
             "volume_total": float(alvo.volume_total_sugerido or 0.0),
             "origem": origem_txt,
+            "era_manual": bool(alvo.incluido_compra_manual),
             "status": "Concluído",
             "confirmado_em": datetime.now().isoformat(timespec="seconds"),
         }
     else:
         registro = {
             "codigo": cod,
-            "descricao": "(sem descrição)",
+            "descricao": (prod.descricao if prod and prod.descricao else "(sem descrição)"),
             "classificacao": "",
             "sugestao_pallet": 0.0,
             "sugestao_volumes": 0.0,
             "peso_total": 0.0,
             "volume_total": 0.0,
             "origem": "Compra sugerida",
+            "era_manual": False,
             "status": "Concluído",
             "confirmado_em": datetime.now().isoformat(timespec="seconds"),
         }
@@ -242,6 +247,70 @@ def confirmar_compra_sugerida(
 
     return {
         "confirmado": registro,
+        "total_confirmadas": len(salvas),
+    }
+
+
+def cancelar_compra_confirmada(
+    conn,
+    codigo: str,
+    confirmado_em: str = "",
+) -> dict:
+    """Cancela uma compra confirmada e devolve o SKU para sua lista de origem (Sugeridos)."""
+    cod = str(codigo or "").strip()
+    if not cod:
+        raise ValueError("Informe o código do produto para cancelar a compra.")
+    dt_alvo = str(confirmado_em or "").strip()
+
+    confirmadas = obter_compras_confirmadas(conn)
+    removido = None
+    restantes: list[dict] = []
+    for item in confirmadas:
+        if removido is None and str(item.get("codigo") or "").strip() == cod:
+            if not dt_alvo or str(item.get("confirmado_em") or "").strip() == dt_alvo:
+                removido = item
+                continue
+        restantes.append(item)
+    if removido is None:
+        # Fallback caso a data formatada não tenha batido exatamente com o ISO: remove a primeira ocorrência do SKU
+        restantes = []
+        for item in confirmadas:
+            if removido is None and str(item.get("codigo") or "").strip() == cod:
+                removido = item
+                continue
+            restantes.append(item)
+
+    salvas = _salvar_compras_confirmadas(conn, restantes)
+
+    # Devolve o SKU para onde veio: tira de excluídos e, se era manual, recoloca em manuais.
+    excluidos = obter_skus_compra_excluidos(conn)
+    excluidos.discard(cod)
+    _salvar_conjunto_skus(
+        conn,
+        config.CHAVE_SKUS_COMPRA_EXCLUIDOS,
+        config.ARQUIVO_SKUS_COMPRA_EXCLUIDOS,
+        "skus_compra_excluidos",
+        excluidos,
+    )
+    era_manual = bool(
+        removido and (
+            removido.get("era_manual")
+            or "manual" in str(removido.get("origem") or "").lower()
+        )
+    )
+    if era_manual:
+        manuais = obter_skus_compra_manual(conn)
+        manuais.add(cod)
+        _salvar_conjunto_skus(
+            conn,
+            config.CHAVE_SKUS_COMPRA_MANUAL,
+            config.ARQUIVO_SKUS_COMPRA_MANUAL,
+            "skus_compra_manual",
+            manuais,
+        )
+
+    return {
+        "cancelado": cod,
         "total_confirmadas": len(salvas),
     }
 

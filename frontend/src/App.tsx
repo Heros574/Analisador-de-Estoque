@@ -8,13 +8,14 @@ import {
   Menu,
   Package,
   RefreshCcw,
+  RefreshCw,
   Sliders,
   Sparkles,
   UploadCloud,
   Warehouse,
   X,
 } from "lucide-react";
-import { chamar, type StatusAtualizacao } from "./api/ponte";
+import { chamar, invalidarCacheCliente, type StatusAtualizacao } from "./api/ponte";
 import { registrarOuvinteErro, type ErroMapeado } from "./utils/erros";
 import { PaginaPainel } from "./pages/Painel";
 import { PaginaProdutos } from "./pages/Produtos";
@@ -120,6 +121,22 @@ export const App: React.FC = () => {
   const [bancoPath, setBancoPath] = useState("");
   const [versao, setVersao] = useState("1.0.0");
   const [statusUpd, setStatusUpd] = useState<StatusAtualizacao | null>(null);
+  const [atualizandoDados, setAtualizandoDados] = useState(false);
+  const [chaveRefresh, setChaveRefresh] = useState(0);
+
+  const atualizarInformacoes = async () => {
+    if (atualizandoDados) return;
+    setAtualizandoDados(true);
+    try {
+      await chamar("recarregar_dados");
+      invalidarCacheCliente();
+      setChaveRefresh((v) => v + 1);
+    } catch {
+      /* erro já exibido pelo pop-up global */
+    } finally {
+      setAtualizandoDados(false);
+    }
+  };
 
   useEffect(() => {
     return registrarOuvinteErro((err) => {
@@ -219,6 +236,18 @@ export const App: React.FC = () => {
           </div>
 
           <div className="topbar-right">
+            <button
+              type="button"
+              className="btn"
+              onClick={atualizarInformacoes}
+              disabled={atualizandoDados}
+              title="Atualizar informações do sistema"
+              data-testid="btn-atualizar-topo"
+              style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+            >
+              <RefreshCw size={15} className={atualizandoDados ? "spin" : undefined} />
+              <span>{atualizandoDados ? "Atualizando…" : "Atualizar"}</span>
+            </button>
             {temUpdate && (
               <button
                 type="button"
@@ -233,16 +262,17 @@ export const App: React.FC = () => {
         </header>
 
         <main className="page-scroll">
-          {aba === "painel" && <PaginaPainel aoStatus={setStatus} />}
-          {aba === "produtos" && <PaginaProdutos aoStatus={setStatus} />}
-          {aba === "importacao" && <PaginaImportacao aoStatus={setStatus} />}
-          {aba === "reposicao" && <PaginaReposicao aoStatus={setStatus} />}
-          {aba === "normas" && <PaginaNormas aoStatus={setStatus} />}
-          {aba === "posicoes" && <PaginaPosicoes aoStatus={setStatus} />}
-          {aba === "giro" && <PaginaGiro aoStatus={setStatus} />}
-          {aba === "relatorios" && <PaginaRelatorios aoStatus={setStatus} />}
+          {aba === "painel" && <PaginaPainel key={`painel-${chaveRefresh}`} aoStatus={setStatus} />}
+          {aba === "produtos" && <PaginaProdutos key={`produtos-${chaveRefresh}`} aoStatus={setStatus} />}
+          {aba === "importacao" && <PaginaImportacao key={`importacao-${chaveRefresh}`} aoStatus={setStatus} />}
+          {aba === "reposicao" && <PaginaReposicao key={`reposicao-${chaveRefresh}`} aoStatus={setStatus} />}
+          {aba === "normas" && <PaginaNormas key={`normas-${chaveRefresh}`} aoStatus={setStatus} />}
+          {aba === "posicoes" && <PaginaPosicoes key={`posicoes-${chaveRefresh}`} aoStatus={setStatus} />}
+          {aba === "giro" && <PaginaGiro key={`giro-${chaveRefresh}`} aoStatus={setStatus} />}
+          {aba === "relatorios" && <PaginaRelatorios key={`relatorios-${chaveRefresh}`} aoStatus={setStatus} />}
           {aba === "sobre" && (
             <PaginaSobre
+              key={`sobre-${chaveRefresh}`}
               statusAtual={statusUpd}
               aoAtualizarStatus={setStatusUpd}
               aoStatus={setStatus}

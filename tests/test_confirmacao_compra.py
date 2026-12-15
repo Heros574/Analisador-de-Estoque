@@ -29,6 +29,7 @@ def _conn_com_item_sugerido() -> sqlite3.Connection:
             status_cadastro="ATIVO",
             peso_unitario=3.0,
             cubagem_unitaria=0.015,
+            valor_unitario=42.50,
         ),
     )
     giro_repo.upsert(conn, GiroProduto(codigo="20231", dias_estoque=1.0, venda_media_mes=300.0))
@@ -83,11 +84,22 @@ def test_confirmar_compra_sugerida_move_para_confirmadas_e_persiste():
         idx_status = conf["colunas"].index("Status")
         assert conf["linhas"][0][idx_status]["t"] == "Concluído"
         assert conf["linhas"][0][idx_status]["tom"] == "ok"
+        assert "Valor estimado (R$)" not in conf["colunas"]
+        assert "Valor unit. est. (R$)" not in conf["colunas"]
 
         # Nova instância da Fachada preserva o histórico confirmado
         fachada2 = Fachada(conn)
         det_reload = fachada2.detalhe_indicador("volumes_compra", forcar=True)
         assert det_reload["confirmados"]["total"] == 1
         assert "20231" not in [l[0]["t"] for l in det_reload["linhas"]]
+
+        # Cancela a compra confirmada: sai de Compras Confirmadas e volta para Sugeridos
+        res_cancel = fachada2.cancelar_compra_confirmada("20231")
+        assert res_cancel["cancelado"] == "20231"
+        assert res_cancel["total_confirmadas"] == 0
+
+        det_final = fachada2.detalhe_indicador("volumes_compra", forcar=True)
+        assert det_final["confirmados"]["total"] == 0
+        assert "20231" in [l[0]["t"] for l in det_final["linhas"]]
     finally:
         conn.close()

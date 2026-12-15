@@ -233,6 +233,17 @@ class Fachada:
         self._invalidar_cache()
         return {"criterio_abc": novo}
 
+    def recarregar_dados(self) -> dict:
+        """Recarrega os dados do banco (Supabase ou SQLite) e limpa todos os caches."""
+        if self._cliente_supabase is not None:
+            from gestao_estoque.services.dados import carregar_supabase
+            self._dados = carregar_supabase(self._cliente_supabase)
+        self._invalidar_cache()
+        return {
+            "ok": True,
+            "atualizado_em": datetime.now().isoformat(timespec="seconds"),
+        }
+
     # ------------------------------------------------------------------
     # Painel
     # ------------------------------------------------------------------
@@ -519,6 +530,19 @@ class Fachada:
                 self._fonte(),
                 str(codigo or ""),
                 criterio_abc=crit,
+            )
+        except ValueError as e:
+            raise ErroFachada(str(e)) from e
+        self._invalidar_cache()
+        return res
+
+    def cancelar_compra_confirmada(self, codigo: str, confirmado_em: str = "") -> dict:
+        """Cancela uma compra confirmada e devolve o SKU para sua lista de origem."""
+        try:
+            res = estoque_service.cancelar_compra_confirmada(
+                self._fonte(),
+                str(codigo or ""),
+                confirmado_em=str(confirmado_em or ""),
             )
         except ValueError as e:
             raise ErroFachada(str(e)) from e

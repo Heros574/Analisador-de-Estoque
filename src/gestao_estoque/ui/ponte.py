@@ -30,6 +30,7 @@ class PonteWeb(QObject):
     # Métodos da Fachada expostos diretamente ao JavaScript.
     _METODOS_FACHADA = {
         "info_sistema",
+        "recarregar_dados",
         "definir_criterio_abc",
         "painel",
         "ocupacao_galpao",
@@ -39,6 +40,7 @@ class PonteWeb(QObject):
         "confirmar_selecao_origem_compra",
         "remover_compra_sugerida",
         "confirmar_compra_sugerida",
+        "cancelar_compra_confirmada",
         "categoria_abc",
         "listar_produtos",
         "campos_produto",
@@ -84,11 +86,13 @@ class PonteWeb(QObject):
 
     # Métodos que alteram estado compartilhado da fachada (serializados via lock).
     _METODOS_MUTACAO = {
+        "recarregar_dados",
         "definir_criterio_abc",
         "salvar_compra_manual",
         "confirmar_selecao_origem_compra",
         "remover_compra_sugerida",
         "confirmar_compra_sugerida",
+        "cancelar_compra_confirmada",
         "salvar_produto",
         "excluir_produto",
         "analisar_importacao",

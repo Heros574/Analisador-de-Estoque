@@ -780,6 +780,29 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
     }
   };
 
+  const cancelarCompraConfirmada = async (codigo: string) => {
+    setSalvandoCompra(true);
+    try {
+      await chamar("cancelar_compra_confirmada", { codigo });
+      invalidarCacheCliente();
+      await carregar(true);
+      const detCompra = await chamar<DetalheIndicador>("detalhe_indicador", {
+        chave: "volumes_compra",
+        forcar: true,
+      });
+      setDetalhe(detCompra);
+      setSelecionadosOrigem(new Set(detCompra.selecionados || []));
+      if ((detCompra.confirmados?.total || 0) === 0) {
+        setAbaCompra("sugeridos");
+      }
+      aoStatus(`Compra do SKU ${codigo} cancelada e devolvida para Sugeridos.`);
+    } catch (e) {
+      aoStatus((e as Error).message);
+    } finally {
+      setSalvandoCompra(false);
+    }
+  };
+
   if (!dados) {
     return <div className="cartao">Carregando indicadores do estoque…</div>;
   }
@@ -1449,15 +1472,30 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
               abaCompra === "confirmados" &&
               detalhe.confirmados &&
               detalhe.confirmados.total > 0 ? (
-                <DataTable
-                  colunas={detalhe.confirmados.colunas}
-                  linhas={detalhe.confirmados.linhas}
-                  mostrarBuscaInterna
-                  placeholderBusca="Pesquisar nas compras confirmadas…"
-                  semScroll
-                  tamanhoPagina={Math.max(detalhe.confirmados.linhas.length, 5000)}
-                  vazioTexto="Nenhuma compra confirmada ainda."
-                />
+                <>
+                  {detalhe.confirmados.resumo && detalhe.confirmados.resumo.length > 0 && (
+                    <div className="resumo-chips" data-testid="confirmados-resumo-chips">
+                      {detalhe.confirmados.resumo.map((item, idx) => (
+                        <div className="resumo-chip" key={idx}>
+                          <div className="resumo-chip-rotulo">{item.rotulo}</div>
+                          <div className="resumo-chip-valor">{item.valor}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <DataTable
+                    colunas={detalhe.confirmados.colunas}
+                    linhas={detalhe.confirmados.linhas}
+                    mostrarBuscaInterna
+                    placeholderBusca="Pesquisar nas compras confirmadas…"
+                    semScroll
+                    tamanhoPagina={Math.max(detalhe.confirmados.linhas.length, 5000)}
+                    vazioTexto="Nenhuma compra confirmada ainda."
+                    rotuloAcaoLinha="Cancelar compra"
+                    aoAcaoLinha={(cod) => cancelarCompraConfirmada(cod)}
+                    desabilitarAcoesLinha={salvandoCompra}
+                  />
+                </>
               ) : (
                 <DataTable
                   colunas={detalhe.colunas}

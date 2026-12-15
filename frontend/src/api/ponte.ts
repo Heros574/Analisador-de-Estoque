@@ -109,6 +109,7 @@ export interface ResumoDetalheItem {
 
 export interface ComprasConfirmadasDetalhe {
   total: number;
+  resumo?: ResumoDetalheItem[];
   colunas: string[];
   linhas: Celula[][];
 }
@@ -235,11 +236,13 @@ const METODOS_CACHEAVEIS = new Set([
 ]);
 
 const METODOS_MUTACAO = new Set([
+  "recarregar_dados",
   "definir_criterio_abc",
   "salvar_compra_manual",
   "confirmar_selecao_origem_compra",
   "remover_compra_sugerida",
   "confirmar_compra_sugerida",
+  "cancelar_compra_confirmada",
   "salvar_produto",
   "excluir_produto",
   "aplicar_importacao",
