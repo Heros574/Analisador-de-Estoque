@@ -9,12 +9,13 @@ import {
   PackagePlus,
   Play,
   Receipt,
-  Sparkles,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { chamar, type Celula } from "../api/ponte";
 import { DataTable } from "../components/DataTable";
+import { notificarErroSistema } from "../utils/erros";
 
 interface Previa {
   arquivo: string;
@@ -47,7 +48,7 @@ const ESTRATEGIAS = [
   { valor: "manter", rotulo: "Manter cadastros existentes (importar só novos)" },
 ];
 
-type TipoImportacaoId = "auto" | "cadastro" | "faturamento" | "estoque";
+type TipoImportacaoId = "cadastro" | "faturamento" | "estoque";
 
 interface OpcaoTipoImportacao {
   valor: TipoImportacaoId;
@@ -58,13 +59,6 @@ interface OpcaoTipoImportacao {
 }
 
 const TIPOS_IMPORTACAO: OpcaoTipoImportacao[] = [
-  {
-    valor: "auto",
-    rotulo: "Automático",
-    descricao: "Detecta o tipo de planilha pelas abas e colunas",
-    tabelas: ["Automático"],
-    icone: <Sparkles size={16} />,
-  },
   {
     valor: "cadastro",
     rotulo: "Cadastro de novos produtos",
@@ -88,14 +82,26 @@ const TIPOS_IMPORTACAO: OpcaoTipoImportacao[] = [
   },
 ];
 
+interface ResumoSucessoImportacao {
+  arquivo: string;
+  origem: string;
+  novos: number;
+  atualizados: number;
+  mantidos: number;
+  faturamento: number;
+  posicoes: number;
+  normas: number;
+}
+
 interface Props {
   aoStatus: (msg: string) => void;
 }
 
 export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
   const [caminho, setCaminho] = useState("");
-  const [tipoImportacao, setTipoImportacao] = useState<TipoImportacaoId>("auto");
+  const [tipoImportacao, setTipoImportacao] = useState<TipoImportacaoId>("estoque");
   const [previa, setPrevia] = useState<Previa | null>(null);
+  const [modalSucesso, setModalSucesso] = useState<ResumoSucessoImportacao | null>(null);
   const [estrategia, setEstrategia] = useState("preservar_manual");
   const [analisando, setAnalisando] = useState(false);
   const [importando, setImportando] = useState(false);
@@ -118,7 +124,7 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
 
   const analisar = async (arq = caminho, tipo = tipoImportacao) => {
     if (!arq) {
-      aoStatus("Escolha um arquivo primeiro.");
+      notificarErroSistema("Escolha um arquivo primeiro.", "importacao");
       return;
     }
     setAnalisando(true);
@@ -127,17 +133,21 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
         caminho: arq,
         tipo_importacao: tipo,
       });
-      setPrevia(p);
       if (p.problemas.length > 0) {
-        aoStatus(`Validação falhou: ${p.problemas[0]}`);
-      } else if (p.origem === "Faturamento2026") {
-        aoStatus(
-          `Arquivo analisado: ${p.total_faturamento || 0} registro(s) de faturamento (${p.total_produtos} SKUs).`
-        );
+        setPrevia(null);
+        notificarErroSistema(p.problemas.join(" | "), "importacao");
       } else {
-        aoStatus(`Arquivo analisado: ${p.total_produtos} produto(s) na planilha.`);
+        setPrevia(p);
+        if (p.origem === "Faturamento2026") {
+          aoStatus(
+            `Arquivo analisado: ${p.total_faturamento || 0} registro(s) de faturamento (${p.total_produtos} SKUs).`
+          );
+        } else {
+          aoStatus(`Arquivo analisado: ${p.total_produtos} produto(s) na planilha.`);
+        }
       }
     } catch (e) {
+      setPrevia(null);
       aoStatus((e as Error).message);
     } finally {
       setAnalisando(false);
@@ -179,6 +189,8 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
       return;
     }
     setImportando(true);
+    const arquivoImportado = previa.arquivo;
+    const origemImportada = previa.origem;
     try {
       const resumo = await chamar<Record<string, number>>("aplicar_importacao", {
         estrategia,
@@ -187,7 +199,18 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
       aoStatus(
         `Importação concluída: +${resumo.novos} novos, ${resumo.atualizados} atualizados, ${resumo.mantidos} mantidos${detFat}.`
       );
-      await analisar(caminho, tipoImportacao);
+      setCaminho("");
+      setPrevia(null);
+      setModalSucesso({
+        arquivo: arquivoImportado,
+        origem: origemImportada,
+        novos: Number(resumo.novos || 0),
+        atualizados: Number(resumo.atualizados || 0),
+        mantidos: Number(resumo.mantidos || 0),
+        faturamento: Number(resumo.faturamento || resumo.faturamento_inseridos || 0),
+        posicoes: Number(resumo.posicoes || 0),
+        normas: Number(resumo.normas || 0),
+      });
       await carregarHistorico();
     } catch (e) {
       aoStatus((e as Error).message);
@@ -370,15 +393,6 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
           <div style={{ color: "var(--cinza-suave)", fontSize: 13 }}>
             Escolha um arquivo para analisar.
           </div>
-        ) : previa.problemas.length > 0 ? (
-          <div className="alerta-box perigo">
-            <strong>Não foi possível validar a planilha:</strong>
-            <ul style={{ margin: "6px 0 0", paddingLeft: 20 }}>
-              {previa.problemas.map((p, i) => (
-                <li key={i}>{p}</li>
-              ))}
-            </ul>
-          </div>
         ) : (
           <>
             <div className="resumo-chips">
@@ -528,6 +542,83 @@ export const PaginaImportacao: React.FC<Props> = ({ aoStatus }) => {
           </button>
         </div>
       </div>
+      {/* Pop-up de confirmação de importação concluída */}
+      {modalSucesso && (
+        <div className="modal-backdrop" onClick={() => setModalSucesso(null)}>
+          <div
+            className="modal-card modal-alerta"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            data-testid="popup-importacao-sucesso"
+          >
+            <div className="modal-header" style={{ background: "var(--verde-claro)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <CheckCircle2 size={20} color="var(--verde)" />
+                <div>
+                  <h3 className="cartao-titulo" style={{ color: "var(--verde)" }}>
+                    Importação concluída com sucesso
+                  </h3>
+                  <div className="cartao-subtitulo">
+                    {modalSucesso.arquivo} ({modalSucesso.origem})
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setModalSucesso(null)}
+                aria-label="Fechar"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ padding: "18px 22px" }}>
+              <div className="resumo-chips">
+                <div className="resumo-chip">
+                  <div className="resumo-chip-rotulo">Novos</div>
+                  <div className="resumo-chip-valor">+{modalSucesso.novos}</div>
+                </div>
+                <div className="resumo-chip">
+                  <div className="resumo-chip-rotulo">Atualizados</div>
+                  <div className="resumo-chip-valor">{modalSucesso.atualizados}</div>
+                </div>
+                <div className="resumo-chip">
+                  <div className="resumo-chip-rotulo">Mantidos</div>
+                  <div className="resumo-chip-valor">{modalSucesso.mantidos}</div>
+                </div>
+                {modalSucesso.faturamento > 0 && (
+                  <div className="resumo-chip">
+                    <div className="resumo-chip-rotulo">Faturamento</div>
+                    <div className="resumo-chip-valor">{modalSucesso.faturamento} reg.</div>
+                  </div>
+                )}
+                {modalSucesso.posicoes > 0 && (
+                  <div className="resumo-chip">
+                    <div className="resumo-chip-rotulo">Posições</div>
+                    <div className="resumo-chip-valor">{modalSucesso.posicoes}</div>
+                  </div>
+                )}
+                {modalSucesso.normas > 0 && (
+                  <div className="resumo-chip">
+                    <div className="resumo-chip-rotulo">Normas</div>
+                    <div className="resumo-chip-valor">{modalSucesso.normas}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-primario"
+                onClick={() => setModalSucesso(null)}
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

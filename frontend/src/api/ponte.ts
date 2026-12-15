@@ -1,3 +1,5 @@
+import { notificarErroSistema } from "../utils/erros";
+
 /**
  * Cliente tipado para a PonteWeb (QWebChannel) com fallback em memória
  * quando aberto direto num navegador comum durante o desenvolvimento.
@@ -105,6 +107,12 @@ export interface ResumoDetalheItem {
   unidade?: string;
 }
 
+export interface ComprasConfirmadasDetalhe {
+  total: number;
+  colunas: string[];
+  linhas: Celula[][];
+}
+
 export interface DetalheIndicador {
   chave: string;
   titulo: string;
@@ -115,6 +123,7 @@ export interface DetalheIndicador {
   linhas: Celula[][];
   resumo?: ResumoDetalheItem[];
   selecionados?: string[];
+  confirmados?: ComprasConfirmadasDetalhe;
   cellTitulos?: string[];
 }
 
@@ -172,16 +181,32 @@ declare global {
 
 interface PonteRemota {
   chamar(metodo: string, argsJson: string, cb?: (res: string) => void): string | Promise<string>;
+  chamarAsync?: (reqId: string, metodo: string, argsJson: string) => void;
+  respostaPronta?: {
+    connect: (cb: (reqId: string, res: string) => void) => void;
+  };
 }
 
 let promessaPonte: Promise<PonteRemota | null> | null = null;
+const pendentesAsync = new Map<string, (res: string) => void>();
+let seqReq = 0;
 
 function obterPonte(): Promise<PonteRemota | null> {
   if (promessaPonte) return promessaPonte;
   promessaPonte = new Promise((resolve) => {
     if (window.qt?.webChannelTransport && window.QWebChannel) {
       new window.QWebChannel(window.qt.webChannelTransport, (channel) => {
-        resolve(channel.objects.ponte);
+        const p = channel.objects.ponte;
+        if (p?.respostaPronta?.connect) {
+          p.respostaPronta.connect((reqId: string, res: string) => {
+            const resolver = pendentesAsync.get(reqId);
+            if (resolver) {
+              pendentesAsync.delete(reqId);
+              resolver(res);
+            }
+          });
+        }
+        resolve(p);
       });
     } else {
       resolve(null);
@@ -203,6 +228,10 @@ const METODOS_CACHEAVEIS = new Set([
   "normas",
   "posicoes",
   "giro",
+  "obter_ranking_vendas_categorias",
+  "ranking_vendas_categorias",
+  "rop_analise",
+  "consumo_analise",
 ]);
 
 const METODOS_MUTACAO = new Set([
@@ -210,6 +239,7 @@ const METODOS_MUTACAO = new Set([
   "salvar_compra_manual",
   "confirmar_selecao_origem_compra",
   "remover_compra_sugerida",
+  "confirmar_compra_sugerida",
   "salvar_produto",
   "excluir_produto",
   "aplicar_importacao",
@@ -218,45 +248,76 @@ const METODOS_MUTACAO = new Set([
 ]);
 
 const cacheLeitura = new Map<string, unknown>();
+const emVoo = new Map<string, Promise<unknown>>();
 
 export function invalidarCacheCliente(): void {
   cacheLeitura.clear();
 }
 
+export interface OpcoesChamada {
+  silencioso?: boolean;
+}
+
 export async function chamar<T = unknown>(
   metodo: string,
-  args: Record<string, unknown> = {}
+  args: Record<string, unknown> = {},
+  opcoes: OpcoesChamada = {}
 ): Promise<T> {
   const payload = JSON.stringify(args);
   const chaveCache = `${metodo}:${payload}`;
-  if (METODOS_CACHEAVEIS.has(metodo) && !args.forcar && cacheLeitura.has(chaveCache)) {
+  const podeCachear = METODOS_CACHEAVEIS.has(metodo) && !args.forcar;
+  if (podeCachear && cacheLeitura.has(chaveCache)) {
     return cacheLeitura.get(chaveCache) as T;
   }
+  if (podeCachear && emVoo.has(chaveCache)) {
+    return emVoo.get(chaveCache) as Promise<T>;
+  }
 
-  const ponte = await obterPonte();
-  if (!ponte) {
-    throw new Error(`Ponte QWebChannel indisponível (método: ${metodo}).`);
-  }
-  const bruto = await new Promise<string>((resolve) => {
-    const r = ponte.chamar(metodo, payload, (res: string) => resolve(res));
-    if (typeof r === "string") resolve(r);
-    else if (r && typeof (r as Promise<string>).then === "function") {
-      (r as Promise<string>).then(resolve);
+  const executar = async (): Promise<T> => {
+    const ponte = await obterPonte();
+    if (!ponte) {
+      const err = new Error(`Ponte QWebChannel indisponível (método: ${metodo}).`);
+      if (!opcoes.silencioso) notificarErroSistema(err, metodo);
+      throw err;
     }
-  });
-  const parsed = JSON.parse(bruto) as { ok: boolean; dados?: T; erro?: string };
-  if (!parsed.ok) {
-    throw new Error(parsed.erro || "Erro ao comunicar com o aplicativo.");
-  }
-  if (METODOS_MUTACAO.has(metodo)) {
-    cacheLeitura.clear();
-  } else if (METODOS_CACHEAVEIS.has(metodo)) {
-    if (args.forcar) {
-      const { forcar: _forcar, ...argsBase } = args;
-      cacheLeitura.set(`${metodo}:${JSON.stringify(argsBase)}`, parsed.dados);
-    } else {
-      cacheLeitura.set(chaveCache, parsed.dados);
+    const bruto = await new Promise<string>((resolve) => {
+      if (ponte.chamarAsync && ponte.respostaPronta) {
+        const reqId = `req_${++seqReq}`;
+        pendentesAsync.set(reqId, resolve);
+        ponte.chamarAsync(reqId, metodo, payload);
+        return;
+      }
+      const r = ponte.chamar(metodo, payload, (res: string) => resolve(res));
+      if (typeof r === "string") resolve(r);
+      else if (r && typeof (r as Promise<string>).then === "function") {
+        (r as Promise<string>).then(resolve);
+      }
+    });
+    const parsed = JSON.parse(bruto) as { ok: boolean; dados?: T; erro?: string };
+    if (!parsed.ok) {
+      const err = new Error(parsed.erro || "Erro ao comunicar com o aplicativo.");
+      if (!opcoes.silencioso) notificarErroSistema(err, metodo);
+      throw err;
     }
+    if (METODOS_MUTACAO.has(metodo)) {
+      cacheLeitura.clear();
+    } else if (METODOS_CACHEAVEIS.has(metodo)) {
+      if (args.forcar) {
+        const { forcar: _forcar, ...argsBase } = args;
+        cacheLeitura.set(`${metodo}:${JSON.stringify(argsBase)}`, parsed.dados);
+      } else {
+        cacheLeitura.set(chaveCache, parsed.dados);
+      }
+    }
+    return parsed.dados as T;
+  };
+
+  const promessa = executar();
+  if (podeCachear) {
+    emVoo.set(chaveCache, promessa);
+    promessa.finally(() => {
+      emVoo.delete(chaveCache);
+    });
   }
-  return parsed.dados as T;
+  return promessa;
 }

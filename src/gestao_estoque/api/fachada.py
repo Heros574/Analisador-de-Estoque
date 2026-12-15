@@ -166,6 +166,9 @@ class Fachada:
         self._cache_normas: dict | None = None
         self._cache_posicoes: dict[bool, dict] = {}
         self._cache_giro: dict | None = None
+        self._cache_rop: dict[str, dict] = {}
+        self._cache_consumo: dict[str, dict] = {}
+        self._cache_ranking: dict | None = None
 
     def _fonte(self):
         return self._dados if self._dados is not None else self.conn
@@ -188,6 +191,9 @@ class Fachada:
         self._cache_normas = None
         self._cache_posicoes.clear()
         self._cache_giro = None
+        self._cache_rop.clear()
+        self._cache_consumo.clear()
+        self._cache_ranking = None
 
     # ------------------------------------------------------------------
     # Sistema e Seletor ABC (Volume / Valor)
@@ -502,6 +508,20 @@ class Fachada:
     def remover_compra_sugerida(self, codigo: str) -> dict:
         """Remove um item de Compra recomendada (voltando seu estado para não selecionado na tabela de origem)."""
         res = estoque_service.remover_sku_compra_sugerida(self._fonte(), str(codigo or ""))
+        self._invalidar_cache()
+        return res
+
+    def confirmar_compra_sugerida(self, codigo: str) -> dict:
+        """Confirma uma compra sugerida, registra como Concluído em Compras Confirmadas e remove de Sugeridos."""
+        crit = estoque_service.obter_criterio_abc(self._fonte())
+        try:
+            res = estoque_service.confirmar_compra_sugerida(
+                self._fonte(),
+                str(codigo or ""),
+                criterio_abc=crit,
+            )
+        except ValueError as e:
+            raise ErroFachada(str(e)) from e
         self._invalidar_cache()
         return res
 
@@ -1350,6 +1370,8 @@ class Fachada:
             }
 
         crit = estoque_service.obter_criterio_abc(fonte)
+        if crit in self._cache_rop:
+            return self._cache_rop[crit]
         linhas = estoque_service.calcular_reposicao(fonte, criterio_abc=crit)
 
         itens = []
@@ -1399,7 +1421,7 @@ class Fachada:
             })
 
         rop_medio = (sum(rops) / len(rops)) if rops else 0.0
-        return {
+        res = {
             "ativo": True,
             "produtos_abaixo": produtos_abaixo,
             "produtos_acima": produtos_acima,
@@ -1408,9 +1430,13 @@ class Fachada:
             "rop_estimado": rop_medio,
             "criterio": crit,
         }
+        self._cache_rop[crit] = res
+        return res
 
     def obter_ranking_vendas_categorias(self) -> dict:
         """Ranking (Top 10) de vendas por linha e por grupo."""
+        if self._cache_ranking is not None:
+            return self._cache_ranking
         fonte = self._fonte()
         usa_2026 = isinstance(fonte, DadosOperacionais) and getattr(
             fonte, "usa_demanda_2026", False
@@ -1450,6 +1476,7 @@ class Fachada:
 
         resultado = _rv.obter_ranking_vendas_categorias(rows=rows)
         resultado["erro"] = None
+        self._cache_ranking = resultado
         return resultado
 
     def ranking_vendas_categorias(self) -> dict:
@@ -1497,6 +1524,10 @@ class Fachada:
                 "itens": [],
             }
 
+        crit_cache = estoque_service.obter_criterio_abc(fonte, criterio_abc)
+        if crit_cache in self._cache_consumo:
+            return self._cache_consumo[crit_cache]
+
         itens = []
         media_diaria_geral = 0.0
         qtd_total_vendida = 0.0
@@ -1507,13 +1538,13 @@ class Fachada:
         demandas: dict = fonte.demandas if isinstance(fonte, DadosOperacionais) else {}
         produtos: dict = fonte.produtos if isinstance(fonte, DadosOperacionais) else {}
 
-        from gestao_estoque.repositories.supabase_faturamento import RepositorioFaturamento
-        fat_repo = RepositorioFaturamento(self._cliente_supabase) if self._cliente_supabase else None
-        vendas_trim = fat_repo.trimestre_2026() if fat_repo else []
-
+        # Usa diretamente os totais trimestrais já calculados em ``fonte.demandas``,
+        # evitando baixar novamente milhares de linhas do Supabase a cada clique.
         qtd_por_sku: dict[str, float] = {}
-        for v in vendas_trim:
-            qtd_por_sku[v.sku] = qtd_por_sku.get(v.sku, 0.0) + float(v.quantidade or 0)
+        for sku_d, d_obj in demandas.items():
+            q_trim = float(getattr(d_obj, "qtd_trimestre", 0.0) or 0.0)
+            if q_trim > 0:
+                qtd_por_sku[sku_d] = q_trim
 
         for sku, produto in produtos.items():
             status_cad = str(getattr(produto, "status_cadastro", "") or "").strip().upper()
@@ -1575,7 +1606,7 @@ class Fachada:
         qtd_total_vendida = round(sum(qtd_por_sku.values()), 2)
         media_diaria_total = round(qtd_total_vendida / config.DIAS_TRIMESTRE_2026, 4) if qtd_total_vendida > 0 else 0.0
 
-        return {
+        res = {
             "ativo": True,
             "media_diaria_geral": media_diaria_geral,
             "media_diaria_total": media_diaria_total,
@@ -1584,6 +1615,8 @@ class Fachada:
             "produtos_necessitam_reposicao": produtos_necessitam_reposicao,
             "itens": itens,
         }
+        self._cache_consumo[crit_cache] = res
+        return res
 
     def configurar_atualizacao(self, origem: str | None = None,
                                verificar_ao_iniciar: bool | None = None) -> dict:

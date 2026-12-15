@@ -11,10 +11,12 @@ import json
 import os
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QObject, QTimer, Signal, Slot
 from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 
 from gestao_estoque import config
@@ -36,6 +38,7 @@ class PonteWeb(QObject):
         "salvar_compra_manual",
         "confirmar_selecao_origem_compra",
         "remover_compra_sugerida",
+        "confirmar_compra_sugerida",
         "categoria_abc",
         "listar_produtos",
         "campos_produto",
@@ -69,12 +72,41 @@ class PonteWeb(QObject):
         "ranking_vendas_categorias",
     }
 
+    # Métodos que abrem diálogos nativos ou encerram o app (devem rodar na main thread do Qt).
+    _METODOS_MAIN_THREAD = {
+        "escolher_arquivo_importacao",
+        "exportar_com_dialogo",
+        "exportar_tabela_com_dialogo",
+        "abrir_pasta_backups",
+        "abrir_pasta_dados",
+        "instalar_atualizacao",
+    }
+
+    # Métodos que alteram estado compartilhado da fachada (serializados via lock).
+    _METODOS_MUTACAO = {
+        "definir_criterio_abc",
+        "salvar_compra_manual",
+        "confirmar_selecao_origem_compra",
+        "remover_compra_sugerida",
+        "confirmar_compra_sugerida",
+        "salvar_produto",
+        "excluir_produto",
+        "analisar_importacao",
+        "aplicar_importacao",
+        "apagar_importacoes",
+        "salvar_norma",
+    }
+
+    respostaPronta = Signal(str, str)
+
     def __init__(self, fachada: Fachada, janela: Optional[QWidget] = None,
                  ao_encerrar: Optional[Callable[[], None]] = None):
         super().__init__(janela)
         self.fachada = fachada
         self.janela = janela
         self._ao_encerrar = ao_encerrar
+        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="ponte-web")
+        self._lock = threading.RLock()
 
     def despachar(self, metodo: str, kwargs: Optional[dict] = None) -> dict:
         """Executa ``metodo`` e devolve ``{"ok": bool, ...}`` (testável sem JS)."""
@@ -121,6 +153,42 @@ class PonteWeb(QObject):
             return json.dumps({"ok": False, "erro": "Argumentos JSON inválidos."})
         resposta = self.despachar(metodo, kwargs)
         return json.dumps(resposta, ensure_ascii=False)
+
+    @Slot(str, str, str)
+    def chamarAsync(self, req_id: str, metodo: str, args_json: str = "{}") -> None:
+        """Executa ``metodo`` sem travar a interface (thread worker quando seguro)."""
+        try:
+            kwargs = json.loads(args_json) if args_json else {}
+            if not isinstance(kwargs, dict):
+                kwargs = {}
+        except ValueError:
+            self.respostaPronta.emit(
+                req_id, json.dumps({"ok": False, "erro": "Argumentos JSON inválidos."})
+            )
+            return
+
+        # Diálogos nativos do Qt e conexões SQLite sem DadosOperacionais ficam na main thread
+        # (via QTimer.singleShot(0) para devolver o controle ao event loop imediatamente).
+        usar_main_thread = (
+            metodo in self._METODOS_MAIN_THREAD
+            or (self.fachada._dados is None and self.fachada.conn is not None)
+        )
+        if usar_main_thread:
+            def _exec_main() -> None:
+                resp = self.despachar(metodo, kwargs)
+                self.respostaPronta.emit(req_id, json.dumps(resp, ensure_ascii=False))
+            QTimer.singleShot(0, _exec_main)
+            return
+
+        def _exec_worker() -> None:
+            if metodo in self._METODOS_MUTACAO:
+                with self._lock:
+                    resp = self.despachar(metodo, kwargs)
+            else:
+                resp = self.despachar(metodo, kwargs)
+            self.respostaPronta.emit(req_id, json.dumps(resp, ensure_ascii=False))
+
+        self._pool.submit(_exec_worker)
 
     # ------------------------------------------------------------------
     # Integrações nativas (diálogos do sistema operacional e atualização)

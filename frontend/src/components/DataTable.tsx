@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -29,16 +29,20 @@ interface Props {
   aoAlternarSelecao?: (chave: string) => void;
   aoMarcarVisiveis?: (chaves: string[], marcar: boolean) => void;
   rotuloColunaSelecao?: string;
+  rotuloConfirmarLinha?: string;
+  aoConfirmarLinha?: (chave: string, linha: Celula[]) => void;
   rotuloAcaoLinha?: string;
   aoAcaoLinha?: (chave: string, linha: Celula[]) => void;
+  desabilitarAcoesLinha?: boolean;
   aoSelecionarLinha?: (primeiraColuna: string, linha: Celula[]) => void;
   alturaMax?: number;
+  semScroll?: boolean;
   vazioTexto?: string;
   tamanhoPagina?: number;
   cellTitulos?: string[]; // título para o tooltip da primeira coluna (linha a linha)
 }
 
-export const DataTable: React.FC<Props> = ({
+const DataTableBase: React.FC<Props> = ({
   colunas,
   linhas,
   filtroExterno,
@@ -51,10 +55,14 @@ export const DataTable: React.FC<Props> = ({
   aoAlternarSelecao,
   aoMarcarVisiveis,
   rotuloColunaSelecao = "Sugerir compra",
+  rotuloConfirmarLinha,
+  aoConfirmarLinha,
   rotuloAcaoLinha,
   aoAcaoLinha,
+  desabilitarAcoesLinha = false,
   aoSelecionarLinha,
   alturaMax = 540,
+  semScroll = false,
   vazioTexto = "Nenhum registro encontrado.",
   tamanhoPagina = 50,
   cellTitulos,
@@ -64,7 +72,8 @@ export const DataTable: React.FC<Props> = ({
   const [asc, setAsc] = useState(true);
   const [pagina, setPagina] = useState(0);
 
-  const termo = normalizar(filtroExterno !== undefined ? filtroExterno : buscaLocal);
+  const termoBruto = normalizar(filtroExterno !== undefined ? filtroExterno : buscaLocal);
+  const termo = useDeferredValue(termoBruto);
 
   useEffect(() => {
     setPagina(0);
@@ -235,7 +244,10 @@ export const DataTable: React.FC<Props> = ({
           {vazioTexto}
         </div>
       ) : (
-        <div className="tabela-wrap" style={{ maxHeight: alturaMax }}>
+        <div
+          className={`tabela-wrap${semScroll ? " sem-scroll" : ""}`}
+          style={semScroll ? { maxHeight: "none", overflow: "visible" } : { maxHeight: alturaMax }}
+        >
           <table className="tabela">
             <thead>
               <tr>
@@ -258,6 +270,11 @@ export const DataTable: React.FC<Props> = ({
                     </span>
                   </th>
                 ))}
+                {aoConfirmarLinha && (
+                  <th style={{ width: 155, textAlign: "center" }}>
+                    {rotuloConfirmarLinha || "Confirmar Compra"}
+                  </th>
+                )}
                 {aoAcaoLinha && (
                   <th style={{ width: 130, textAlign: "center" }}>Ações</th>
                 )}
@@ -314,6 +331,30 @@ export const DataTable: React.FC<Props> = ({
                         </td>
                       );
                     })}
+                    {aoConfirmarLinha && (
+                      <td
+                        style={{ textAlign: "center", whiteSpace: "nowrap" }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={desabilitarAcoesLinha}
+                          style={{
+                            padding: "4px 10px",
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            background: "var(--verde-claro)",
+                            borderColor: "var(--verde)",
+                            color: "var(--verde)",
+                          }}
+                          onClick={() => aoConfirmarLinha(chave, linha)}
+                          data-testid={`btn-confirmar-compra-${chave}`}
+                        >
+                          {rotuloConfirmarLinha || "Confirmar Compra"}
+                        </button>
+                      </td>
+                    )}
                     {aoAcaoLinha && (
                       <td
                         style={{ textAlign: "center" }}
@@ -322,6 +363,7 @@ export const DataTable: React.FC<Props> = ({
                         <button
                           type="button"
                           className="btn btn-perigo"
+                          disabled={desabilitarAcoesLinha}
                           style={{ padding: "3px 9px", fontSize: 11.5 }}
                           onClick={() => aoAcaoLinha(chave, linha)}
                           data-testid={`btn-remover-sugerido-${chave}`}
@@ -340,3 +382,5 @@ export const DataTable: React.FC<Props> = ({
     </div>
   );
 };
+
+export const DataTable = React.memo(DataTableBase);

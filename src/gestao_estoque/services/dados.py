@@ -42,6 +42,7 @@ class DadosOperacionais:
     carimbo: str = ""
     skus_compra_manual: set[str] = field(default_factory=set)
     skus_compra_excluidos: set[str] = field(default_factory=set)
+    compras_confirmadas: list[dict] = field(default_factory=list)
 
 
 def config_repo_obter(conn) -> str:
@@ -78,6 +79,33 @@ def _carregar_skus_arquivo(arq) -> set[str]:
     return set()
 
 
+def _carregar_lista_json_sqlite(conn: sqlite3.Connection, chave: str) -> list[dict]:
+    import json
+    bruto = config_repo.obter(conn, chave, "")
+    if not bruto:
+        return []
+    try:
+        dados = json.loads(bruto)
+        if isinstance(dados, list):
+            return [dict(item) for item in dados if isinstance(item, dict)]
+    except Exception:
+        pass
+    return []
+
+
+def _carregar_lista_json_arquivo(arq) -> list[dict]:
+    import json
+    if not arq.is_file():
+        return []
+    try:
+        dados = json.loads(arq.read_text(encoding="utf-8"))
+        if isinstance(dados, list):
+            return [dict(item) for item in dados if isinstance(item, dict)]
+    except Exception:
+        pass
+    return []
+
+
 def carregar_sqlite(conn: sqlite3.Connection) -> DadosOperacionais:
     usa = faturamento_repo.tem_demanda_2026(conn)
     demandas = faturamento_repo.mapa(conn) if usa else {}
@@ -93,6 +121,7 @@ def carregar_sqlite(conn: sqlite3.Connection) -> DadosOperacionais:
         carimbo=datetime.now().isoformat(timespec="seconds"),
         skus_compra_manual=_carregar_skus_sqlite(conn, config.CHAVE_SKUS_COMPRA_MANUAL),
         skus_compra_excluidos=_carregar_skus_sqlite(conn, config.CHAVE_SKUS_COMPRA_EXCLUIDOS),
+        compras_confirmadas=_carregar_lista_json_sqlite(conn, config.CHAVE_COMPRAS_CONFIRMADAS),
     )
 
 
@@ -102,15 +131,30 @@ def carregar_supabase(
     empresa_estoque: int = 15,
     empresa_faturamento: int = 15,
 ) -> DadosOperacionais:
-    estoque_repo = RepositorioEstoque(cliente)
-    estoque_mapa = estoque_repo.mapa()
-    produtos = RepositorioProdutos(cliente).carregar(estoque=estoque_mapa)
-    posicoes = RepositorioPosicoes(cliente).mapa()
-    normas = RepositorioNormas(cliente).mapa()
+    from concurrent.futures import ThreadPoolExecutor
 
+    estoque_repo = RepositorioEstoque(cliente)
     fat_repo = RepositorioFaturamento(cliente, empresa_id=empresa_faturamento)
-    vendas_ano = fat_repo.ano_2026()
-    vendas_trim = fat_repo.trimestre_2026()
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        fut_estoque = pool.submit(estoque_repo.mapa)
+        fut_posicoes = pool.submit(RepositorioPosicoes(cliente).mapa)
+        fut_normas = pool.submit(RepositorioNormas(cliente).mapa)
+        fut_vendas_ano = pool.submit(fat_repo.ano_2026)
+
+        estoque_mapa = fut_estoque.result()
+        fut_produtos = pool.submit(
+            RepositorioProdutos(cliente).carregar, estoque=estoque_mapa
+        )
+        posicoes = fut_posicoes.result()
+        normas = fut_normas.result()
+        vendas_ano = fut_vendas_ano.result()
+        produtos = fut_produtos.result()
+
+    # Deriva o trimestre diretamente das vendas anuais já carregadas (evita 10+ requisições duplicadas).
+    dt_ini = config.PERIODO_ESTATISTICO_INICIO
+    dt_fim = config.PERIODO_ESTATISTICO_FIM
+    vendas_trim = [v for v in vendas_ano if dt_ini <= v.dia <= dt_fim]
 
     status = {sku: p.status_cadastro for sku, p in produtos.items()}
     demandas_lista = demanda_2026.calcular(
@@ -148,6 +192,7 @@ def carregar_supabase(
         carimbo=datetime.now().isoformat(timespec="seconds"),
         skus_compra_manual=_carregar_skus_arquivo(config.ARQUIVO_SKUS_COMPRA_MANUAL),
         skus_compra_excluidos=_carregar_skus_arquivo(config.ARQUIVO_SKUS_COMPRA_EXCLUIDOS),
+        compras_confirmadas=_carregar_lista_json_arquivo(config.ARQUIVO_COMPRAS_CONFIRMADAS),
     )
 
 

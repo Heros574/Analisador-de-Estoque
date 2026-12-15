@@ -10,7 +10,7 @@ import sqlite3
 from typing import Optional
 
 from gestao_estoque import config
-from gestao_estoque.api.formatacao import celula, fmt_moeda, fmt_num, fmt_pct
+from gestao_estoque.api.formatacao import celula, fmt_data_hora, fmt_moeda, fmt_num, fmt_pct
 from gestao_estoque.domain import rules as R
 from gestao_estoque.repositories import faturamento_repo, giro_repo, produto_repo
 from gestao_estoque.services import estoque_service
@@ -34,13 +34,27 @@ def produtos_por_codigo(conn) -> dict:
     return produto_repo.mapa(conn)
 
 
-def _detalhe(chave, titulo, valor, unidade, criterio, colunas, linhas, resumo=None, selecionados=None) -> dict:
-    return {
+def _detalhe(
+    chave,
+    titulo,
+    valor,
+    unidade,
+    criterio,
+    colunas,
+    linhas,
+    resumo=None,
+    selecionados=None,
+    confirmados=None,
+) -> dict:
+    res = {
         "chave": chave, "titulo": titulo, "valor": valor, "unidade": unidade,
         "criterio": criterio, "colunas": list(colunas), "linhas": linhas,
         "resumo": list(resumo or []),
         "selecionados": list(selecionados or []),
     }
+    if confirmados is not None:
+        res["confirmados"] = confirmados
+    return res
 
 
 def _resumo_peso_volume(
@@ -454,6 +468,34 @@ def detalhe_indicador(
                 celula(fmt_num(l.volume_total_sugerido, 3), l.volume_total_sugerido),
                 celula(origem_txt, None, tom_origem),
             ])
+        confirmadas = estoque_service.obter_compras_confirmadas(conn)
+        linhas_confirmadas = []
+        for item in confirmadas:
+            qtd_pal = float(item.get("sugestao_pallet") or 0.0)
+            qtd_vol = float(item.get("sugestao_volumes") or 0.0)
+            peso_tot = float(item.get("peso_total") or 0.0)
+            vol_tot = float(item.get("volume_total") or 0.0)
+            dt_fmt = fmt_data_hora(item.get("confirmado_em")) or str(item.get("confirmado_em") or "—")
+            linhas_confirmadas.append([
+                celula(str(item.get("codigo") or "")),
+                celula(str(item.get("descricao") or "(sem descrição)")),
+                celula(str(item.get("classificacao") or "")),
+                celula(fmt_num(qtd_pal, 2), qtd_pal),
+                celula(fmt_num(qtd_vol, 2), qtd_vol),
+                celula(fmt_num(peso_tot, 2), peso_tot),
+                celula(fmt_num(vol_tot, 3), vol_tot),
+                celula(str(item.get("origem") or "Compra sugerida")),
+                celula(str(item.get("status") or "Concluído"), None, "ok"),
+                celula(dt_fmt),
+            ])
+        bloco_confirmados = {
+            "total": len(linhas_confirmadas),
+            "colunas": [
+                "Código", "Descrição", "Classe", "Qtd (pallet)", "Qtd (vol)",
+                "Peso total (kg)", "Volume total (m³)", "Origem", "Status", "Confirmado em",
+            ],
+            "linhas": linhas_confirmadas,
+        }
         return _detalhe(
             chave, "Compra recomendada", fmt_num(sum(l.sugestao_volumes for l in sel)), "un",
             "Soma dos volumes de transferência/reposição sugeridos (em unidades) para "
@@ -474,6 +516,7 @@ def detalhe_indicador(
                 }],
             ),
             selecionados=selecionados,
+            confirmados=bloco_confirmados,
         )
 
     # chave == "negativa"

@@ -419,6 +419,7 @@ input, select, textarea, table {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  contain: layout style;
 }
 
 .cartao-header {
@@ -687,6 +688,22 @@ input, select, textarea, table {
   max-height: 560px;
 }
 
+.tabela-wrap.sem-scroll {
+  overflow: visible;
+  max-height: none;
+}
+
+.tabela-wrap.sem-scroll .tabela thead th,
+.tabela-wrap.sem-scroll .tabela td {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.tabela-wrap.sem-scroll .tabela td.num,
+.tabela-wrap.sem-scroll .tabela td.col-chave {
+  white-space: nowrap;
+}
+
 .tabela {
   width: 100%;
   border-collapse: separate;
@@ -773,6 +790,12 @@ input, select, textarea, table {
   z-index: 100;
 }
 
+.modal-backdrop.modal-scroll-pagina {
+  overflow-y: auto;
+  align-items: flex-start;
+  padding: 24px 16px;
+}
+
 .modal-card {
   background: var(--branco);
   border: 1px solid var(--cinza-borda);
@@ -786,9 +809,31 @@ input, select, textarea, table {
   overflow: hidden;
 }
 
+.modal-card.modal-detalhe {
+  width: min(1600px, 98vw);
+  height: auto;
+  max-height: none;
+  overflow: visible;
+}
+
+.modal-card.modal-detalhe .modal-body {
+  overflow: visible;
+}
+
+.modal-card.modal-alerta {
+  width: min(520px, 94vw);
+  height: auto;
+  max-height: 90vh;
+}
+
 .modal-card.pequeno {
   width: min(960px, 94vw);
   height: 86vh;
+}
+
+.modal-card.pequeno.modal-detalhe {
+  height: auto;
+  max-height: none;
 }
 
 .modal-header {

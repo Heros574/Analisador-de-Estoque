@@ -172,12 +172,6 @@ export const PaginaSobre: React.FC<Props> = ({
           </div>
         )}
 
-        {st?.estado === "erro" && (
-          <div className="alerta-box perigo">
-            <strong>Não foi possível concluir:</strong> {st.mensagem}
-          </div>
-        )}
-
         {(st?.estado === "disponivel" ||
           st?.estado === "baixando" ||
           st?.estado === "pronto") && (

@@ -156,6 +156,96 @@ def remover_sku_compra_sugerida(conn, codigo: str) -> dict:
     return {"removido": cod, "manuais": m_salvos, "excluidos": e_salvos}
 
 
+def obter_compras_confirmadas(conn) -> list[dict]:
+    """Retorna o histórico de compras sugeridas já confirmadas (status Concluído)."""
+    d = _normalizar_dados(conn)
+    return [dict(item) for item in (d.compras_confirmadas or [])]
+
+
+def _salvar_compras_confirmadas(conn, itens: list[dict]) -> list[dict]:
+    import json
+    limpos = [dict(item) for item in (itens or []) if isinstance(item, dict) and str(item.get("codigo") or "").strip()]
+    payload = json.dumps(limpos, ensure_ascii=False)
+    if isinstance(conn, sqlite3.Connection):
+        config_repo.definir(conn, config.CHAVE_COMPRAS_CONFIRMADAS, payload)
+        conn.commit()
+    else:
+        try:
+            config.ARQUIVO_COMPRAS_CONFIRMADAS.parent.mkdir(parents=True, exist_ok=True)
+            config.ARQUIVO_COMPRAS_CONFIRMADAS.write_text(payload, encoding="utf-8")
+        except Exception:
+            pass
+    try:
+        _normalizar_dados(conn).compras_confirmadas = list(limpos)
+    except Exception:
+        pass
+    return limpos
+
+
+def confirmar_compra_sugerida(
+    conn,
+    codigo: str,
+    criterio_abc: Optional[str] = None,
+) -> dict:
+    """Confirma uma compra sugerida, move o SKU para Compras Confirmadas (Concluído)
+    e o retira da lista principal de Sugeridos.
+    """
+    from datetime import datetime
+
+    cod = str(codigo or "").strip()
+    if not cod:
+        raise ValueError("Informe o código do produto para confirmar a compra.")
+
+    crit = obter_criterio_abc(conn, criterio_abc)
+    linhas = calcular_reposicao(conn, criterio_abc=crit)
+    alvo = next((l for l in linhas if l.codigo == cod and not l.fora_das_contas), None)
+
+    if alvo is not None:
+        if alvo.estoque_virtual < 0 or alvo.estoque < 0 or alvo.estado_estoque == "negativo":
+            origem_txt = "Disponibilidade negativa" + (" (manual)" if alvo.incluido_compra_manual else "")
+        elif alvo.incluido_compra_manual:
+            origem_txt = "Déficit (escolhido manual)"
+        else:
+            origem_txt = "Déficit (automático)"
+        registro = {
+            "codigo": alvo.codigo,
+            "descricao": alvo.descricao or "(sem descrição)",
+            "classificacao": alvo.classificacao or "",
+            "sugestao_pallet": float(alvo.sugestao_pallet or 0.0),
+            "sugestao_volumes": float(alvo.sugestao_volumes or 0.0),
+            "peso_total": float(alvo.peso_total_sugerido or 0.0),
+            "volume_total": float(alvo.volume_total_sugerido or 0.0),
+            "origem": origem_txt,
+            "status": "Concluído",
+            "confirmado_em": datetime.now().isoformat(timespec="seconds"),
+        }
+    else:
+        registro = {
+            "codigo": cod,
+            "descricao": "(sem descrição)",
+            "classificacao": "",
+            "sugestao_pallet": 0.0,
+            "sugestao_volumes": 0.0,
+            "peso_total": 0.0,
+            "volume_total": 0.0,
+            "origem": "Compra sugerida",
+            "status": "Concluído",
+            "confirmado_em": datetime.now().isoformat(timespec="seconds"),
+        }
+
+    confirmadas = obter_compras_confirmadas(conn)
+    confirmadas.insert(0, registro)
+    salvas = _salvar_compras_confirmadas(conn, confirmadas)
+
+    # Remove o item da lista principal de Sugeridos
+    remover_sku_compra_sugerida(conn, cod)
+
+    return {
+        "confirmado": registro,
+        "total_confirmadas": len(salvas),
+    }
+
+
 def confirmar_selecao_origem_compra(
     conn,
     origem: str,

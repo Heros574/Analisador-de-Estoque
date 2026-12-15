@@ -121,22 +121,6 @@ export const PaginaReposicao: React.FC<{ aoStatus: (m: string) => void }> = ({ a
         </div>
       </div>
 
-      {erro && (
-        <div
-          className="cartao"
-          style={{
-            padding: "12px 16px",
-            borderColor: "var(--vermelho)",
-            background: "var(--vermelho-claro)",
-            color: "var(--vermelho)",
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
-          {erro}
-        </div>
-      )}
-
       <div className="cartao">
         <div className="cartao-header">
           <div>

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import http.client
 import json
+import ssl
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -65,7 +67,45 @@ class Transporte(Protocol):
 
 
 class TransporteUrllib:
-    """Transporte padrão usando ``urllib`` (stdlib)."""
+    """Transporte padrão usando ``http.client`` com keep-alive por thread (stdlib)."""
+
+    def __init__(self) -> None:
+        self._local = threading.local()
+        self._ssl_ctx = ssl.create_default_context()
+
+    def _obter_conexao(
+        self, esquema: str, host: str, porta: int | None, timeout: float
+    ) -> http.client.HTTPConnection:
+        chave = (esquema, host, porta)
+        conns: dict[tuple[str, str, int | None], http.client.HTTPConnection] = getattr(
+            self._local, "conns", None
+        )
+        if conns is None:
+            conns = {}
+            self._local.conns = conns
+        conn = conns.get(chave)
+        if conn is not None:
+            conn.timeout = timeout
+            return conn
+        if esquema == "https":
+            conn = http.client.HTTPSConnection(
+                host, porta, timeout=timeout, context=self._ssl_ctx
+            )
+        else:
+            conn = http.client.HTTPConnection(host, porta, timeout=timeout)
+        conns[chave] = conn
+        return conn
+
+    def _descartar_conexao(self, esquema: str, host: str, porta: int | None) -> None:
+        conns = getattr(self._local, "conns", None)
+        if not conns:
+            return
+        conn = conns.pop((esquema, host, porta), None)
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     def enviar(
         self,
@@ -75,29 +115,49 @@ class TransporteUrllib:
         corpo: bytes | None,
         timeout: float,
     ) -> Resposta:
-        requisicao = urllib.request.Request(
-            url, data=corpo, headers=dict(cabecalhos), method=metodo
-        )
-        try:
-            with urllib.request.urlopen(requisicao, timeout=timeout) as resp:
-                return Resposta(
-                    status=resp.status,
-                    cabecalhos=dict(resp.headers.items()),
-                    corpo=resp.read(),
-                )
-        except urllib.error.HTTPError as exc:
-            return Resposta(
-                status=exc.code,
-                cabecalhos=dict(exc.headers.items()) if exc.headers else {},
-                corpo=exc.read(),
-            )
-        except (
-            urllib.error.URLError,
-            TimeoutError,
-            OSError,
-            http.client.HTTPException,
-        ) as exc:
-            raise ErroRede(f"Falha de rede ao acessar {url}: {exc}") from exc
+        partes = urllib.parse.urlsplit(url)
+        esquema = partes.scheme.lower()
+        host = partes.hostname or ""
+        porta = partes.port
+        caminho = partes.path or "/"
+        if partes.query:
+            caminho = f"{caminho}?{partes.query}"
+
+        headers = dict(cabecalhos)
+        headers.setdefault("Connection", "keep-alive")
+
+        # Tenta reutilizar a conexão keep-alive; se fechada pelo servidor, reconecta 1x.
+        for tentativa in range(2):
+            conn = self._obter_conexao(esquema, host, porta, timeout)
+            try:
+                conn.request(metodo, caminho, body=corpo, headers=headers)
+                resp = conn.getresponse()
+                dados = resp.read()
+                resp_headers = dict(resp.getheaders())
+                status = resp.status
+                if resp.will_close:
+                    self._descartar_conexao(esquema, host, porta)
+                return Resposta(status=status, cabecalhos=resp_headers, corpo=dados)
+            except (
+                http.client.RemoteDisconnected,
+                http.client.BadStatusLine,
+                http.client.CannotSendRequest,
+                ConnectionResetError,
+                BrokenPipeError,
+            ) as exc:
+                self._descartar_conexao(esquema, host, porta)
+                if tentativa == 0:
+                    continue
+                raise ErroRede(f"Falha de rede ao acessar {url}: {exc}") from exc
+            except (
+                urllib.error.URLError,
+                TimeoutError,
+                OSError,
+                http.client.HTTPException,
+            ) as exc:
+                self._descartar_conexao(esquema, host, porta)
+                raise ErroRede(f"Falha de rede ao acessar {url}: {exc}") from exc
+        raise ErroRede(f"Falha de rede ao acessar {url}")
 
 
 def _texto(valor: Any) -> str:

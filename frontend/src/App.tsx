@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   BarChart3,
   Boxes,
   FileDown,
@@ -11,8 +12,10 @@ import {
   Sparkles,
   UploadCloud,
   Warehouse,
+  X,
 } from "lucide-react";
 import { chamar, type StatusAtualizacao } from "./api/ponte";
+import { registrarOuvinteErro, type ErroMapeado } from "./utils/erros";
 import { PaginaPainel } from "./pages/Painel";
 import { PaginaProdutos } from "./pages/Produtos";
 import { PaginaImportacao } from "./pages/Importacao";
@@ -112,26 +115,35 @@ const MENU: ItemMenu[] = [
 export const App: React.FC = () => {
   const [aba, setAba] = useState<AbaId>("painel");
   const [recolhida, setRecolhida] = useState(false);
-  const [status, setStatus] = useState("");
+  const [, setStatus] = useState("");
+  const [erroPopup, setErroPopup] = useState<ErroMapeado | null>(null);
   const [bancoPath, setBancoPath] = useState("");
   const [versao, setVersao] = useState("1.0.0");
   const [statusUpd, setStatusUpd] = useState<StatusAtualizacao | null>(null);
 
   useEffect(() => {
+    return registrarOuvinteErro((err) => {
+      setErroPopup(err);
+    });
+  }, []);
+
+  useEffect(() => {
     (async () => {
       try {
-        const info = await chamar<{ banco: string; versao: string }>("info_sistema");
+        const info = await chamar<{ banco: string; versao: string }>("info_sistema", {}, { silencioso: true });
         setBancoPath(info.banco);
         setVersao(info.versao);
-        const st = await chamar<StatusAtualizacao>("status_atualizacao");
+        const st = await chamar<StatusAtualizacao>("status_atualizacao", {}, { silencioso: true });
         setStatusUpd(st);
         if (st.verificar_ao_iniciar) {
-          await chamar<StatusAtualizacao>("verificar_atualizacao", {
-            em_background: true,
-          });
+          await chamar<StatusAtualizacao>(
+            "verificar_atualizacao",
+            { em_background: true },
+            { silencioso: true }
+          );
           setTimeout(async () => {
             try {
-              const ver = await chamar<StatusAtualizacao>("status_atualizacao");
+              const ver = await chamar<StatusAtualizacao>("status_atualizacao", {}, { silencioso: true });
               setStatusUpd(ver);
             } catch {
               /* ignora */
@@ -217,11 +229,6 @@ export const App: React.FC = () => {
                 Nova versão v{statusUpd?.versao_remota} disponível
               </button>
             )}
-            {aba !== "painel" && status && status !== "Pronto." && (
-              <div className="status-pill" title={status}>
-                {status}
-              </div>
-            )}
           </div>
         </header>
 
@@ -243,6 +250,85 @@ export const App: React.FC = () => {
           )}
         </main>
       </div>
+
+      {/* Pop-up global de erro com código mapeado */}
+      {erroPopup && (
+        <div className="modal-backdrop" onClick={() => setErroPopup(null)}>
+          <div
+            className="modal-card modal-alerta"
+            onClick={(e) => e.stopPropagation()}
+            role="alertdialog"
+            aria-modal="true"
+            data-testid="popup-erro-sistema"
+          >
+            <div className="modal-header" style={{ background: "var(--vermelho-claro)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <AlertTriangle size={20} color="var(--vermelho)" />
+                <div>
+                  <h3 className="cartao-titulo" style={{ color: "var(--vermelho)" }}>
+                    {erroPopup.titulo}
+                  </h3>
+                  <div
+                    style={{
+                      display: "inline-block",
+                      marginTop: 4,
+                      fontSize: 11.5,
+                      fontFamily: "monospace",
+                      fontWeight: 700,
+                      color: "var(--vermelho)",
+                      background: "var(--branco)",
+                      border: "1px solid var(--vermelho)",
+                      borderRadius: 5,
+                      padding: "1px 8px",
+                    }}
+                    data-testid="popup-erro-codigo"
+                  >
+                    Código: {erroPopup.codigo}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setErroPopup(null)}
+                aria-label="Fechar alerta de erro"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ padding: "18px 22px" }}>
+              <p style={{ margin: 0, fontSize: 13.5, color: "var(--cinza-texto)", lineHeight: 1.5 }}>
+                {erroPopup.mensagem}
+              </p>
+              {erroPopup.detalheTecnico && erroPopup.detalheTecnico !== erroPopup.mensagem && (
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    fontFamily: "monospace",
+                    color: "var(--cinza-suave)",
+                    background: "var(--cinza-fundo)",
+                    border: "1px solid var(--cinza-borda)",
+                    borderRadius: 6,
+                    padding: "8px 10px",
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {erroPopup.detalheTecnico}
+                </div>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-primario"
+                onClick={() => setErroPopup(null)}
+              >
+                Entendi
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -20,9 +20,6 @@ COLUNAS = [
     "quantidade",
     "valor_total_com_imposto",
     "triangular",
-    "numero_unico",
-    "sequencia",
-    "empresa_id",
 ]
 
 
@@ -74,14 +71,76 @@ class RepositorioFaturamento:
         pagina: int = 1000,
     ) -> list[Venda]:
         """Vendas no intervalo fechado ``[inicio, fim]`` (datas ISO)."""
+        filtros = self._filtros(inicio, fim, incluir_triangulares)
+
+        # Tenta paginação paralela quando o transporte suporta contagem exata
+        # (reduz drasticamente a latência de 30+ páginas sequenciais).
+        try:
+            primeira, total = self._cliente.selecionar(
+                "faturamento",
+                colunas=COLUNAS,
+                filtros=filtros,
+                ordem="id.asc",
+                limite=pagina,
+                deslocamento=0,
+                contar=True,
+            )
+            assert isinstance(primeira, list)
+            if total is not None and total > len(primeira) and len(primeira) >= pagina:
+                from concurrent.futures import ThreadPoolExecutor
+
+                offsets = list(range(pagina, total, pagina))
+
+                def _buscar_pagina(off: int) -> list[dict[str, Any]]:
+                    res = self._cliente.selecionar(
+                        "faturamento",
+                        colunas=COLUNAS,
+                        filtros=filtros,
+                        ordem="id.asc",
+                        limite=pagina,
+                        deslocamento=off,
+                    )
+                    assert isinstance(res, list)
+                    return res
+
+                todas_linhas: list[Mapping[str, Any]] = list(primeira)
+                with ThreadPoolExecutor(max_workers=min(4, len(offsets))) as pool:
+                    for lote in pool.map(_buscar_pagina, offsets):
+                        todas_linhas.extend(lote)
+            elif len(primeira) < pagina:
+                todas_linhas = list(primeira)
+            else:
+                # Total desconhecido (ex.: transporte fake sem Content-Range):
+                # segue a iteração sequencial clássica a partir da página 2.
+                todas_linhas = list(primeira)
+                off = pagina
+                while True:
+                    lote = self._cliente.selecionar(
+                        "faturamento",
+                        colunas=COLUNAS,
+                        filtros=filtros,
+                        ordem="id.asc",
+                        limite=pagina,
+                        deslocamento=off,
+                    )
+                    assert isinstance(lote, list)
+                    todas_linhas.extend(lote)
+                    if len(lote) < pagina:
+                        break
+                    off += pagina
+        except TypeError:
+            todas_linhas = list(
+                self._cliente.selecionar_tudo(
+                    "faturamento",
+                    colunas=COLUNAS,
+                    filtros=filtros,
+                    ordem="id.asc",
+                    pagina=pagina,
+                )
+            )
+
         vendas: list[Venda] = []
-        for linha in self._cliente.selecionar_tudo(
-            "faturamento",
-            colunas=COLUNAS,
-            filtros=self._filtros(inicio, fim, incluir_triangulares),
-            ordem="id.asc",
-            pagina=pagina,
-        ):
+        for linha in todas_linhas:
             venda = self._converter(linha)
             if venda.dia < inicio or venda.dia > fim:
                 continue
@@ -140,54 +199,6 @@ class RepositorioFaturamento:
         for venda in vendas:
             por_dia[venda.dia] = por_dia.get(venda.dia, 0.0) + venda.quantidade
         return por_dia
-
-    def buscar_ranking_vendas_categorias(self) -> list[dict[str, Any]]:
-        from gestao_estoque.repositories.supabase_ranking_vendas import COLUNAS
-        from gestao_estoque.supabase.conversao import numero, numero_opcional, texto
-
-        linhas = self._cliente.selecionar(
-            "vw_ranking_vendas_categorias",
-            colunas=COLUNAS,
-            ordem="classificacao.asc,posicao.asc",
-        )
-        assert isinstance(linhas, list)
-        resultado: list[dict[str, Any]] = []
-        for linha in linhas:
-            posicao = numero_opcional(linha.get("posicao"))
-            resultado.append(
-                {
-                    "classificacao": texto(linha.get("classificacao")).strip().lower(),
-                    "posicao": int(posicao) if posicao is not None else None,
-                    "nome": texto(linha.get("nome")).strip() or "Nao informado",
-                    "quantidade_vendida": numero(linha.get("quantidade_vendida")),
-                    "valor_total_vendido": numero(linha.get("valor_total_vendido")),
-                }
-            )
-        return resultado
-
-    def buscar_ranking_vendas_categorias(self) -> list[dict[str, Any]]:
-        from gestao_estoque.repositories.supabase_ranking_vendas import COLUNAS
-        from gestao_estoque.supabase.conversao import numero, numero_opcional, texto
-
-        linhas = self._cliente.selecionar(
-            "vw_ranking_vendas_categorias",
-            colunas=COLUNAS,
-            ordem="classificacao.asc,posicao.asc",
-        )
-        assert isinstance(linhas, list)
-        resultado: list[dict[str, Any]] = []
-        for linha in linhas:
-            posicao = numero_opcional(linha.get("posicao"))
-            resultado.append(
-                {
-                    "classificacao": texto(linha.get("classificacao")).strip().lower(),
-                    "posicao": int(posicao) if posicao is not None else None,
-                    "nome": texto(linha.get("nome")).strip() or "Nao informado",
-                    "quantidade_vendida": numero(linha.get("quantidade_vendida")),
-                    "valor_total_vendido": numero(linha.get("valor_total_vendido")),
-                }
-            )
-        return resultado
 
     def buscar_ranking_vendas_categorias(self) -> list[dict[str, Any]]:
         from gestao_estoque.repositories.supabase_ranking_vendas import COLUNAS

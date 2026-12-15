@@ -409,7 +409,7 @@ function RankingVendasCard({
   const fmtMoedaLocal = (v: number) =>
     v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-  if (erro) {
+  if (erro || !dados) {
     return (
       <div className="cartao">
         <div className="cartao-header">
@@ -418,21 +418,9 @@ function RankingVendasCard({
             <div className="cartao-subtitulo">{subtitulo}</div>
           </div>
         </div>
-        <div style={{ padding: 16, color: "var(--vermelho)" }}>{erro}</div>
-      </div>
-    );
-  }
-
-  if (!dados) {
-    return (
-      <div className="cartao">
-        <div className="cartao-header">
-          <div>
-            <h3 className="cartao-titulo">{titulo}</h3>
-            <div className="cartao-subtitulo">{subtitulo}</div>
-          </div>
+        <div style={{ padding: 16, color: "var(--cinza-suave)" }}>
+          {erro ? "Sem dados de ranking disponíveis." : "Carregando ranking..."}
         </div>
-        <div style={{ padding: 16 }}>Carregando ranking...</div>
       </div>
     );
   }
@@ -545,23 +533,26 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
   const [modoEscolhaOrigem, setModoEscolhaOrigem] = useState<boolean>(false);
   const [selecionadosOrigem, setSelecionadosOrigem] = useState<Set<string>>(new Set());
   const [salvandoCompra, setSalvandoCompra] = useState<boolean>(false);
+  const [abaCompra, setAbaCompra] = useState<"sugeridos" | "confirmados">("sugeridos");
 
   const carregar = async (forcar = false) => {
-    try {
-      const d = await chamar<DadosPainel>("painel", forcar ? { forcar: true } : {});
-      setDados(d);
-
-      // Carrega ranking de vendas por linha e grupo (uma unica consulta)
-      try {
-        const rv = await chamar<RankingVendasCategorias>("obter_ranking_vendas_categorias", {});
-        setRankingVendas(rv);
-        setErroRankingVendas(null);
-      } catch (e) {
-        setRankingVendas(null);
-        setErroRankingVendas((e as Error).message || "Erro ao carregar ranking de vendas");
-      }
-    } catch (e) {
-      aoStatus((e as Error).message);
+    const [resPainel, resRanking] = await Promise.allSettled([
+      chamar<DadosPainel>("painel", forcar ? { forcar: true } : {}),
+      chamar<RankingVendasCategorias>("obter_ranking_vendas_categorias", {}),
+    ]);
+    if (resPainel.status === "fulfilled") {
+      setDados(resPainel.value);
+    } else {
+      aoStatus((resPainel.reason as Error)?.message || "Erro ao carregar painel.");
+    }
+    if (resRanking.status === "fulfilled") {
+      setRankingVendas(resRanking.value);
+      setErroRankingVendas(null);
+    } else {
+      setRankingVendas(null);
+      setErroRankingVendas(
+        (resRanking.reason as Error)?.message || "Erro ao carregar ranking de vendas"
+      );
     }
   };
 
@@ -622,8 +613,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
     try {
       await chamar("definir_criterio_abc", { criterio: novo });
       invalidarCacheCliente();
-      await carregar(true);
-      await carregarAnalise(modoAnalise);
+      await Promise.all([carregar(true), carregarAnalise(modoAnalise)]);
       aoStatus(`Critério ABC alterado para ${novo === "volume" ? "Volume (unidades)" : "Valor (R$)"}`);
     } catch (e) {
       aoStatus((e as Error).message);
@@ -647,6 +637,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
       setDetalhe(det);
       setModoEscolhaOrigem(emModoEscolha);
       setSelecionadosOrigem(new Set(det.selecionados || []));
+      setAbaCompra("sugeridos");
     } catch (e) {
       aoStatus((e as Error).message);
     }
@@ -762,6 +753,26 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
       aoStatus(
         `SKU ${codigo} removido de Compra recomendada e devolvido para sua tabela de origem.`
       );
+    } catch (e) {
+      aoStatus((e as Error).message);
+    } finally {
+      setSalvandoCompra(false);
+    }
+  };
+
+  const confirmarCompraSugerida = async (codigo: string) => {
+    setSalvandoCompra(true);
+    try {
+      await chamar("confirmar_compra_sugerida", { codigo });
+      invalidarCacheCliente();
+      await carregar(true);
+      const detCompra = await chamar<DetalheIndicador>("detalhe_indicador", {
+        chave: "volumes_compra",
+        forcar: true,
+      });
+      setDetalhe(detCompra);
+      setSelecionadosOrigem(new Set(detCompra.selecionados || []));
+      aoStatus(`Compra do SKU ${codigo} confirmada e movida para Compras Confirmadas.`);
     } catch (e) {
       aoStatus((e as Error).message);
     } finally {
@@ -924,7 +935,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                 <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{ropData.deficit_total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
               </div>
             </div>
-            <div style={{ maxHeight: 300, overflow: "auto" }}>
+            <div>
               <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ textAlign: "left", borderBottom: "1px solid var(--cinza-borda-forte)" }}>
@@ -996,7 +1007,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                 <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{consumoData.produtos_necessitam_reposicao}</div>
               </div>
             </div>
-            <div style={{ maxHeight: 300, overflow: "auto" }}>
+            <div>
               <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ textAlign: "left", borderBottom: "1px solid var(--cinza-borda-forte)" }}>
@@ -1229,8 +1240,8 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
 
       {/* Modal de Detalhe do Indicador */}
       {detalhe && (
-        <div className="modal-backdrop" onClick={() => setDetalhe(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-backdrop modal-scroll-pagina" onClick={() => setDetalhe(null)}>
+          <div className="modal-card modal-detalhe" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
                 <h3 className="cartao-titulo">
@@ -1310,10 +1321,26 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                 <button
                   type="button"
                   className="btn btn-primario"
-                  onClick={() =>
-                    exportarTabelaModal(detalhe.titulo, detalhe.colunas, detalhe.linhas)
+                  onClick={() => {
+                    const emConfirmados =
+                      detalhe.chave === "volumes_compra" &&
+                      abaCompra === "confirmados" &&
+                      (detalhe.confirmados?.total || 0) > 0;
+                    if (emConfirmados && detalhe.confirmados) {
+                      exportarTabelaModal(
+                        "Compras Confirmadas",
+                        detalhe.confirmados.colunas,
+                        detalhe.confirmados.linhas
+                      );
+                    } else {
+                      exportarTabelaModal(detalhe.titulo, detalhe.colunas, detalhe.linhas);
+                    }
+                  }}
+                  disabled={
+                    detalhe.chave === "volumes_compra" && abaCompra === "confirmados"
+                      ? (detalhe.confirmados?.linhas.length || 0) === 0
+                      : detalhe.linhas.length === 0
                   }
-                  disabled={detalhe.linhas.length === 0}
                   data-testid="btn-exportar-detalhe"
                 >
                   <Download size={16} /> Exportar planilha…
@@ -1375,38 +1402,103 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
               <div className="alerta-box">
                 {modoEscolhaOrigem
                   ? "Marque nas caixinhas abaixo os produtos que devem ir para Compra recomendada e clique em 'Confirmar para Compra sugerida'."
+                  : detalhe.chave === "volumes_compra" &&
+                    abaCompra === "confirmados" &&
+                    (detalhe.confirmados?.total || 0) > 0
+                  ? "Histórico de itens cuja compra sugerida já foi aprovada e registrada como concluída."
                   : detalhe.criterio}
               </div>
-              <DataTable
-                colunas={detalhe.colunas}
-                linhas={detalhe.linhas}
-                mostrarBuscaInterna
-                placeholderBusca="Pesquisar nos registros…"
-                alturaMax={640}
-                tamanhoPagina={Math.max(detalhe.linhas.length, 5000)}
-                vazioTexto="Nenhum registro para este indicador."
-                chavesDestacadas={
-                  detalhe.selecionados && detalhe.selecionados.length > 0
-                    ? new Set(detalhe.selecionados)
-                    : null
-                }
-                modoSelecaoMultipla={
-                  modoEscolhaOrigem &&
-                  (detalhe.chave === "itens_deficit" || detalhe.chave === "negativa")
-                }
-                selecionadosMultiplos={selecionadosOrigem}
-                aoAlternarSelecao={alternarItemOrigem}
-                aoMarcarVisiveis={marcarVisiveisOrigem}
-                rotuloColunaSelecao="Sugerir"
-                rotuloAcaoLinha={
-                  detalhe.chave === "volumes_compra" ? "Remover sugerido" : undefined
-                }
-                aoAcaoLinha={
-                  detalhe.chave === "volumes_compra"
-                    ? (cod) => removerItemDeCompraSugerida(cod)
-                    : undefined
-                }
-              />
+
+              {/* Aba condicional Compras Confirmadas (só aparece quando há >= 1 item confirmado) */}
+              {detalhe.chave === "volumes_compra" && (detalhe.confirmados?.total || 0) > 0 && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    borderBottom: "1px solid var(--cinza-borda)",
+                    paddingBottom: 10,
+                  }}
+                  role="tablist"
+                  data-testid="abas-compra-detalhe"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={abaCompra === "sugeridos"}
+                    className={`btn ${abaCompra === "sugeridos" ? "btn-primario" : ""}`}
+                    onClick={() => setAbaCompra("sugeridos")}
+                    data-testid="aba-compras-sugeridos"
+                  >
+                    Sugeridos ({detalhe.linhas.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={abaCompra === "confirmados"}
+                    className={`btn ${abaCompra === "confirmados" ? "btn-primario" : ""}`}
+                    onClick={() => setAbaCompra("confirmados")}
+                    data-testid="aba-compras-confirmadas"
+                  >
+                    <Check size={15} /> Compras Confirmadas ({detalhe.confirmados?.total || 0})
+                  </button>
+                </div>
+              )}
+
+              {detalhe.chave === "volumes_compra" &&
+              abaCompra === "confirmados" &&
+              detalhe.confirmados &&
+              detalhe.confirmados.total > 0 ? (
+                <DataTable
+                  colunas={detalhe.confirmados.colunas}
+                  linhas={detalhe.confirmados.linhas}
+                  mostrarBuscaInterna
+                  placeholderBusca="Pesquisar nas compras confirmadas…"
+                  semScroll
+                  tamanhoPagina={Math.max(detalhe.confirmados.linhas.length, 5000)}
+                  vazioTexto="Nenhuma compra confirmada ainda."
+                />
+              ) : (
+                <DataTable
+                  colunas={detalhe.colunas}
+                  linhas={detalhe.linhas}
+                  mostrarBuscaInterna
+                  placeholderBusca="Pesquisar nos registros…"
+                  semScroll
+                  tamanhoPagina={Math.max(detalhe.linhas.length, 5000)}
+                  vazioTexto="Nenhum registro para este indicador."
+                  chavesDestacadas={
+                    detalhe.selecionados && detalhe.selecionados.length > 0
+                      ? new Set(detalhe.selecionados)
+                      : null
+                  }
+                  modoSelecaoMultipla={
+                    modoEscolhaOrigem &&
+                    (detalhe.chave === "itens_deficit" || detalhe.chave === "negativa")
+                  }
+                  selecionadosMultiplos={selecionadosOrigem}
+                  aoAlternarSelecao={alternarItemOrigem}
+                  aoMarcarVisiveis={marcarVisiveisOrigem}
+                  rotuloColunaSelecao="Sugerir"
+                  rotuloConfirmarLinha={
+                    detalhe.chave === "volumes_compra" ? "Confirmar Compra" : undefined
+                  }
+                  aoConfirmarLinha={
+                    detalhe.chave === "volumes_compra"
+                      ? (cod) => confirmarCompraSugerida(cod)
+                      : undefined
+                  }
+                  rotuloAcaoLinha={
+                    detalhe.chave === "volumes_compra" ? "Remover sugerido" : undefined
+                  }
+                  aoAcaoLinha={
+                    detalhe.chave === "volumes_compra"
+                      ? (cod) => removerItemDeCompraSugerida(cod)
+                      : undefined
+                  }
+                  desabilitarAcoesLinha={salvandoCompra}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -1414,8 +1506,8 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
 
       {/* Modal da Categoria ABC */}
       {modalAbc && (
-        <div className="modal-backdrop" onClick={() => setModalAbc(null)}>
-          <div className="modal-card pequeno" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-backdrop modal-scroll-pagina" onClick={() => setModalAbc(null)}>
+          <div className="modal-card pequeno modal-detalhe" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
                 <h3 className="cartao-titulo">
@@ -1456,7 +1548,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                 }
                 mostrarBuscaInterna
                 placeholderBusca="Filtrar SKU ou produto…"
-                alturaMax={620}
+                semScroll
                 tamanhoPagina={Math.max(modalAbc.nomes.length, 5000)}
                 vazioTexto="Nenhum produto nesta categoria."
               />
