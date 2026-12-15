@@ -104,7 +104,7 @@ class RepositorioEscrita:
         })
 
     def importar_execucao(self, payload: dict) -> dict:
-        res = self.cliente.rpc("rpc_importar_execucao", payload)
+        res = self.cliente.rpc("rpc_importar_execucao", payload, timeout=120.0)
         if isinstance(res, list) and res:
             res = res[0]
         if isinstance(res, dict):

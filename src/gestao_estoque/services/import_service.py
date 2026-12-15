@@ -491,14 +491,48 @@ def analisar(
         return previa
 
     if _e_sankhya(caminho, ext):
-        if tipo_norm in ("cadastro", "faturamento"):
+        if ext == ".xls":
+            # Exportações do Sankhya em .xls podem ser tanto Estoque Virtual
+            # quanto Produtos Faturados.
+            if tipo_norm == "cadastro":
+                previa.problemas.append(
+                    "O tipo 'Cadastro de novos produtos' exige um arquivo Excel (.xlsx/.xlsm), "
+                    "mas foi selecionado um arquivo '.xls'."
+                )
+                return previa
+            try:
+                leitura_fat_xls = faturamento_reader.ler_xls(caminho, arquivo_origem=previa.arquivo)
+            except Exception as e:
+                previa.problemas.append(f"Não foi possível abrir o arquivo: {e}")
+                return previa
+            if tipo_norm == "faturamento":
+                if not leitura_fat_xls.detectado:
+                    previa.problemas.append(
+                        "O arquivo selecionado não possui o formato de 'Produtos faturados' "
+                        "(esperadas colunas de Código do Produto, Quantidade, Valor Total e Data/Nota)."
+                    )
+                    return previa
+                previa.abas = [leitura_fat_xls.aba or "xls"]
+                _preencher_previa_faturamento(previa, leitura_fat_xls, conn, cliente_supabase)
+                return previa
+            if leitura_fat_xls.detectado:
+                if tipo_norm == "estoque":
+                    previa.problemas.append(
+                        "Este arquivo é de 'Produtos faturados', mas o seletor está em 'Estoque'. "
+                        "Mude o tipo de importação para 'Produtos faturados' ou 'Automático'."
+                    )
+                    return previa
+                previa.abas = [leitura_fat_xls.aba or "xls"]
+                _preencher_previa_faturamento(previa, leitura_fat_xls, conn, cliente_supabase)
+                return previa
+        elif tipo_norm in ("cadastro", "faturamento"):
             rotulo = (
                 "Cadastro de novos produtos"
                 if tipo_norm == "cadastro"
                 else "Produtos faturados"
             )
             previa.problemas.append(
-                f"O tipo '{rotulo}' exige um arquivo Excel (.xlsx/.xlsm), "
+                f"O tipo '{rotulo}' exige um arquivo Excel (.xlsx/.xlsm/.xls), "
                 f"mas foi selecionado um arquivo '{ext}' (padrão de Estoque Sankhya)."
             )
             return previa
@@ -1093,14 +1127,16 @@ def _aplicar_supabase(previa: PreviaImportacao, cliente_supabase, estrategia: st
                 "numero_nota": _texto_ou_none(getattr(r, "nro_nota", None) or getattr(r, "numero_nota", None)),
                 "data_faturamento": str(getattr(r, "data_faturamento", "")),
                 "parceiro_id": _int_ou_none(getattr(r, "codigo_parceiro", None) or getattr(r, "parceiro_id", None)),
+                "parceiro_nome": _texto_ou_none(getattr(r, "parceiro", None) or getattr(r, "parceiro_nome", None)),
                 "codigo_top": _int_ou_none(getattr(r, "codigo_top", None)),
                 "tipo_operacao": _texto_ou_none(getattr(r, "tipo_operacao", None)),
                 "ordem_carga": _int_ou_none(getattr(r, "ordem_carga", None)),
                 "grupo_faturamento_id": _int_ou_none(getattr(r, "codigo_grupo", None) or getattr(r, "grupo_faturamento_id", None)),
-                "sequencia": _int_ou_none(getattr(r, "sequencia", None)),
+                "grupo_faturamento_nome": _texto_ou_none(getattr(r, "grupo", None) or getattr(r, "grupo_faturamento_nome", None)),
+                "sequencia": _int_ou_none(getattr(r, "sequencia", None)) or 0,
                 "produto_sku": sku_int,
                 "produto_nome_origem": _texto_ou_none(getattr(r, "descricao_produto", None) or getattr(r, "produto_nome", None) or getattr(r, "descricao", None)),
-                "volume": 0,
+                "volume": _texto_ou_none(getattr(r, "unidade_volume", None) or getattr(r, "volume", None)) or "",
                 "quantidade": float(getattr(r, "quantidade", None) or 0),
                 "valor_total_com_imposto": float(getattr(r, "valor_total_c_imposto", None) or 0),
                 "valor_ipi": float(getattr(r, "valor_ipi", None) or 0),

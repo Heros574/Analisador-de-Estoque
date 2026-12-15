@@ -13,7 +13,7 @@ Regras implementadas (§1 e §3):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import re
 import unicodedata
@@ -22,6 +22,11 @@ from typing import Any, Optional
 from gestao_estoque import config
 from gestao_estoque.domain.models import RegistroFaturamento
 from gestao_estoque.importers.numeros import limpar_texto as _txt, parse_numero as _num
+
+_MESES_PT = (
+    "", "JAN", "FEV", "MAR", "ABR", "MAI", "JUN",
+    "JUL", "AGO", "SET", "OUT", "NOV", "DEZ",
+)
 
 
 def _norm(valor: Any) -> str:
@@ -45,13 +50,19 @@ def _cod(v: Any) -> Optional[str]:
     return s or None
 
 
-def _parse_data(v: Any) -> Optional[date]:
+def _parse_data(v: Any, datemode: int = 0) -> Optional[date]:
     if v is None:
         return None
     if isinstance(v, datetime):
         return v.date()
     if isinstance(v, date):
         return v
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        # Data serial do Excel (ex.: 46330.0 -> 2026-11-04 em .xls)
+        if 20000 <= v <= 100000:
+            base = date(1904, 1, 1) if datemode == 1 else date(1899, 12, 30)
+            return base + timedelta(days=int(v))
+        return None
     s = str(v).strip()
     if not s:
         return None
@@ -91,6 +102,11 @@ def _eh_cabecalho_faturamento(linha: list[Any]) -> bool:
 
 def detectar(caminho: str) -> bool:
     ext = Path(caminho).suffix.lower()
+    if ext == ".xls":
+        try:
+            return ler_xls(caminho).detectado
+        except Exception:
+            return False
     if ext not in (".xlsx", ".xlsm"):
         return False
     try:
@@ -114,31 +130,73 @@ def detectar(caminho: str) -> bool:
         return False
 
 
-def ler_workbook(wb, arquivo_origem: str = "", importado_em: str = "") -> ResultadoFaturamento2026:
-    res = ResultadoFaturamento2026()
-    aba_alvo = None
-    header_idx = None
-    linhas_aba: list[tuple[Any, ...]] = []
+def ler_xls(caminho: str, arquivo_origem: str = "", importado_em: str = "") -> ResultadoFaturamento2026:
+    """Lê o relatório de faturamento em .xls (formato BIFF, exportação clássica do Sankhya)."""
+    try:
+        import xlrd
+    except ImportError as e:
+        raise ImportError(
+            "Para importar arquivos .xls instale a dependência opcional: pip install xlrd"
+        ) from e
+    rb = xlrd.open_workbook(caminho)
+    datemode = getattr(rb, "datemode", 0)
+    for nome in rb.sheet_names():
+        ws = rb.sheet_by_name(nome)
+        linhas = [
+            tuple(ws.cell_value(r, c) for c in range(ws.ncols))
+            for r in range(ws.nrows)
+        ]
+        res = ler_matriz(
+            linhas,
+            aba=nome,
+            arquivo_origem=arquivo_origem or Path(caminho).name,
+            importado_em=importado_em,
+            datemode=datemode,
+        )
+        if res.detectado:
+            return res
+    return ResultadoFaturamento2026()
 
+
+def ler_workbook(wb, arquivo_origem: str = "", importado_em: str = "") -> ResultadoFaturamento2026:
     for nome in wb.sheetnames:
         ws = wb[nome]
         resetar = getattr(ws, "reset_dimensions", None)
         if resetar is not None:
             resetar()
         todas = list(ws.iter_rows(values_only=True))
-        for i, row in enumerate(todas[:10]):
-            if _eh_cabecalho_faturamento(list(row)):
-                aba_alvo = nome
-                header_idx = i
-                linhas_aba = todas
-                break
-        if aba_alvo is not None:
+        res = ler_matriz(
+            todas,
+            aba=nome,
+            arquivo_origem=arquivo_origem,
+            importado_em=importado_em,
+            datemode=0,
+        )
+        if res.detectado:
+            return res
+    return ResultadoFaturamento2026()
+
+
+def ler_matriz(
+    linhas_aba: list[tuple[Any, ...]] | list[list[Any]],
+    *,
+    aba: str = "",
+    arquivo_origem: str = "",
+    importado_em: str = "",
+    datemode: int = 0,
+) -> ResultadoFaturamento2026:
+    res = ResultadoFaturamento2026()
+    header_idx = None
+
+    for i, row in enumerate(linhas_aba[:10]):
+        if _eh_cabecalho_faturamento(list(row)):
+            header_idx = i
             break
 
-    if aba_alvo is None or header_idx is None:
+    if header_idx is None:
         return res
 
-    res.aba = aba_alvo
+    res.aba = aba
     res.detectado = True
 
     cabecalho = [_norm(v) for v in linhas_aba[header_idx]]
@@ -197,7 +255,7 @@ def ler_workbook(wb, arquivo_origem: str = "", importado_em: str = "") -> Result
         if not cod_prod:
             continue
 
-        dt = _parse_data(_get(c_data))
+        dt = _parse_data(_get(c_data), datemode=datemode)
         if dt is None:
             res.inconsistencias.append(f"Linha {offset}: registro do SKU {cod_prod} sem data válida.")
             ano_reg = 0
@@ -232,10 +290,14 @@ def ler_workbook(wb, arquivo_origem: str = "", importado_em: str = "") -> Result
         if vlr_c == 0.0 and vlr_s != 0.0:
             vlr_c = vlr_s
 
+        mes_rot = _txt(_get(c_mes))
+        if not mes_rot and 1 <= mes_reg <= 12:
+            mes_rot = _MESES_PT[mes_reg]
+
         seq_val = _num(_get(c_seq))
         reg = RegistroFaturamento(
             linha_planilha=offset,
-            mes_rotulo=_txt(_get(c_mes)),
+            mes_rotulo=mes_rot,
             ano=ano_reg,
             mes=mes_reg,
             data_faturamento=data_iso,

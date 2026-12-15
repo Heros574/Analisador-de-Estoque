@@ -218,6 +218,7 @@ class ClienteSupabase:
         corpo: Any = None,
         cabecalhos: Mapping[str, str] | None = None,
         url_completa: str | None = None,
+        timeout: float | None = None,
     ) -> Resposta:
         url = url_completa or self._url(caminho, params)
         dados = None
@@ -228,11 +229,12 @@ class ClienteSupabase:
         ultimo_erro: Exception | None = None
         renovado = False
         tentativas_restantes = self._tentativas
+        timeout_efetivo = self._timeout if timeout is None else timeout
         while tentativas_restantes > 0:
             tentativas_restantes -= 1
             try:
                 resposta = self._transporte.enviar(
-                    metodo, url, self._cabecalhos(cabecalhos), dados, self._timeout
+                    metodo, url, self._cabecalhos(cabecalhos), dados, timeout_efetivo
                 )
             except ErroRede as exc:
                 ultimo_erro = exc
@@ -428,12 +430,19 @@ class ClienteSupabase:
             raise self._erro(resposta)
         return self._prefer(resposta)
 
-    def rpc(self, funcao: str, payload: Mapping[str, Any] | None = None) -> Any:
+    def rpc(
+        self,
+        funcao: str,
+        payload: Mapping[str, Any] | None = None,
+        *,
+        timeout: float | None = None,
+    ) -> Any:
         resposta = self._requisitar(
             "POST",
             f"rpc/{funcao}",
             corpo=dict(payload or {}),
             cabecalhos={"Prefer": "return=representation"},
+            timeout=timeout,
         )
         if resposta.status >= 300:
             raise self._erro(resposta)
