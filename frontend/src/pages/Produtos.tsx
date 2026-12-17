@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Download, Plus, Save, Search, Trash2 } from "lucide-react";
 import { chamar, type Celula } from "../api/ponte";
 import { DataTable } from "../components/DataTable";
@@ -76,7 +76,7 @@ export const PaginaProdutos: React.FC<Props> = ({ aoStatus }) => {
     carregar();
   }, []);
 
-  const selecionar = async (cod: string) => {
+  const selecionar = useCallback(async (cod: string) => {
     try {
       const p = await chamar<Record<string, unknown> | null>("obter_produto", { codigo: cod });
       if (!p) return;
@@ -96,7 +96,7 @@ export const PaginaProdutos: React.FC<Props> = ({ aoStatus }) => {
     } catch (e) {
       aoStatus((e as Error).message);
     }
-  };
+  }, [aoStatus]);
 
   const limparNovo = () => {
     setCodigoOriginal(null);
@@ -221,7 +221,7 @@ export const PaginaProdutos: React.FC<Props> = ({ aoStatus }) => {
             colunas={colunas}
             linhas={linhas}
             chaveSelecionada={codigoOriginal}
-            aoSelecionarLinha={(cod) => selecionar(cod)}
+            aoSelecionarLinha={selecionar}
             alturaMax={600}
           />
         </div>

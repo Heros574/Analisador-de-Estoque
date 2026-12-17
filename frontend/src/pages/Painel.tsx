@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  arredondamentoVisualAtivo,
   chamar,
   invalidarCacheCliente,
   type CandidatoCompraManual,
@@ -71,18 +72,50 @@ interface Props {
   aoStatus: (msg: string) => void;
 }
 
-// Formata quantidades de paletes sem inventar casas decimais.
-const formatarPaletes = (v: number) =>
-  v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+function ceilDec(v: number, dec: number): number {
+  if (!Number.isFinite(v)) return v;
+  const f = 10 ** dec;
+  const scaled = v * f;
+  const eps = Math.max(1, Math.abs(scaled)) * 1e-12;
+  const res = Math.ceil(scaled - eps) / f;
+  return res === 0 ? 0 : res;
+}
 
-// Valores monetários das vendas usam R$ e duas casas, como no restante do painel.
-const formatarMoeda = (v: number) =>
-  v.toLocaleString("pt-BR", {
+function floorDec(v: number, dec: number): number {
+  if (!Number.isFinite(v)) return v;
+  const f = 10 ** dec;
+  const scaled = v * f;
+  const eps = Math.max(1, Math.abs(scaled)) * 1e-12;
+  const res = Math.floor(scaled + eps) / f;
+  return res === 0 ? 0 : res;
+}
+
+// Formata quantidades de paletes (arredonda para cima para inteiro quando ativo).
+const formatarPaletes = (v: number) => {
+  if (arredondamentoVisualAtivo()) {
+    return ceilDec(v, 0).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
+  return v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+};
+
+// Formata quantidades/unidades (arredonda para cima para inteiro quando ativo).
+const formatarQuantidade = (v: number, dec = 2) => {
+  if (arredondamentoVisualAtivo()) {
+    return ceilDec(v, 0).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
+  return v.toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+};
+
+// Valores monetários: R$ com 2 casas (arredonda para baixo para real inteiro quando ativo).
+const formatarMoeda = (v: number) => {
+  const n = arredondamentoVisualAtivo() ? floorDec(v, 0) : v;
+  return n.toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+};
 
 // Percentuais seguem o padrão pt-BR (vírgula decimal).
 const formatarPct = (v: number) =>
@@ -406,9 +439,6 @@ function RankingVendasCard({
   erro: string | null;
   metrica: "quantidade" | "valor";
 }) {
-  const fmtMoedaLocal = (v: number) =>
-    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
   if (erro || !dados) {
     return (
       <div className="cartao">
@@ -470,7 +500,7 @@ function RankingVendasCard({
                 <div
                   key={`${item.posicao}-${item.nome}`}
                   className="ranking-row"
-                  title={`Quantidade: ${item.quantidade_vendida.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} | Valor: ${fmtMoedaLocal(item.valor_total_vendido)}`}
+                  title={`Quantidade: ${formatarQuantidade(item.quantidade_vendida, 2)} | Valor: ${formatarMoeda(item.valor_total_vendido)}`}
                 >
                   <span className="ranking-pos">{item.posicao}</span>
                   <div>
@@ -484,8 +514,8 @@ function RankingVendasCard({
                   </div>
                   <span className="ranking-valor">
                     {metrica === "quantidade"
-                      ? valorExibido.toLocaleString("pt-BR", { minimumFractionDigits: 2 })
-                      : fmtMoedaLocal(valorExibido)}
+                      ? formatarQuantidade(valorExibido, 2)
+                      : formatarMoeda(valorExibido)}
                   </span>
                 </div>
               );
@@ -493,8 +523,8 @@ function RankingVendasCard({
             <div className="ranking-footer">
               Total:{" "}
               {metrica === "quantidade"
-                ? total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })
-                : fmtMoedaLocal(total)}
+                ? formatarQuantidade(total, 2)
+                : formatarMoeda(total)}
             </div>
           </div>
         )}
@@ -683,7 +713,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
     }
   };
 
-  const alternarItemOrigem = (codigo: string) => {
+  const alternarItemOrigem = useCallback((codigo: string) => {
     setSelecionadosOrigem((prev) => {
       const novo = new Set(prev);
       if (novo.has(codigo)) {
@@ -693,9 +723,9 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
       }
       return novo;
     });
-  };
+  }, []);
 
-  const marcarVisiveisOrigem = (codigos: string[], marcar: boolean) => {
+  const marcarVisiveisOrigem = useCallback((codigos: string[], marcar: boolean) => {
     setSelecionadosOrigem((prev) => {
       const novo = new Set(prev);
       for (const cod of codigos) {
@@ -704,7 +734,37 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
       }
       return novo;
     });
-  };
+  }, []);
+
+  const chavesDestacadasDetalhe = useMemo(
+    () => (detalhe?.selecionados && detalhe.selecionados.length > 0 ? new Set(detalhe.selecionados) : null),
+    [detalhe?.selecionados]
+  );
+
+  const colunasModalAbc = useMemo(
+    () => (modalAbc?.itens?.length ? ["SKU", "Produto"] : ["Produto"]),
+    [modalAbc]
+  );
+
+  const linhasModalAbc = useMemo(
+    () =>
+      !modalAbc
+        ? []
+        : modalAbc.itens?.length
+        ? modalAbc.itens.map((it) => [{ t: it.codigo }, { t: it.descricao }])
+        : modalAbc.nomes.map((n) => [{ t: n }]),
+    [modalAbc]
+  );
+
+  const itensRopAbaixo = useMemo(
+    () => (ropData ? ropData.itens.filter((i) => i.abaixo_rop).slice(0, 10) : []),
+    [ropData]
+  );
+
+  const itensConsumoInsuficiente = useMemo(
+    () => (consumoData ? consumoData.itens.filter((i) => i.status === "insuficiente").slice(0, 10) : []),
+    [consumoData]
+  );
 
   const confirmarSelecaoParaCompraSugerida = async () => {
     if (!detalhe) return;
@@ -920,7 +980,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
             <div>
               <h3 className="cartao-titulo">Análise: Ponto de Ressuprimento (ROP)</h3>
               <div className="cartao-subtitulo">
-                ROP médio: {ropData.rop_estimado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} •
+                ROP médio: {formatarQuantidade(ropData.rop_estimado, 2)} •
                 {ropData.produtos_abaixo} abaixo • {ropData.produtos_acima} acima
               </div>
             </div>
@@ -955,7 +1015,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
               </div>
               <div style={{ flex: 1, minWidth: 140, padding: 10, background: "var(--cinza-fundo)", borderRadius: 6, border: "1px solid var(--cinza-borda)" }}>
                 <div style={{ fontSize: 11, color: "var(--cinza-suave)", fontWeight: 600, textTransform: "uppercase" }}>Déficit Total</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{ropData.deficit_total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--marca-escura)" }}>{formatarQuantidade(ropData.deficit_total, 2)}</div>
               </div>
             </div>
             <div>
@@ -970,13 +1030,13 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {ropData.itens.filter((i) => i.abaixo_rop).slice(0, 10).map((i) => (
+                  {itensRopAbaixo.map((i) => (
                     <tr key={i.codigo} style={{ borderBottom: "1px solid #F0EBE4" }}>
                       <td style={{ padding: 4, fontWeight: 600 }}>{i.codigo}</td>
                       <td style={{ padding: 4 }}>{i.descricao}</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.estoque_atual.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.rop_calculado.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
-                      <td style={{ padding: 4, textAlign: "right", color: "var(--vermelho)", fontWeight: 600 }}>{i.deficit.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{formatarQuantidade(i.estoque_atual, 2)}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{formatarQuantidade(i.rop_calculado, 2)}</td>
+                      <td style={{ padding: 4, textAlign: "right", color: "var(--vermelho)", fontWeight: 600 }}>{formatarQuantidade(i.deficit, 2)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -993,7 +1053,7 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
               <h3 className="cartao-titulo">Análise: Média de Consumo</h3>
               <div className="cartao-subtitulo">
                 Média diária: {Math.ceil(consumoData.media_diaria_geral).toLocaleString("pt-BR")} un/dia •
-                Total trimestre: {consumoData.qtd_total_vendida.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                Total trimestre: {formatarQuantidade(consumoData.qtd_total_vendida, 2)}
               </div>
             </div>
             <div style={{ display: "flex", gap: 6 }}>
@@ -1044,11 +1104,11 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                   </tr>
                 </thead>
                 <tbody>
-                  {consumoData.itens.filter((i) => i.status === "insuficiente").slice(0, 10).map((i) => (
+                  {itensConsumoInsuficiente.map((i) => (
                     <tr key={i.codigo} style={{ borderBottom: "1px solid #F0EBE4" }}>
                       <td style={{ padding: 4, fontWeight: 600 }}>{i.codigo}</td>
                       <td style={{ padding: 4 }}>{i.descricao}</td>
-                      <td style={{ padding: 4, textAlign: "right" }}>{i.qtd_vendida_trimestre.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: 4, textAlign: "right" }}>{formatarQuantidade(i.qtd_vendida_trimestre, 2)}</td>
                       <td style={{ padding: 4, textAlign: "right" }}>{Math.ceil(i.media_diaria).toLocaleString("pt-BR")}</td>
                       <td style={{ padding: 4, textAlign: "right" }}>{i.coeficiente_variacao.toFixed(1)}%</td>
                       <td style={{ padding: 4, textAlign: "right" }}>{i.cobertura_dias.toFixed(1)}</td>
@@ -1488,8 +1548,8 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                     linhas={detalhe.confirmados.linhas}
                     mostrarBuscaInterna
                     placeholderBusca="Pesquisar nas compras confirmadas…"
-                    semScroll
-                    tamanhoPagina={Math.max(detalhe.confirmados.linhas.length, 5000)}
+                    alturaMax={540}
+                    tamanhoPagina={100}
                     vazioTexto="Nenhuma compra confirmada ainda."
                     rotuloAcaoLinha="Cancelar compra"
                     aoAcaoLinha={(cod) => cancelarCompraConfirmada(cod)}
@@ -1502,14 +1562,10 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
                   linhas={detalhe.linhas}
                   mostrarBuscaInterna
                   placeholderBusca="Pesquisar nos registros…"
-                  semScroll
-                  tamanhoPagina={Math.max(detalhe.linhas.length, 5000)}
+                  alturaMax={540}
+                  tamanhoPagina={100}
                   vazioTexto="Nenhum registro para este indicador."
-                  chavesDestacadas={
-                    detalhe.selecionados && detalhe.selecionados.length > 0
-                      ? new Set(detalhe.selecionados)
-                      : null
-                  }
+                  chavesDestacadas={chavesDestacadasDetalhe}
                   modoSelecaoMultipla={
                     modoEscolhaOrigem &&
                     (detalhe.chave === "itens_deficit" || detalhe.chave === "negativa")
@@ -1578,16 +1634,12 @@ export const PaginaPainel: React.FC<Props> = ({ aoStatus }) => {
             </div>
             <div className="modal-body">
               <DataTable
-                colunas={modalAbc.itens?.length ? ["SKU", "Produto"] : ["Produto"]}
-                linhas={
-                  modalAbc.itens?.length
-                    ? modalAbc.itens.map((it) => [{ t: it.codigo }, { t: it.descricao }])
-                    : modalAbc.nomes.map((n) => [{ t: n }])
-                }
+                colunas={colunasModalAbc}
+                linhas={linhasModalAbc}
                 mostrarBuscaInterna
                 placeholderBusca="Filtrar SKU ou produto…"
-                semScroll
-                tamanhoPagina={Math.max(modalAbc.nomes.length, 5000)}
+                alturaMax={540}
+                tamanhoPagina={100}
                 vazioTexto="Nenhum produto nesta categoria."
               />
             </div>

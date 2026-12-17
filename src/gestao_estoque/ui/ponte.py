@@ -68,6 +68,8 @@ class PonteWeb(QObject):
         "baixar_atualizacao",
         "cancelar_atualizacao",
         "configurar_atualizacao",
+        "obter_configuracao_visual",
+        "configurar_arredondamento_visual",
         "vendas_por_grupo",
         "vendas_por_linha",
         "obter_ranking_vendas_categorias",
@@ -99,6 +101,7 @@ class PonteWeb(QObject):
         "aplicar_importacao",
         "apagar_importacoes",
         "salvar_norma",
+        "configurar_arredondamento_visual",
     }
 
     respostaPronta = Signal(str, str)
@@ -156,7 +159,7 @@ class PonteWeb(QObject):
         except ValueError:
             return json.dumps({"ok": False, "erro": "Argumentos JSON inválidos."})
         resposta = self.despachar(metodo, kwargs)
-        return json.dumps(resposta, ensure_ascii=False)
+        return json.dumps(resposta, ensure_ascii=False, separators=(",", ":"))
 
     @Slot(str, str, str)
     def chamarAsync(self, req_id: str, metodo: str, args_json: str = "{}") -> None:
@@ -180,7 +183,7 @@ class PonteWeb(QObject):
         if usar_main_thread:
             def _exec_main() -> None:
                 resp = self.despachar(metodo, kwargs)
-                self.respostaPronta.emit(req_id, json.dumps(resp, ensure_ascii=False))
+                self.respostaPronta.emit(req_id, json.dumps(resp, ensure_ascii=False, separators=(",", ":")))
             QTimer.singleShot(0, _exec_main)
             return
 
@@ -190,7 +193,7 @@ class PonteWeb(QObject):
                     resp = self.despachar(metodo, kwargs)
             else:
                 resp = self.despachar(metodo, kwargs)
-            self.respostaPronta.emit(req_id, json.dumps(resp, ensure_ascii=False))
+            self.respostaPronta.emit(req_id, json.dumps(resp, ensure_ascii=False, separators=(",", ":")))
 
         self._pool.submit(_exec_worker)
 

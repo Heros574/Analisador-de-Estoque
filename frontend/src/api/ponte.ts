@@ -248,10 +248,34 @@ const METODOS_MUTACAO = new Set([
   "aplicar_importacao",
   "apagar_importacoes",
   "salvar_norma",
+  "configurar_arredondamento_visual",
 ]);
 
 const cacheLeitura = new Map<string, unknown>();
 const emVoo = new Map<string, Promise<unknown>>();
+
+let _arredondamentoVisualCliente: boolean = (() => {
+  try {
+    return localStorage.getItem("ge_arredondamento_visual") === "1";
+  } catch {
+    return false;
+  }
+})();
+
+export function arredondamentoVisualAtivo(): boolean {
+  return _arredondamentoVisualCliente;
+}
+
+export function definirArredondamentoVisualCliente(ativo: boolean): boolean {
+  const anterior = _arredondamentoVisualCliente;
+  _arredondamentoVisualCliente = Boolean(ativo);
+  try {
+    localStorage.setItem("ge_arredondamento_visual", _arredondamentoVisualCliente ? "1" : "0");
+  } catch {
+    /* localStorage pode estar indisponível em file:// */
+  }
+  return anterior;
+}
 
 export function invalidarCacheCliente(): void {
   cacheLeitura.clear();

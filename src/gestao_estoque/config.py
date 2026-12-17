@@ -18,22 +18,37 @@ from gestao_estoque.versao import VERSAO as APP_VERSAO
 # ---------------------------------------------------------------------------
 # Ambiente do Qt (equivalentes ao antigo INICIAR_WINDOWS.bat)
 # ---------------------------------------------------------------------------
-# Precisa ser aplicado ANTES de importar PySide6/QtWebEngine (evita tela preta
-# em drivers Windows). Fonte única usada por ``main.py`` e ``runtime_launcher``.
+# Precisa ser aplicado ANTES de importar PySide6/QtWebEngine. Usa ANGLE/D3D11
+# no Windows para aceleração de GPU sem o bug de tela preta do OpenGL nativo.
+# Defina ``ESTOQUE_SEM_GPU=1`` caso um driver legado precise de fallback em CPU.
+def _flags_chromium(sem_gpu: bool | None = None) -> str:
+    if sem_gpu is None:
+        sem_gpu = os.environ.get("ESTOQUE_SEM_GPU", "").strip().lower() in ("1", "true", "sim")
+    flags_gpu = (
+        "--disable-gpu --disable-gpu-compositing --disable-software-rasterizer"
+        if sem_gpu
+        else "--use-gl=angle --use-angle=d3d11 --enable-gpu-rasterization"
+    )
+    return (
+        f"{flags_gpu} --num-raster-threads=4 "
+        "--disable-extensions --disable-background-networking --log-level=3"
+    )
+
+
 AMBIENTE_QT = {
     "PYTHONUTF8": "1",
     "QSG_RHI_BACKEND": "d3d11",
-    "QTWEBENGINE_CHROMIUM_FLAGS": (
-        "--disable-gpu --disable-gpu-compositing --disable-smooth-scrolling "
-        "--disable-software-rasterizer --num-raster-threads=4 "
-        "--disable-extensions --disable-background-networking --log-level=3"
-    ),
+    "QTWEBENGINE_CHROMIUM_FLAGS": _flags_chromium(),
 }
 
 
 def aplicar_ambiente_qt() -> None:
     """Aplica os flags do Qt sem sobrescrever valores já definidos no ambiente."""
-    for chave, valor in AMBIENTE_QT.items():
+    valores = {
+        **AMBIENTE_QT,
+        "QTWEBENGINE_CHROMIUM_FLAGS": _flags_chromium(),
+    }
+    for chave, valor in valores.items():
         os.environ.setdefault(chave, valor)
 
 
@@ -206,6 +221,7 @@ CHAVE_COMPRAS_CONFIRMADAS = "compras_confirmadas"
 ARQUIVO_SKUS_COMPRA_MANUAL: Path = DATA_DIR / "skus_compra_manual.json"
 ARQUIVO_SKUS_COMPRA_EXCLUIDOS: Path = DATA_DIR / "skus_compra_excluidos.json"
 ARQUIVO_COMPRAS_CONFIRMADAS: Path = DATA_DIR / "compras_confirmadas.json"
+ARQUIVO_CONFIG_VISUAL: Path = DATA_DIR / "config_visual.json"
 
 # ---------------------------------------------------------------------------
 # Atualização automática do aplicativo (ver ``gestao_estoque.atualizacao``)

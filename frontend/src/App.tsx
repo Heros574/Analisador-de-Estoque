@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -9,13 +9,19 @@ import {
   Package,
   RefreshCcw,
   RefreshCw,
+  Settings,
   Sliders,
   Sparkles,
   UploadCloud,
   Warehouse,
   X,
 } from "lucide-react";
-import { chamar, invalidarCacheCliente, type StatusAtualizacao } from "./api/ponte";
+import {
+  chamar,
+  definirArredondamentoVisualCliente,
+  invalidarCacheCliente,
+  type StatusAtualizacao,
+} from "./api/ponte";
 import { registrarOuvinteErro, type ErroMapeado } from "./utils/erros";
 import { PaginaPainel } from "./pages/Painel";
 import { PaginaProdutos } from "./pages/Produtos";
@@ -115,6 +121,7 @@ const MENU: ItemMenu[] = [
 
 export const App: React.FC = () => {
   const [aba, setAba] = useState<AbaId>("painel");
+  const [abasVisitadas, setAbasVisitadas] = useState<Set<AbaId>>(() => new Set<AbaId>(["painel"]));
   const [recolhida, setRecolhida] = useState(false);
   const [, setStatus] = useState("");
   const [erroPopup, setErroPopup] = useState<ErroMapeado | null>(null);
@@ -123,6 +130,24 @@ export const App: React.FC = () => {
   const [statusUpd, setStatusUpd] = useState<StatusAtualizacao | null>(null);
   const [atualizandoDados, setAtualizandoDados] = useState(false);
   const [chaveRefresh, setChaveRefresh] = useState(0);
+  const [configAberta, setConfigAberta] = useState(false);
+  const [arredondamentoVisual, setArredondamentoVisual] = useState(false);
+  const [salvandoConfig, setSalvandoConfig] = useState(false);
+
+  const selecionarAba = useCallback((nova: AbaId) => {
+    setAba(nova);
+    setAbasVisitadas((prev) => {
+      if (prev.has(nova)) return prev;
+      const prox = new Set(prev);
+      prox.add(nova);
+      return prox;
+    });
+  }, []);
+
+  const recarregarAbas = useCallback(() => {
+    setAbasVisitadas(new Set<AbaId>([aba]));
+    setChaveRefresh((v) => v + 1);
+  }, [aba]);
 
   const atualizarInformacoes = async () => {
     if (atualizandoDados) return;
@@ -130,7 +155,7 @@ export const App: React.FC = () => {
     try {
       await chamar("recarregar_dados");
       invalidarCacheCliente();
-      setChaveRefresh((v) => v + 1);
+      recarregarAbas();
     } catch {
       /* erro já exibido pelo pop-up global */
     } finally {
@@ -152,6 +177,17 @@ export const App: React.FC = () => {
         setVersao(info.versao);
         const st = await chamar<StatusAtualizacao>("status_atualizacao", {}, { silencioso: true });
         setStatusUpd(st);
+        try {
+          const cfg = await chamar<{ arredondamento_visual?: boolean }>("obter_configuracao_visual", {}, { silencioso: true });
+          const ativo = Boolean(cfg?.arredondamento_visual);
+          const anterior = definirArredondamentoVisualCliente(ativo);
+          setArredondamentoVisual(ativo);
+          if (ativo !== anterior) {
+            setChaveRefresh((v) => v + 1);
+          }
+        } catch {
+          /* ignora */
+        }
         if (st.verificar_ao_iniciar) {
           await chamar<StatusAtualizacao>(
             "verificar_atualizacao",
@@ -200,7 +236,7 @@ export const App: React.FC = () => {
               type="button"
               className={`nav-btn ${aba === item.id ? "ativo" : ""}`}
               title={recolhida ? item.rotulo : undefined}
-              onClick={() => setAba(item.id)}
+              onClick={() => selecionarAba(item.id)}
             >
               {item.icone}
               {!recolhida && <span>{item.rotulo}</span>}
@@ -248,11 +284,21 @@ export const App: React.FC = () => {
               <RefreshCw size={15} className={atualizandoDados ? "spin" : undefined} />
               <span>{atualizandoDados ? "Atualizando…" : "Atualizar"}</span>
             </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setConfigAberta(true)}
+              title="Configurações de exibição"
+              aria-label="Abrir configurações de exibição"
+              data-testid="btn-config-visual"
+            >
+              <Settings size={16} />
+            </button>
             {temUpdate && (
               <button
                 type="button"
                 className="update-pill"
-                onClick={() => setAba("sobre")}
+                onClick={() => selecionarAba("sobre")}
               >
                 <Sparkles size={14} />
                 Nova versão v{statusUpd?.versao_remota} disponível
@@ -262,26 +308,131 @@ export const App: React.FC = () => {
         </header>
 
         <main className="page-scroll">
-          {aba === "painel" && <PaginaPainel key={`painel-${chaveRefresh}`} aoStatus={setStatus} />}
-          {aba === "produtos" && <PaginaProdutos key={`produtos-${chaveRefresh}`} aoStatus={setStatus} />}
-          {aba === "importacao" && <PaginaImportacao key={`importacao-${chaveRefresh}`} aoStatus={setStatus} />}
-          {aba === "reposicao" && <PaginaReposicao key={`reposicao-${chaveRefresh}`} aoStatus={setStatus} />}
-          {aba === "normas" && <PaginaNormas key={`normas-${chaveRefresh}`} aoStatus={setStatus} />}
-          {aba === "posicoes" && <PaginaPosicoes key={`posicoes-${chaveRefresh}`} aoStatus={setStatus} />}
-          {aba === "giro" && <PaginaGiro key={`giro-${chaveRefresh}`} aoStatus={setStatus} />}
-          {aba === "relatorios" && <PaginaRelatorios key={`relatorios-${chaveRefresh}`} aoStatus={setStatus} />}
-          {aba === "sobre" && (
-            <PaginaSobre
-              key={`sobre-${chaveRefresh}`}
-              statusAtual={statusUpd}
-              aoAtualizarStatus={setStatusUpd}
-              aoStatus={setStatus}
-            />
+          {abasVisitadas.has("painel") && (
+            <div style={{ display: aba === "painel" ? "block" : "none" }}>
+              <PaginaPainel key={`painel-${chaveRefresh}`} aoStatus={setStatus} />
+            </div>
+          )}
+          {abasVisitadas.has("produtos") && (
+            <div style={{ display: aba === "produtos" ? "block" : "none" }}>
+              <PaginaProdutos key={`produtos-${chaveRefresh}`} aoStatus={setStatus} />
+            </div>
+          )}
+          {abasVisitadas.has("importacao") && (
+            <div style={{ display: aba === "importacao" ? "block" : "none" }}>
+              <PaginaImportacao key={`importacao-${chaveRefresh}`} aoStatus={setStatus} />
+            </div>
+          )}
+          {abasVisitadas.has("reposicao") && (
+            <div style={{ display: aba === "reposicao" ? "block" : "none" }}>
+              <PaginaReposicao key={`reposicao-${chaveRefresh}`} aoStatus={setStatus} />
+            </div>
+          )}
+          {abasVisitadas.has("normas") && (
+            <div style={{ display: aba === "normas" ? "block" : "none" }}>
+              <PaginaNormas key={`normas-${chaveRefresh}`} aoStatus={setStatus} />
+            </div>
+          )}
+          {abasVisitadas.has("posicoes") && (
+            <div style={{ display: aba === "posicoes" ? "block" : "none" }}>
+              <PaginaPosicoes key={`posicoes-${chaveRefresh}`} aoStatus={setStatus} />
+            </div>
+          )}
+          {abasVisitadas.has("giro") && (
+            <div style={{ display: aba === "giro" ? "block" : "none" }}>
+              <PaginaGiro key={`giro-${chaveRefresh}`} aoStatus={setStatus} />
+            </div>
+          )}
+          {abasVisitadas.has("relatorios") && (
+            <div style={{ display: aba === "relatorios" ? "block" : "none" }}>
+              <PaginaRelatorios key={`relatorios-${chaveRefresh}`} aoStatus={setStatus} />
+            </div>
+          )}
+          {abasVisitadas.has("sobre") && (
+            <div style={{ display: aba === "sobre" ? "block" : "none" }}>
+              <PaginaSobre
+                key={`sobre-${chaveRefresh}`}
+                statusAtual={statusUpd}
+                aoAtualizarStatus={setStatusUpd}
+                aoStatus={setStatus}
+              />
+            </div>
           )}
         </main>
       </div>
 
+      {/* Pop-up de configurações de exibição */}
+      {configAberta && (
+        <div className="modal-backdrop" onClick={() => !salvandoConfig && setConfigAberta(false)}>
+          <div
+            className="modal-card modal-alerta"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-config-visual"
+            data-testid="popup-config-visual"
+          >
+            <div className="modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Settings size={20} color="var(--marca)" />
+                <h3 id="titulo-config-visual" className="cartao-titulo">
+                  Configurações de exibição
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => !salvandoConfig && setConfigAberta(false)}
+                aria-label="Fechar configurações"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ padding: "18px 22px" }}>
+              <div className="config-toggle-row">
+                <span id="label-arredondamento-visual" className="config-toggle-label">
+                  Arredondamento visual de valores
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={arredondamentoVisual}
+                  aria-labelledby="label-arredondamento-visual"
+                  disabled={salvandoConfig}
+                  className={`toggle-switch ${arredondamentoVisual ? "ativo" : ""}`}
+                  onClick={async () => {
+                    const novo = !arredondamentoVisual;
+                    setArredondamentoVisual(novo);
+                    setSalvandoConfig(true);
+                    try {
+                      await chamar("configurar_arredondamento_visual", { ativo: novo });
+                      definirArredondamentoVisualCliente(novo);
+                      invalidarCacheCliente();
+                      recarregarAbas();
+                    } catch {
+                      setArredondamentoVisual(!novo);
+                      definirArredondamentoVisualCliente(!novo);
+                    } finally {
+                      setSalvandoConfig(false);
+                    }
+                  }}
+                  data-testid="toggle-arredondamento-visual"
+                >
+                  <span className="toggle-switch-thumb" />
+                </button>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-primario" onClick={() => setConfigAberta(false)} disabled={salvandoConfig}>
+                Fechar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Pop-up global de erro com código mapeado */}
+
       {erroPopup && (
         <div className="modal-backdrop" onClick={() => setErroPopup(null)}>
           <div

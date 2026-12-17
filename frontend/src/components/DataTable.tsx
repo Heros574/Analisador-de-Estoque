@@ -9,11 +9,23 @@ import {
 } from "lucide-react";
 import type { Celula } from "../api/ponte";
 
+const COLLATOR_PT_BR = new Intl.Collator("pt-BR", { numeric: true });
+const cacheIndiceTexto = new WeakMap<Celula[][], string[]>();
+
 function normalizar(texto: string): string {
   return (texto || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
+}
+
+function obterIndiceTexto(linhas: Celula[][]): string[] {
+  let indice = cacheIndiceTexto.get(linhas);
+  if (!indice) {
+    indice = linhas.map((l) => normalizar(l.map((c) => c.t).join(" ")));
+    cacheIndiceTexto.set(linhas, indice);
+  }
+  return indice;
 }
 
 interface Props {
@@ -79,16 +91,14 @@ const DataTableBase: React.FC<Props> = ({
     setPagina(0);
   }, [termo, linhas]);
 
-  // Pré-indexa o texto normalizado de cada linha uma única vez por conjunto de dados
-  const indiceTexto = useMemo(
-    () => linhas.map((l) => normalizar(l.map((c) => c.t).join(" "))),
-    [linhas]
-  );
-
   const filtradas = useMemo(() => {
-    const base = !termo
-      ? linhas
-      : linhas.filter((_, idx) => indiceTexto[idx].includes(termo));
+    let base: Celula[][];
+    if (!termo) {
+      base = linhas;
+    } else {
+      const indiceTexto = obterIndiceTexto(linhas);
+      base = linhas.filter((_, idx) => indiceTexto[idx].includes(termo));
+    }
 
     if (ordemCol === null) return base;
     const copia = [...base];
@@ -102,11 +112,11 @@ const DataTableBase: React.FC<Props> = ({
         return asc ? ca.v - cb.v : cb.v - ca.v;
       }
       return asc
-        ? ca.t.localeCompare(cb.t, "pt-BR", { numeric: true })
-        : cb.t.localeCompare(ca.t, "pt-BR", { numeric: true });
+        ? COLLATOR_PT_BR.compare(ca.t, cb.t)
+        : COLLATOR_PT_BR.compare(cb.t, ca.t);
     });
     return copia;
-  }, [linhas, indiceTexto, termo, ordemCol, asc]);
+  }, [linhas, termo, ordemCol, asc]);
 
   const totalPaginas = Math.max(1, Math.ceil(filtradas.length / tamanhoPagina));
   const paginaSegura = Math.min(pagina, totalPaginas - 1);

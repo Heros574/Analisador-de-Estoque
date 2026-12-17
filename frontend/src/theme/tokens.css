@@ -316,7 +316,7 @@ input, select, textarea, table {
   padding: 6px 12px;
   border-radius: 999px;
   cursor: pointer;
-  transition: all 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .update-pill:hover {
@@ -807,6 +807,7 @@ input, select, textarea, table {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  contain: layout style;
 }
 
 .modal-card.modal-detalhe {
@@ -1166,4 +1167,61 @@ input, select, textarea, table {
 
 @media (max-width: 900px) {
   .top10-grid { grid-template-columns: 1fr; }
+}
+
+/* Toggle switch (configurações) */
+.config-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.config-toggle-label {
+  font-weight: 600;
+  color: var(--cinza-texto);
+  font-size: 13.5px;
+}
+
+.toggle-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  padding: 2px;
+  border: none;
+  border-radius: 999px;
+  background: var(--cinza-borda-forte);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, opacity 0.18s ease;
+}
+
+.toggle-switch.ativo {
+  background: var(--marca);
+}
+
+.toggle-switch:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+
+.toggle-switch:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.toggle-switch-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--branco);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transform: translateX(0);
+  transition: transform 0.18s ease;
+}
+
+.toggle-switch.ativo .toggle-switch-thumb {
+  transform: translateX(20px);
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Download, Save } from "lucide-react";
 import { chamar, type Celula } from "../api/ponte";
 import { DataTable } from "../components/DataTable";
@@ -30,7 +30,7 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
     carregar();
   }, []);
 
-  const selecionar = async (cod: string) => {
+  const selecionar = useCallback(async (cod: string) => {
     setErro(null);
     try {
       const n = await chamar<{
@@ -48,7 +48,7 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
       setErro(msg);
       aoStatus(msg);
     }
-  };
+  }, [aoStatus]);
 
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,7 +120,7 @@ export const PaginaNormas: React.FC<{ aoStatus: (m: string) => void }> = ({ aoSt
             mostrarBuscaInterna
             placeholderBusca="Filtrar produto…"
             chaveSelecionada={codigo}
-            aoSelecionarLinha={(cod) => selecionar(cod)}
+            aoSelecionarLinha={selecionar}
             alturaMax={540}
           />
         </div>

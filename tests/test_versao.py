@@ -198,6 +198,7 @@ def test_atualizar_instalador_dry_run_usa_origem_do_runtime(monkeypatch, capsys)
 
 
 def test_aplicar_ambiente_qt_preenche_padroes(monkeypatch):
+    monkeypatch.delenv("ESTOQUE_SEM_GPU", raising=False)
     for chave in config.AMBIENTE_QT:
         monkeypatch.delenv(chave, raising=False)
 
@@ -207,11 +208,25 @@ def test_aplicar_ambiente_qt_preenche_padroes(monkeypatch):
     assert os.environ["QSG_RHI_BACKEND"] == "d3d11"
     flags = os.environ["QTWEBENGINE_CHROMIUM_FLAGS"]
     for flag in (
-        "--disable-gpu",
+        "--use-gl=angle",
+        "--use-angle=d3d11",
+        "--enable-gpu-rasterization",
         "--num-raster-threads=4",
         "--disable-background-networking",
     ):
         assert flag in flags
+
+
+def test_aplicar_ambiente_qt_fallback_sem_gpu(monkeypatch):
+    monkeypatch.setenv("ESTOQUE_SEM_GPU", "1")
+    for chave in config.AMBIENTE_QT:
+        monkeypatch.delenv(chave, raising=False)
+
+    config.aplicar_ambiente_qt()
+
+    flags = os.environ["QTWEBENGINE_CHROMIUM_FLAGS"]
+    assert "--disable-gpu" in flags
+    assert "--disable-gpu-compositing" in flags
 
 
 def test_aplicar_ambiente_qt_respeita_override(monkeypatch):

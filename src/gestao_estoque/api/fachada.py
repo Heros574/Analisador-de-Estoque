@@ -169,6 +169,59 @@ class Fachada:
         self._cache_rop: dict[str, dict] = {}
         self._cache_consumo: dict[str, dict] = {}
         self._cache_ranking: dict | None = None
+        self._carregar_preferencia_arredondamento()
+
+    def _carregar_preferencia_arredondamento(self) -> None:
+        ativo = False
+        if self.conn is not None:
+            try:
+                ativo = (config_repo.obter(self.conn, "arredondamento_visual", "0") or "0") == "1"
+            except Exception:
+                ativo = False
+        else:
+            try:
+                import json as _json
+                arq = config.ARQUIVO_CONFIG_VISUAL
+                if arq.is_file():
+                    dados = _json.loads(arq.read_text(encoding="utf-8"))
+                    ativo = bool(dados.get("arredondamento_visual", False))
+            except Exception:
+                ativo = False
+        try:
+            from gestao_estoque.api import formatacao as _fmt
+            _fmt.configurar_arredondamento_visual(ativo)
+        except Exception:
+            pass
+
+    def obter_configuracao_visual(self) -> dict:
+        from gestao_estoque.api import formatacao as _fmt
+        return {
+            "arredondamento_visual": _fmt.arredondamento_visual_ativo(),
+        }
+
+    def configurar_arredondamento_visual(self, ativo: bool = False) -> dict:
+        from gestao_estoque.api import formatacao as _fmt
+        val = bool(ativo)
+        _fmt.configurar_arredondamento_visual(val)
+        if self.conn is not None:
+            try:
+                config_repo.definir(self.conn, "arredondamento_visual", "1" if val else "0")
+                self.conn.commit()
+            except Exception:
+                pass
+        else:
+            try:
+                import json as _json
+                arq = config.ARQUIVO_CONFIG_VISUAL
+                arq.parent.mkdir(parents=True, exist_ok=True)
+                arq.write_text(
+                    _json.dumps({"arredondamento_visual": val}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+            except Exception:
+                pass
+        self._invalidar_cache()
+        return self.obter_configuracao_visual()
 
     def _fonte(self):
         return self._dados if self._dados is not None else self.conn
